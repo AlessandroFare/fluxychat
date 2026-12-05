@@ -61,7 +61,7 @@
       "@types/react": "19.2.14",
       "@types/react-dom": "19.2.3",
       "flatted": "3.4.2",
-      "minimatch": ">=11.0.1",
+      "minimatch": ">=11.0.10",
       "brace-expansion": "5.0.12",
       "postcss": "8.5.25",
       "picomatch": "4.0.4",
@@ -92,6 +92,8 @@
       "nanoid": ">=3.3.12",
       "body-parser": ">=2.4.0",
       "undici": "7.30.2",
+      "glob": ">=14.0.2",
+      "zod": ">=4.6.6",
       "@mermaid-js/parser": "1.2.0",
       "@excalidraw/mermaid-to-excalidraw": "file:./apps/dashboard/lib/stubs/mermaid-to-excalidraw-pkg",
       "sharp": "0.35.5",
@@ -104,8 +106,6 @@
       "postcss-selector-parser": ">=7.1.6",
       "vitest": "4.1.12",
       "@vitest/mocker": "4.1.12",
-      "glob": ">=14.0.2",
-      "zod": ">=4.6.6",
       "@humanfs/node": ">=0.17.0",
       "baseline-browser-mapping": ">=2.11.22"
     },
@@ -121,8 +121,8 @@
     }
   },
   "devDependencies": {
-    "@vitest/expect": "4.1.11",
-    "@vitest/spy": "4.1.11",
+    "@vitest/expect": "4.1.12",
+    "@vitest/spy": "4.1.12",
     "baseline-browser-mapping": "^2.11.22",
     "turbo": "^2.9.14"
   }

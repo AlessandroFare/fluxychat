@@ -111,6 +111,8 @@ describe("GET /stats/launch-kpis", () => {
       messagesLast7: 120,
       activeThreshold: 100,
       activeProject: true,
+      funnelStage: "firstAgentInvoke",
+      funnelNextStep: null,
       checks: {
         projectCreated: true,
         apiKeyActive: true,

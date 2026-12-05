@@ -705,6 +705,11 @@ export async function dispatchRealtimeStatsRoutes(request, url, h) {
     const completedOnboardingSteps = Object.values(onboardingChecks).filter(Boolean).length;
     const activationRate =
       totalOnboardingSteps > 0 ? completedOnboardingSteps / totalOnboardingSteps : 0;
+    // Ordered funnel position for the weekly founder read: furthest step done + next step owed.
+    const funnelStage =
+      [...Object.keys(onboardingChecks)].reverse().find((key) => onboardingChecks[key]) ?? null;
+    const funnelNextStep =
+      Object.keys(onboardingChecks).find((key) => !onboardingChecks[key]) ?? null;
 
     const activeDaysLast7 = Number(activeDaysLast7Row?.c || 0);
     const activeDaysPrev7 = Number(activeDaysPrev7Row?.c || 0);
@@ -735,6 +740,8 @@ export async function dispatchRealtimeStatsRoutes(request, url, h) {
         messagesLast7,
         activeThreshold: ACTIVE_MESSAGES_7D,
         activeProject,
+        funnelStage,
+        funnelNextStep,
       },
       retention: {
         activeDaysLast7,

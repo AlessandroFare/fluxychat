@@ -100,12 +100,13 @@ export default function LandingHomePage() {
       <main id="main" tabIndex={-1}>
         <section className={`${styles.wrap} ${styles.hero}`}>
           <div className={styles.heroCopy}>
-            <span className={styles.label}>In-app chat for SaaS</span>
+            <span className={styles.label}>In-app chat for SaaS — from $20/mo, not $399</span>
             <h1 className={styles.display}>One room, one machine.</h1>
             <p className={styles.lead}>
               Every room runs as a single Durable Object on Cloudflare:{" "}
               <strong>state, presence and history in one place</strong>. Humans and agents on the
-              same WebSocket. MIT when you want it on your own account.
+              same WebSocket. MIT when you want it on your own account. Priced per persisted
+              message, not per connected user.
             </p>
             <div className={styles.actions}>
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
@@ -119,6 +120,13 @@ export default function LandingHomePage() {
               <span className={styles.prompt}>$</span>
               <code>pnpm add @fluxy-chat/react</code>
               <CopyButton text="pnpm add @fluxy-chat/react" label="Copy install command" />
+            </p>
+            <p className={styles.install}>
+              <span className={styles.prompt}>$</span>
+              <span>Ask your coding agent: </span>
+              <a href="/SKILL.md" className="underline underline-offset-2">
+                <code>Add a chat room with an AI agent — fluxychat.com/SKILL.md</code>
+              </a>
             </p>
           </div>
         </section>
@@ -247,6 +255,59 @@ export default function LandingHomePage() {
           <p className={styles.note}>
             More gallery apps in <Link href="/labs">Labs</Link>.
           </p>
+        </section>
+
+        <section className={`${styles.section} ${styles.wrap}`} id="operations" data-fx>
+          <div className={styles.sectionHead} data-fx-rise>
+            <span className={styles.label}>Operations</span>
+            <h2 className={styles.h2}>
+              <ScrubText text="Agents do the reading. People sign the write." />
+            </h2>
+            <p className={styles.sectionLead}>
+              Agent steps read the systems you enable; search hits must cite their source or the
+              step fails. The run holds state, budgets and audit; every write waits for a named
+              approver.
+            </p>
+            <div className={styles.actions}>
+              <Link href="/operations" className={`${styles.btn} ${styles.btnPrimary}`}>
+                AI agents for operations
+              </Link>
+              <Link href="/ops" className={`${styles.btn} ${styles.btnGhost}`}>
+                Open Processes
+              </Link>
+            </div>
+          </div>
+          <div className={`${styles.specsGrid} ${styles.opsSpecs}`} data-fx-rise>
+            <article className={styles.spec}>
+              <span className={styles.label}>Agent step</span>
+              <p className={styles.specValue}>Read-only</p>
+              <p className={styles.specText}>
+                The model chooses among declared read tools. It cannot call a write.
+              </p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>Write</span>
+              <p className={styles.specValue}>Human approval</p>
+              <p className={styles.specText}>
+                Each write is a separate step with a frozen payload hash and a named approver.
+              </p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>Evidence</span>
+              <p className={styles.specValue}>Cited</p>
+              <p className={styles.specText}>
+                Search hits must come with citations, or the step fails. Every tool call is in the
+                audit.
+              </p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>Model</span>
+              <p className={styles.specValue}>Your key</p>
+              <p className={styles.specText}>
+                OpenAI-compatible, project-scoped. Without a key the step runs its reads only.
+              </p>
+            </article>
+          </div>
         </section>
 
         <LandingRoomAtlas />

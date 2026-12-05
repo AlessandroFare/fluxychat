@@ -87,6 +87,10 @@
   --fluxy-banner-bg: rgba(30, 140, 78, 0.07);
   --fluxy-banner-border: rgba(30, 140, 78, 0.2);
   --fluxy-banner-text: #166b3c;
+
+  --clerk-primary: #c2410c;
+  --clerk-primary-foreground: #ffffff;
+  --clerk-border: #c9c9c4;
 }
 
 .dark {
@@ -161,6 +165,10 @@
   --fluxy-banner-bg: rgba(79, 212, 134, 0.08);
   --fluxy-banner-border: rgba(79, 212, 134, 0.22);
   --fluxy-banner-text: #4fd486;
+
+  --clerk-primary: #ff7a2f;
+  --clerk-primary-foreground: #101210;
+  --clerk-border: #2c302c;
 }
 
 body {
@@ -177,6 +185,46 @@ h2.font-heading,
 h3.font-heading,
 h4.font-heading {
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Clerk cards are shared by the modal and the /sign-in page. */
+.cl-card {
+  box-shadow: var(--shadow-3);
+}
+
+html .cl-socialButtonsBlockButton,
+html .cl-socialButtonsBlockButtonText {
+  color: var(--text-primary);
+}
+
+html body .cl-socialButtonsBlockButton.cl-button {
+  box-shadow: 0 0 0 1px var(--clerk-border), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+html .cl-socialButtonsBlockButton:hover {
+  background: var(--surface-muted);
+}
+
+html .cl-dividerLine {
+  background: var(--clerk-border);
+}
+
+html .cl-formFieldInput {
+  background: var(--surface-muted);
+  color: var(--text-primary);
+}
+
+html .cl-formFieldInput::placeholder {
+  color: var(--text-muted);
+}
+
+html body .cl-footerActionLink {
+  color: var(--clerk-primary);
+}
+
+/* Clerk ships a black GitHub mark; invert it on the dark card. */
+html.dark .cl-socialButtonsProviderIcon[src*="github"] {
+  filter: invert(1);
 }
 
 html.dark a.underline,

@@ -292,23 +292,34 @@ export default function BillingPage() {
               Quotas are enforced with <code>402 quota_exceeded</code> when a monthly limit is reached.
               See <code>docs/billing-overage-policy.md</code>.
             </div>
-            {[
-              {
-                label: "Messages",
-                used: usage.messages_created || 0,
-                limit: plan.messageLimitMonthly || currentPlanDetail.messages,
-              },
-              {
-                label: "Agent Invokes",
-                used: usage.agent_invokes || 0,
-                limit: plan.agentInvokeLimitMonthly || currentPlanDetail.agents,
-              },
-              {
-                label: "Webhook Deliveries",
-                used: usage.webhook_deliveries || 0,
-                limit: plan.webhookDeliveryLimitMonthly || currentPlanDetail.webhooks,
-              },
-            ].map((metric) => {
+            {(() => {
+              const metrics = [
+                {
+                  label: "Messages",
+                  used: usage.messages_created || 0,
+                  limit: plan.messageLimitMonthly || currentPlanDetail.messages,
+                },
+                {
+                  label: "Agent Invokes",
+                  used: usage.agent_invokes || 0,
+                  limit: plan.agentInvokeLimitMonthly || currentPlanDetail.agents,
+                },
+                {
+                  label: "Webhook Deliveries",
+                  used: usage.webhook_deliveries || 0,
+                  limit: plan.webhookDeliveryLimitMonthly || currentPlanDetail.webhooks,
+                },
+              ];
+              const maxPct = Math.max(...metrics.map((m) => pct(m.used, m.limit)));
+              return (
+                <>
+                  {maxPct >= 80 && (
+                    <div className="mb-4 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
+                      {maxPct}% of a monthly quota is used. Over-plan calls return{" "}
+                      <code>402 quota_exceeded</code> — upgrade before your users feel it.
+                    </div>
+                  )}
+                  {metrics.map((metric) => {
               const p = pct(metric.used, metric.limit);
               return (
                 <div key={metric.label} className="mb-4">
@@ -322,8 +333,46 @@ export default function BillingPage() {
                     <div className={`h-full rounded transition-all ${usageBarFillColor(p)}`} style={{ width: `${p}%` }} />
                   </div>
                 </div>
+                  );
+                  })}
+                </>
               );
-            })}
+            })()}
+          </Section>
+
+          <Section
+            title="Budget guardrails"
+            description="Plan quotas above are enforced by the Worker before Cloudflare meters anything. For self-hosted deployments, add Cloudflare's own outer guardrail too."
+          >
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>
+                <strong className="text-foreground">Durable Objects spend limits.</strong> Set a
+                spending limit for requests, duration, and storage operations in your Cloudflare
+                dashboard (stored-data charges can continue during a pause, so treat it as a
+                seatbelt, not the cure).{" "}
+                <a
+                  className="underline underline-offset-2"
+                  href="https://developers.cloudflare.com/durable-objects/platform/spend-management/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Durable Objects spend management
+                </a>
+              </p>
+              <p>
+                <strong className="text-foreground">Hibernation is the lever.</strong> Rooms
+                hibernate when idle, so duration stops accumulating — Cloudflare&apos;s worked
+                chat example runs ~7× cheaper hibernated. The classic bill-shock is an alarm
+                loop rescheduling itself forever.{" "}
+                <a className="underline underline-offset-2" href="/guides/durable-objects-bill-shock">
+                  Durable Objects bill shock: causes and checklist
+                </a>
+              </p>
+              <p>
+                At 90%+ of any quota above, the bar turns red and the Worker rejects over-plan
+                usage — upgrade before your users feel it.
+              </p>
+            </div>
           </Section>
 
           <Section title="Plan Comparison">

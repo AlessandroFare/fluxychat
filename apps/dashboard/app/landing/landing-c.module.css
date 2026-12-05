@@ -875,6 +875,10 @@
   color: var(--ink-2);
 }
 
+.opsSpecs {
+  margin-top: 36px;
+}
+
 /* ── generic sections ────────────────────────────────────── */
 
 .section {
@@ -2938,6 +2942,10 @@
   background: var(--accent);
 }
 
+.planCtaWrap {
+  margin-top: 24px;
+}
+
 .planCta {
   margin-top: 24px;
 }
@@ -2964,7 +2972,7 @@
 
 /* Old marketing pages are rendered inside .page while they are migrated; keep
    the same type scale and hairlines instead of their Tailwind card defaults. */
-.page :global(h1) {
+.page :global(h1:not(.cl-headerTitle)) {
   font-size: clamp(3.1rem, 6.4vw, 6.4rem);
   font-weight: 400;
   line-height: 0.94;

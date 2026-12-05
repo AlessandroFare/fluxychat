@@ -6,8 +6,9 @@
  * which re-skins the card shell in its own CSS module).
  *
  * Numbers are honest estimates tied to Cloudflare's published free + paid
- * Workers / D1 / DO limits as of 2026-06. Always link to the live pricing
- * page so they don't go stale silently.
+ * Workers / D1 / DO limits as of 2026-12 (DO pricing page updated
+ * 2026-11-13; SQLite DO storage billed since 2026-01-07). Always link to
+ * the live pricing page so they don't go stale silently.
  */
 import Link from "next/link";
 
@@ -92,10 +93,16 @@ export function CloudflareCostTable({ variant = "dark" }: { variant?: "dark" | "
         </table>
       </div>
       <p className={`mt-5 max-w-[70ch] text-xs leading-relaxed ${isDark ? "text-slate-400" : "text-muted-foreground"}`}>
-        * Request and D1 rows are not Durable Object <strong>duration</strong>.
-        Cloudflare&apos;s official chat sample billed almost entirely on duration.
-        FluxyChat has not published idle-socket duration from an invoice. Treat this
-        table as a request-side estimate. See{" "}
+        * Request and D1 rows are not Durable Object <strong>duration</strong> —
+        that is where chat bills live. Current DO pricing: requests $0.15/M
+        beyond 1M/mo included; duration $12.50/M GB-s beyond 400k GB-s/mo
+        included; SQLite storage billed since Jan 2026 (rows written 50M/mo
+        included, then $1/M; stored data $0.20/GB-month). Cloudflare&apos;s own
+        worked example (100 objects × 100 connections, ~1 msg/min each):
+        <strong> $20.65/mo with WebSocket hibernation vs $142.95/mo without</strong>.
+        FluxyChat rooms hibernate when idle — that is the lever. FluxyChat
+        has not published duration from its own invoice, so treat this table
+        as a request-side estimate. See{" "}
         <Link
           href="https://developers.cloudflare.com/workers/platform/pricing"
           className={

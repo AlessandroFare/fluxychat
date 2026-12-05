@@ -113,7 +113,7 @@ function PlanCard({ planKey, plan }: { planKey: string; plan: PublicPlanRow }) {
           <li key={bullet}>{bullet}</li>
         ))}
       </ul>
-      <div className={styles.planCta}>
+      <div className={styles.planCtaWrap}>
         <Link
           href={startHref}
           className={`${styles.btn} ${isFeatured ? styles.btnPrimary : styles.btnGhost}`}
@@ -172,6 +172,14 @@ export default function PricingPage() {
             <code>presence_patch</code> do not. Agents are invokes, not dashboard seats. Hosted is
             beta; pin <code>@fluxy-chat/sdk</code>.
           </div>
+          <p className={styles.planNote}>
+            <strong>What the same chat costs elsewhere:</strong> at 10K MAU, Stream Start lists
+            $399/mo and Ably Pro from $290/mo; FluxyChat Pro is $50/mo at that message volume.{" "}
+            <Link href="/compare#parity-costs" className="text-brand underline underline-offset-2">
+              Full parity table with 1K/10K/50K scenarios
+            </Link>
+            .
+          </p>
           <div className={styles.planGrid}>
             {planEntries.map(([key, plan]) => (
               <PlanCard key={key} planKey={key} plan={plan} />
