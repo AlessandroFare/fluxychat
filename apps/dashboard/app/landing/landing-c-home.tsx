@@ -112,7 +112,7 @@ export default function LandingHomePage() {
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
                 Open a demo room
               </Link>
-              <a href={docsSiteHref("quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
+              <a href={docsSiteHref("getting-started/quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
                 Read the quickstart
               </a>
             </div>
