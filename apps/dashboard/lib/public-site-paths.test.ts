@@ -21,6 +21,7 @@ describe("isPublicSitePath", () => {
     expect(isPublicSitePath("/robots.txt")).toBe(true);
     expect(isPublicSitePath("/opengraph-image")).toBe(true);
     expect(isPublicSitePath("/r/registry.json")).toBe(true);
+    expect(isPublicSitePath("/operations")).toBe(true);
     expect(isPublicSitePath("/incident")).toBe(true);
     expect(isPublicSitePath("/support")).toBe(true);
     expect(isPublicSitePath("/pr-review")).toBe(true);

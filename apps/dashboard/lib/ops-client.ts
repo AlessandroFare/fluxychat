@@ -67,6 +67,8 @@ export async function opsGetPolicy(token: string) {
         acknowledged?: string | null;
         resolved?: string | null;
       };
+      agentLlmEnabled?: boolean;
+      agentModel?: string | null;
     };
     namedViews?: Array<{ name: string; description?: string; columns?: string[]; synonyms?: string[] }>;
   }>(`${BASE}/ops/policy`, {
@@ -116,6 +118,33 @@ export async function opsStartRun(token: string, body: { versionId?: string; slu
     method: "POST",
     headers: authHeaders(token),
     body: JSON.stringify(body),
+  });
+}
+
+export interface OpsTemplate {
+  slug: string;
+  title: string;
+  description: string;
+  inputs?: Array<{ name: string; type?: string }>;
+  trigger?: { type?: string; source?: string };
+  tools?: string[];
+}
+
+export async function opsListTemplates(token: string) {
+  return fetchWorkerJson<{ templates: OpsTemplate[] }>(`${BASE}/ops/templates`, {
+    headers: authHeaders(token),
+  });
+}
+
+export async function opsInstallTemplate(token: string, slug: string) {
+  return fetchWorkerJson<{
+    ok: boolean;
+    definition?: { id: string; slug: string };
+    version?: { id: string; version: number; status: string };
+  }>(`${BASE}/ops/templates/${encodeURIComponent(slug)}/install`, {
+    method: "POST",
+    headers: authHeaders(token),
+    body: JSON.stringify({}),
   });
 }
 

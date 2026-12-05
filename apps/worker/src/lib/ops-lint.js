@@ -57,6 +57,9 @@ export function lintOpsDefinition(raw, { tools, policy } = {}) {
     if (!incoming.length) return false;
     return incoming.every((step) => {
       if (step.type === "approval") return true;
+      // An approval freezes only the next tool_call. Any earlier tool_call
+      // consumes that window, so a later write is not covered by it.
+      if (step.type === "tool_call") return false;
       if (step.type === "end") return false;
       return priorApprovals(step.id, seen);
     });
@@ -84,6 +87,18 @@ export function lintOpsDefinition(raw, { tools, policy } = {}) {
       if (!step.tools?.length) add(bag, "errors", "agent_allowlist", "agent_task needs a tool allowlist", step.id);
       if (!step.budget?.maxToolCalls || !step.budget?.maxTokens) {
         add(bag, "errors", "agent_budget", "agent_task needs a budget", step.id);
+      }
+      for (const name of step.tools || []) {
+        const tool = registry.get(name);
+        if (tool && tool.side !== "read") {
+          add(
+            bag,
+            "errors",
+            "agent_task_read_only",
+            `agent_task can only call read tools; ${name} is a ${tool.side} tool`,
+            step.id,
+          );
+        }
       }
       if ((step.tools || []).includes("files.search") && step.cite === false) {
         add(bag, "errors", "citations_required", "agent_task that searches files must cite sources", step.id);

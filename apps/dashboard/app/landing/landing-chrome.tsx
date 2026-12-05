@@ -15,6 +15,7 @@ const NAV_LINKS = [
   { href: "/#rooms", label: "Rooms" },
   { href: "/#pricing", label: "Pricing" },
   { href: "/compare", label: "Compare" },
+  { href: "/operations", label: "Operations" },
   { href: "/labs", label: "Labs" },
   { href: docsHomeHref(), label: "Docs" },
 ] as const;
@@ -184,6 +185,9 @@ export function LandingFooter() {
             </li>
             <li>
               <Link href="/#rooms">Rooms</Link>
+            </li>
+            <li>
+              <Link href="/operations">Operations</Link>
             </li>
             <li>
               <Link href="/pricing">Pricing</Link>

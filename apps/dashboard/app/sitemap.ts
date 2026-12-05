@@ -24,6 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${marketing}/guides`, lastModified: now, changeFrequency: "weekly", priority: 0.7 },
     { url: `${marketing}/why`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${marketing}/features`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${marketing}/operations`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${marketing}/status`, lastModified: now, changeFrequency: "daily", priority: 0.4 },
     { url: `${marketing}/subprocessors`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
     { url: `${marketing}/dpa`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },

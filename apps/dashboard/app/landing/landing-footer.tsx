@@ -28,6 +28,7 @@ export function LandingFooter() {
             <Link href={HOSTED_PATHS.trust} className="hover:text-white">Trust</Link>
             <Link href={HOSTED_PATHS.report} className="hover:text-white">Report content</Link>
             <Link href={HOSTED_PATHS.migrateChatgpt} className="hover:text-white">ChatGPT import</Link>
+            <Link href={HOSTED_PATHS.operations} className="hover:text-white">Operations</Link>
             <Link href={HOSTED_PATHS.incident} className="hover:text-white">Incident</Link>
             <Link href={HOSTED_PATHS.support} className="hover:text-white">Support</Link>
             <Link href={HOSTED_PATHS.labs} className="hover:text-white">Labs</Link>

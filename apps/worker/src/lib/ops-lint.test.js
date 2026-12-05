@@ -95,4 +95,114 @@ describe("ops-lint", () => {
     expect(denied.ok).toBe(false);
     expect(denied.errors.some((e) => e.code === "citations_required")).toBe(true);
   });
+
+  it("keeps agent steps read-only", () => {
+    const denied = lintOpsDefinition(
+      {
+        slug: "write-inside-agent",
+        steps: [
+          {
+            id: "agent",
+            type: "agent_task",
+            tools: ["files.search", "notify.send"],
+            budget: { maxToolCalls: 3, maxTokens: 1000 },
+            timeout: { after: "5m" },
+            next: "end",
+          },
+          { id: "end", type: "end", timeout: { after: "1s" } },
+        ],
+      },
+      { tools, policy },
+    );
+    expect(denied.ok).toBe(false);
+    expect(denied.errors).toContainEqual({
+      code: "agent_task_read_only",
+      message: expect.stringContaining("notify.send"),
+      stepId: "agent",
+    });
+  });
+
+  it("does not let an approval cover a write after another tool call", () => {
+    const denied = lintOpsDefinition(
+      {
+        slug: "read-between",
+        steps: [
+          {
+            id: "approve",
+            type: "approval",
+            roles: ["owner"],
+            quorum: { default: 1 },
+            timeout: { after: "1h" },
+            next: "search",
+          },
+          {
+            id: "search",
+            type: "tool_call",
+            tool: "files.search",
+            input: { query: "invoice" },
+            timeout: { after: "1m" },
+            next: "write",
+          },
+          {
+            id: "write",
+            type: "tool_call",
+            tool: "notify.send",
+            input: { message: "approved" },
+            timeout: { after: "1m" },
+            next: "end",
+          },
+          { id: "end", type: "end", timeout: { after: "1s" } },
+        ],
+      },
+      { tools, policy },
+    );
+    expect(denied.ok).toBe(false);
+    expect(denied.errors).toContainEqual({
+      code: "write_requires_approval",
+      message: expect.stringContaining("notify.send"),
+      stepId: "write",
+    });
+  });
+
+  it("does not let one approval cover two writes", () => {
+    const denied = lintOpsDefinition(
+      {
+        slug: "two-writes",
+        steps: [
+          {
+            id: "approve",
+            type: "approval",
+            roles: ["owner"],
+            quorum: { default: 1 },
+            timeout: { after: "1h" },
+            next: "first",
+          },
+          {
+            id: "first",
+            type: "tool_call",
+            tool: "notify.send",
+            input: { message: "first" },
+            timeout: { after: "1m" },
+            next: "second",
+          },
+          {
+            id: "second",
+            type: "tool_call",
+            tool: "notify.send",
+            input: { message: "second" },
+            timeout: { after: "1m" },
+            next: "end",
+          },
+          { id: "end", type: "end", timeout: { after: "1s" } },
+        ],
+      },
+      { tools, policy },
+    );
+    expect(denied.ok).toBe(false);
+    expect(denied.errors).toContainEqual({
+      code: "write_requires_approval",
+      message: expect.stringContaining("notify.send"),
+      stepId: "second",
+    });
+  });
 });

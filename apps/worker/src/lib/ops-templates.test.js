@@ -7,9 +7,17 @@ import { executeOpsTool } from "./ops-sources.js";
 import { installOpsTemplate, listOpsTemplates } from "./ops-templates.js";
 
 describe("ops templates", () => {
-  it("lists the built-in incident-response template", () => {
+  it("lists the four built-in templates and their run inputs", () => {
     const templates = listOpsTemplates();
-    expect(templates.some((template) => template.slug === "incident-response")).toBe(true);
+    expect(templates.map((template) => template.slug)).toEqual([
+      "incident-response",
+      "invoice-intake",
+      "access-request",
+      "onboarding",
+    ]);
+    const invoice = templates.find((template) => template.slug === "invoice-intake");
+    expect(invoice.inputs.map((input) => input.name)).toContain("invoiceNumber");
+    expect(invoice.tools).toContain("erp.register_payment");
   });
 
   it("installs a published version and wires the incident workflow policy", async () => {
@@ -46,6 +54,21 @@ describe("ops templates", () => {
     const store = createMemoryOpsStore();
     const result = await installOpsTemplate(store, { projectId: "p1", slug: "nope", actor: "u1" });
     expect(result).toMatchObject({ ok: false, error: "template_not_found" });
+  });
+
+  it("installs the invoice, access and onboarding templates with lint-clean definitions", async () => {
+    const store = createMemoryOpsStore();
+    for (const slug of ["invoice-intake", "access-request", "onboarding"]) {
+      const installed = await installOpsTemplate(store, { projectId: "p1", slug, actor: "u1" });
+      expect(installed.ok).toBe(true);
+      const published = await store.latestPublished("p1", slug);
+      const lint = lintOpsDefinition(published.definition, {
+        tools: enableAllBuiltinTools(),
+        policy: (await store.getPolicy("p1")) || defaultOpsPolicy(),
+      });
+      expect(lint.ok).toBe(true);
+      expect(lint.errors).toEqual([]);
+    }
   });
 
   it("runs end to end: gather evidence, owner approves, room gets notified", async () => {
