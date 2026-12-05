@@ -26,18 +26,31 @@ export function VerticalUseCasePage({ page }: { page: VerticalLandingPage }) {
             <Link href={HOSTED_PATHS.getStarted} className={`${styles.btn} ${styles.btnPrimary}`}>
               {HOSTED_COPY.startFree}
             </Link>
-            <Link href="/#rooms" className={`${styles.btn} ${styles.btnGhost}`}>
-              See the rooms
+            <Link
+              href={page.secondaryHref || "/#rooms"}
+              className={`${styles.btn} ${styles.btnGhost}`}
+            >
+              {page.secondaryLabel || "See the rooms"}
             </Link>
           </div>
         </div>
         <div className={styles.pageMeta}>
-          <span>
-            <strong>Room</strong> primitive
-          </span>
-          <span>
-            <strong>Bring</strong> your workflow
-          </span>
+          {page.meta ? (
+            page.meta.map((item) => (
+              <span key={item.label}>
+                <strong>{item.label}</strong> {item.value}
+              </span>
+            ))
+          ) : (
+            <>
+              <span>
+                <strong>Room</strong> primitive
+              </span>
+              <span>
+                <strong>Bring</strong> your workflow
+              </span>
+            </>
+          )}
         </div>
       </header>
 
@@ -56,15 +69,15 @@ export function VerticalUseCasePage({ page }: { page: VerticalLandingPage }) {
       <section className={styles.pageSection}>
         <div className={styles.pageSectionHead}>
           <span className={styles.pageEyebrow}>Scaffold</span>
-          <h2 className={styles.pageH2}>Start from the example.</h2>
+          <h2 className={styles.pageH2}>{page.scaffoldHeading || "Start from the example."}</h2>
         </div>
         <div className={styles.pageBody}>
           <pre className={styles.scaffold}>
             <code>{page.scaffold}</code>
           </pre>
           <p>
-            The example is a starting point, not a bespoke integration. Swap the theme, wire your
-            auth, and keep the room id server-owned.
+            {page.scaffoldNote ||
+              "The example is a starting point, not a bespoke integration. Swap the theme, wire your auth, and keep the room id server-owned."}
           </p>
         </div>
       </section>
@@ -72,8 +85,11 @@ export function VerticalUseCasePage({ page }: { page: VerticalLandingPage }) {
       <div className={styles.pageCta}>
         <div>
           <span className={styles.pageEyebrow}>Next</span>
-          <p className={styles.pageH2}>Read the contract, then build.</p>
-          <p>Hosted is beta. Pin versions and run your own load review before production.</p>
+          <p className={styles.pageH2}>{page.nextHeading || "Read the contract, then build."}</p>
+          <p>
+            {page.nextBody ||
+              "Hosted is beta. Pin versions and run your own load review before production."}
+          </p>
         </div>
         <div className={styles.pageActions}>
           <Link href={HOSTED_PATHS.getStarted} className={`${styles.btn} ${styles.btnPrimary}`}>

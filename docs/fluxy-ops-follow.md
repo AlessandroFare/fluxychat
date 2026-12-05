@@ -18,6 +18,9 @@ Local clones stay under `docs/research/` (gitignored). Reimplement HOW. Do not p
 - [x] Persist AI Search `itemId` after ingest
 - [x] `GET /ops/sources` health in Tools and policy
 - [x] `wait_for_guest` issues a scoped invite when context has the guest email
+- [x] LLM-backed `agent_task`: model chooses among step-declared read-only tools; deterministic allow-list fallback when no key/model; writes stay on `tool_call` + approval
+- [x] Invoice intake, production access and onboarding templates (plus incident response), with run inputs
+- [x] Public `/operations` page and homepage operations section (approved 26 Oct 2026)
 
 ## Do not (standing)
 
@@ -26,5 +29,6 @@ Local clones stay under `docs/research/` (gitignored). Reimplement HOW. Do not p
 - Cloudflare `useAgent` / re-export `agents`
 - n8n node catalog / Botpress Cloud studio
 - Next integration-kit cluster without an external design partner
-- Homepage FluxyOps / relabel labs to production
+- Relabel labs as production
+- Write tools inside `agent_task`; writes are explicit `tool_call` steps with approval
 - Hyperdrive until a tenant Postgres named view exists

@@ -334,9 +334,9 @@ const GROUPS: FeatureGroup[] = [
       },
       {
         title: "Processes",
-        description: "Describe any workplace flow in chat. A generic engine runs it; people approve writes. Not on the public homepage until a partner uses it.",
-        href: "/ops",
-        hrefLabel: "Processes",
+        description: "Agent steps read enabled tools; search hits must cite their source. A generic engine holds state, budgets and audit; people approve every write. Beta, bring your own LLM key.",
+        href: "/operations",
+        hrefLabel: "Operations",
       },
       {
         title: "AST markdown system",

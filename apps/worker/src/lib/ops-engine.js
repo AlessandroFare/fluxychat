@@ -7,6 +7,7 @@ import { evaluateAdaptiveGate } from "./ops-adaptive-gates.js";
 import { scheduleDoAlarmJob } from "./do-alarm-scheduler.js";
 import { appendRoomTimelineEvent } from "./room-timeline-events.js";
 import { issueOpsGuestInvite } from "./ops-guest.js";
+import { runOpsAgentStep } from "./ops-agent.js";
 
 function neighbors(step) {
   if (!step?.next) return [];
@@ -252,39 +253,60 @@ export async function advanceOpsRun(store, { env, run, definition: rawDefinition
       if (/publish|grant tools|ignore policy/i.test(untrusted) && !/publish|grant tools/i.test(instruction)) {
         run.context = { ...run.context, injectionIgnored: true };
       }
-      const calls = [];
-      for (const toolName of step.tools || []) {
-        const result = await gateway.call(toolName, run.context?.toolInputs?.[toolName] || {}, { actor, simulate });
-        calls.push({ toolName, result });
-        if (result?.interruptReason === "budget-exceeded") {
-          await setStep(store, run, step.id, { status: "interrupted", interruptReason: "budget-exceeded" });
-          run.status = "failed";
-          await store.saveRun(run);
-          return run;
-        }
-        if (!result?.ok && result?.error === "input_required") {
-          // shortcut: MRTR suspension is supported on tool_call steps only; an
-          // agent_task loop fails loudly instead of skipping the tool silently.
-          await setStep(store, run, step.id, { status: "failed", error: "input_required" });
-          run.status = "failed";
-          await store.saveRun(run);
-          return run;
-        }
-        if (result?.ok && result?.data) {
-          run.context = { ...run.context, ...(result.data || {}) };
-        }
-        if (toolName === "files.search") {
-          const citations = result?.citations || result?.data?.citations || [];
-          run.context = { ...run.context, lastCitations: citations };
-          if (step.cite !== false && Array.isArray(result?.chunks) && result.chunks.length && !citations.length) {
-            await setStep(store, run, step.id, { status: "failed", error: "citations_required" });
-            run.status = "failed";
-            await store.saveRun(run);
-            return run;
-          }
-        }
+      const outcome = await runOpsAgentStep({
+        env,
+        store,
+        projectId: run.projectId,
+        run,
+        step,
+        gateway,
+        actor,
+        simulate,
+      });
+      if (outcome.status === "budget_exceeded") {
+        await setStep(store, run, step.id, { status: "interrupted", interruptReason: "budget-exceeded" });
+        run.status = "failed";
+        await store.saveRun(run);
+        return run;
       }
-      await setStep(store, run, step.id, { status: "done", result: { calls }, endedAt: new Date().toISOString() });
+      if (outcome.status === "input_required") {
+        // shortcut: MRTR suspension is supported on tool_call steps only; an
+        // agent_task loop fails loudly instead of skipping the tool silently.
+        await setStep(store, run, step.id, {
+          status: "failed",
+          error: "input_required",
+          result: { mode: outcome.mode, calls: outcome.calls },
+        });
+        run.status = "failed";
+        await store.saveRun(run);
+        return run;
+      }
+      if (outcome.status !== "done") {
+        await setStep(store, run, step.id, {
+          status: "failed",
+          error: outcome.error || outcome.status,
+          result: {
+            mode: outcome.mode,
+            calls: outcome.calls,
+            ...(outcome.tool ? { tool: outcome.tool } : {}),
+          },
+        });
+        run.status = "failed";
+        await store.saveRun(run);
+        return run;
+      }
+      await setStep(store, run, step.id, {
+        status: "done",
+        result: {
+          mode: outcome.mode || "deterministic",
+          model: outcome.model || null,
+          calls: outcome.calls || [],
+          output: outcome.output || null,
+          usage: outcome.usage || null,
+          ...(outcome.fallbackReason ? { fallbackReason: outcome.fallbackReason } : {}),
+        },
+        endedAt: new Date().toISOString(),
+      });
       run.currentStepId = pickNext(step, run.context);
       continue;
     }

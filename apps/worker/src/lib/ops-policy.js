@@ -229,7 +229,17 @@ export function defaultOpsPolicy() {
     // Per-phase overrides for the incident lifecycle; "created" falls back to
     // incidentWorkflowSlug when the map is empty.
     incidentWorkflowSlugs: { created: null, acknowledged: null, resolved: null },
+    // Agent steps use the project's custom LLM key when available. Without a
+    // key (or with this off) they run their allow-listed reads deterministically.
+    agentLlmEnabled: true,
+    agentModel: null,
   };
+}
+
+function normalizeAgentModel(value) {
+  if (typeof value !== "string") return null;
+  const model = value.trim().slice(0, 200);
+  return model || null;
 }
 
 function normalizeWorkflowSlug(value) {
@@ -345,6 +355,8 @@ export function normalizeOpsPolicy(raw) {
     highRiskQuorum: Number(raw.highRiskQuorum) >= 1 ? Number(raw.highRiskQuorum) : base.highRiskQuorum,
     incidentWorkflowSlug: normalizeWorkflowSlug(raw.incidentWorkflowSlug),
     incidentWorkflowSlugs: normalizeWorkflowSlugs(raw.incidentWorkflowSlugs),
+    agentLlmEnabled: raw.agentLlmEnabled !== false,
+    agentModel: normalizeAgentModel(raw.agentModel),
   };
 }
 
