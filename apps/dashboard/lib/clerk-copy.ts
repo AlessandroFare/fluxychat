@@ -23,16 +23,24 @@ export const clerkLocalization = {
 
 export const clerkAuthAppearance = {
   variables: {
-    colorPrimary: "#C2410C",
-    colorText: "#0f172a",
+    colorPrimary: "var(--clerk-primary)",
+    colorPrimaryForeground: "var(--clerk-primary-foreground)",
+    colorText: "var(--text-primary)",
+    colorTextSecondary: "var(--text-muted)",
+    colorBackground: "var(--surface-card)",
+    colorInputBackground: "var(--surface-muted)",
+    colorInputText: "var(--text-primary)",
+    colorNeutral: "var(--clerk-border)",
+    colorDanger: "var(--destructive)",
+    colorSuccess: "var(--success)",
     borderRadius: "0.75rem",
   },
   elements: {
-    card: "shadow-[var(--shadow-3)] w-full",
+    card: "w-full",
     headerTitle: "font-heading text-xl",
-    headerSubtitle: "text-sm text-slate-600",
-    formButtonPrimary: "bg-[#C2410C] text-white hover:bg-[#9A3A0A]",
-    footerActionLink: "text-[#C2410C] hover:text-[#9A3A0A]",
+    headerSubtitle: "text-sm",
+    formButtonPrimary: "font-medium",
+    footerActionLink: "font-medium",
   },
 } as const;
 

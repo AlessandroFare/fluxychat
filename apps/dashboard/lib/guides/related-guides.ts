@@ -62,6 +62,34 @@ export const ALL_GUIDES: readonly RelatedGuide[] = [
     href: MARKETING_GUIDE_PATHS.offlineNotifyInAppPlusSms,
     label: "In-app chat + SMS when offline",
   },
+  {
+    href: MARKETING_GUIDE_PATHS.migrateFromPartykit,
+    label: "Migrate from PartyKit (hosted shutdown)",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.streamAlternativeChat,
+    label: "Stream Chat alternative without the MAU bill",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.ablyAlternativeSaas,
+    label: "Ably alternative for tenant in-app chat",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.mcpForCodingAgents,
+    label: "FluxyChat MCP for coding agents",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.chatPricingPerMau,
+    label: "Chat pricing: per-MAU vs per-message",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.doBillShock,
+    label: "Durable Objects bill shock (alarm loops, hibernation)",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.agentSafeDo,
+    label: "Agent-written Durable Objects, safely",
+  },
 ] as const;
 
 export function relatedGuidesExcept(currentPath: string): readonly RelatedGuide[] {

@@ -22,6 +22,11 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 import { Button } from "~/components/ui/button";
 import { MarketingShell } from "../components/marketing-shell";
 import { CloudflareCostTable } from "~/components/marketing/cloudflare-cost-table";
+import {
+  PARITY_SCENARIO,
+  PARITY_SCENARIOS,
+  parityCostsForMau,
+} from "@/lib/compare-parity-costs";
 import { DEVTO_SOCKET_FLEET_ARTICLE } from "@/lib/marketing-links";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import styles from "../landing/landing-c.module.css";
@@ -112,6 +117,60 @@ export default function ComparePage() {
           <span><strong>Hosted</strong> beta</span>
         </div>
       </header>
+
+      <h2 id="parity-costs" className="mt-10 font-heading text-xl font-semibold tracking-tight">
+        What the same in-app chat costs, per month
+      </h2>
+      <p className="mt-2 max-w-3xl text-muted-foreground">
+        List prices read 5 Dec 2026 from each vendor&apos;s public pricing page. One scenario:{" "}
+        {PARITY_SCENARIO.messagesPerMauMonth} persisted messages per MAU per month, Pusher counted at
+        fan-out ×{PARITY_SCENARIO.pusherFanoutPerMessage} (publish + deliveries), Liveblocks at{" "}
+        {PARITY_SCENARIO.liveblocksCollabMinutesPerMauMonth} collaboration minutes per MAU. FluxyChat
+        bills persisted messages, not MAU or deliveries — cursors are free.
+      </p>
+      <div className="mt-6 space-y-8">
+        {PARITY_SCENARIOS.map((mau) => (
+          <div key={mau}>
+            <h3 className="font-heading text-base font-semibold">
+              {mau.toLocaleString("en-US")} MAU chatting
+            </h3>
+            <div className="mt-3 overflow-x-auto rounded-2xl border border-border">
+              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border bg-muted/50">
+                    <th className="px-4 py-3 font-semibold">Vendor</th>
+                    <th className="px-4 py-3 font-semibold">Est. $/mo</th>
+                    <th className="px-4 py-3 font-semibold">Basis</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {parityCostsForMau(mau).map((row) => (
+                    <tr key={row.vendor} className="border-b border-border last:border-0">
+                      <td className="px-4 py-3 font-medium">{row.vendor}</td>
+                      <td className="px-4 py-3 font-medium">
+                        {row.monthlyUsd === null ? "Custom" : `$${row.monthlyUsd.toLocaleString("en-US")}`}
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">{row.basis}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
+        Per-vendor detail:{" "}
+        <Link href="/compare/pusher" className="text-brand underline underline-offset-2">Pusher</Link>,{" "}
+        <Link href="/compare/stream" className="text-brand underline underline-offset-2">Stream</Link>,{" "}
+        <Link href="/compare/ably" className="text-brand underline underline-offset-2">Ably</Link>,{" "}
+        <Link href="/compare/liveblocks" className="text-brand underline underline-offset-2">Liveblocks</Link>,{" "}
+        <Link href="/compare/partykit" className="text-brand underline underline-offset-2">PartyKit after the shutdown</Link>,{" "}
+        <Link href="/compare/centrifugo" className="text-brand underline underline-offset-2">Centrifugo</Link>.
+        Estimates, not quotes — your message mix decides the real bill. Teams that want hosted
+        rooms with a written agreement instead of a beta label:{" "}
+        <Link href="/pilot" className="text-brand underline underline-offset-2">the hosted pilot program</Link>.
+      </p>
 
       <h2 className="mt-10 font-heading text-xl font-semibold tracking-tight">
         {PUSHER_ALTERNATIVE_ANSWER.title}

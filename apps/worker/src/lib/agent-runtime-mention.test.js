@@ -152,4 +152,91 @@ describe("invokeMentionedAgents parentId", () => {
 
     vi.unstubAllGlobals();
   });
+
+  it("persists streamed partials via run durability helpers (0263)", async () => {
+    const { upsertRunningAgentRun, updateAgentRunPartial, finalizeAgentRunRecord, persistMentionAgentRun } =
+      await import("./agent-runtime.js");
+    const writes = [];
+    let updateChanges = 1;
+    const env = {
+      DB: {
+        prepare: (sql) => ({
+          bind: (...args) => ({
+            run: async () => {
+              writes.push({ sql, args });
+              return { meta: { changes: updateChanges, last_row_id: 1 } };
+            },
+          }),
+        }),
+      },
+    };
+
+    await upsertRunningAgentRun(env, {
+      runId: "run-1",
+      projectId: "proj-1",
+      agentId: "agent-1",
+      roomId: "room-1",
+      createdAt: "2026-12-05T00:00:00.000Z",
+    });
+    await updateAgentRunPartial(env, "run-1", "Hello wor");
+    await finalizeAgentRunRecord(env, { runId: "run-1", status: "failed", content: null, error: "boom" });
+
+    expect(writes[0].sql).toContain("INSERT INTO agent_runs");
+    expect(writes[0].sql).toContain("'running'");
+    expect(writes[1].sql).toContain("SET partial_content = ?");
+    expect(writes[1].sql).toContain("status = 'running'");
+    expect(writes[1].args[0]).toBe("Hello wor");
+    // Finalize must not clobber the durable partial with null content.
+    expect(writes[2].sql).toContain("COALESCE(?, partial_content)");
+    expect(writes[2].args[0]).toBe("failed");
+    expect(writes[2].args[1]).toBeNull();
+
+    // Mention finalize: UPDATE hits the running row → no INSERT.
+    writes.length = 0;
+    await persistMentionAgentRun(env, {
+      runId: "run-1",
+      projectId: "proj-1",
+      agentId: "agent-1",
+      roomId: "room-1",
+      result: {
+        status: "completed",
+        content: "Hello world",
+        latencyMs: 10,
+        inputTokens: 1,
+        outputTokens: 2,
+        estimatedCost: 0,
+        toolCalls: [],
+        contextFetched: 0,
+        iterations: 1,
+      },
+      createdAt: "2026-12-05T00:00:01.000Z",
+    });
+    expect(writes).toHaveLength(1);
+    expect(writes[0].sql.startsWith("UPDATE agent_runs")).toBe(true);
+    expect(writes[0].args).toContain("Hello world");
+
+    // No running row (changes=0) → INSERT with partial_content included.
+    writes.length = 0;
+    updateChanges = 0;
+    await persistMentionAgentRun(env, {
+      runId: "run-2",
+      projectId: "proj-1",
+      agentId: "agent-1",
+      roomId: "room-1",
+      result: {
+        status: "completed",
+        content: "final text",
+        latencyMs: 5,
+        inputTokens: 1,
+        outputTokens: 1,
+        estimatedCost: 0,
+        toolCalls: [],
+        contextFetched: 0,
+        iterations: 1,
+      },
+      createdAt: "2026-12-05T00:00:02.000Z",
+    });
+    expect(writes.some((w) => w.sql.includes("INSERT INTO agent_runs"))).toBe(true);
+    expect(writes[0].sql).toContain("partial_content");
+  });
 });

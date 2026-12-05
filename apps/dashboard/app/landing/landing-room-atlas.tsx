@@ -228,13 +228,14 @@ export function LandingRoomAtlas() {
       </div>
 
       <div className={styles.sectionHead} data-fx-rise>
-        <span className={styles.label}>Room atlas</span>
+        <span className={styles.label}>Optional modules</span>
         <h2 className={styles.h2}>
-          <SplitText text="Every surface has the same room behind it." />
+          <SplitText text="Same room. Optional modules." />
         </h2>
         <p className={styles.sectionLead}>
-          Chat core plus eleven surfaces. Each card opens a terminal preview, then a page with the
-          real API, the honest limit, and a way into the console.
+          Chat core ships on every plan. Everything below is an optional module on the same
+          Worker — attach it when you need it, ignore it when you don&apos;t. Each card opens a
+          terminal preview, then a page with the real API and the honest limit.
         </p>
       </div>
 

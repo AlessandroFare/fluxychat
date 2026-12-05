@@ -33,6 +33,8 @@ export default function OpsSettingsPage() {
   const [incidentCreated, setIncidentCreated] = useState("");
   const [incidentAcknowledged, setIncidentAcknowledged] = useState("");
   const [incidentResolved, setIncidentResolved] = useState("");
+  const [agentLlmEnabled, setAgentLlmEnabled] = useState(true);
+  const [agentModel, setAgentModel] = useState("");
 
   // Reloads run through the effect (cancellation-safe); handlers just bump the key.
   useEffect(() => {
@@ -50,6 +52,8 @@ export default function OpsSettingsPage() {
         setIncidentCreated(p.policy.incidentWorkflowSlugs?.created || p.policy.incidentWorkflowSlug || "");
         setIncidentAcknowledged(p.policy.incidentWorkflowSlugs?.acknowledged || "");
         setIncidentResolved(p.policy.incidentWorkflowSlugs?.resolved || "");
+        setAgentLlmEnabled(p.policy.agentLlmEnabled !== false);
+        setAgentModel(p.policy.agentModel || "");
         setSources(s);
         setError(null);
       } catch (err) {
@@ -71,7 +75,7 @@ export default function OpsSettingsPage() {
       <ConsolePageHeader
         icon={ClipboardCheck}
         title="Process tools"
-        description="Only enabled tools can appear in a draft. The assistant cannot invent a connector. Guests must match an allowed email domain."
+        description="Only enabled tools can appear in a draft. The builder cannot invent a connector. Guests must match an allowed email domain."
         actions={
           <Link
             href="/ops"
@@ -129,6 +133,57 @@ export default function OpsSettingsPage() {
             </li>
           ))}
         </ul>
+      </Section>
+
+      <Section
+        title="Agent step model"
+        description="Agent steps can choose among the read-only tools declared on the step. Writes stay on separate tool_call steps with approval."
+      >
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={agentLlmEnabled}
+            onChange={(e) => setAgentLlmEnabled(e.target.checked)}
+          />
+          Use an LLM for agent steps
+        </label>
+        <label className="mb-3 block text-sm">
+          Model ID
+          <Input
+            className="mt-1"
+            placeholder="deepseek-v4-flash-free"
+            value={agentModel}
+            disabled={!agentLlmEnabled}
+            onChange={(e) => setAgentModel(e.target.value)}
+          />
+        </label>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Uses the project&apos;s custom-provider key under LLM keys. Empty model = the worker{" "}
+          <code>AI_MODEL</code> or <code>deepseek-v4-flash-free</code>. Without a key, agent steps
+          run their allow-listed reads deterministically.
+        </p>
+        <Button
+          type="button"
+          disabled={!token || busy === "agent-model"}
+          onClick={async () => {
+            setBusy("agent-model");
+            setNotice(null);
+            try {
+              await opsPutPolicy(token, {
+                agentLlmEnabled,
+                agentModel: agentModel.trim() || null,
+              });
+              reload();
+              setNotice("Agent model saved. New runs use it.");
+            } catch (err) {
+              setError(messageFromUnknown(err, "Could not save the agent model"));
+            } finally {
+              setBusy(null);
+            }
+          }}
+        >
+          Save agent model
+        </Button>
       </Section>
 
       <OpsMcpServersCard token={token} />

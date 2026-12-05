@@ -1,4 +1,4 @@
-import { callLlmOpenAIStream } from "./llm-stream.js";
+﻿import { callLlmOpenAIStream } from "./llm-stream.js";
 import {
   formatModelRef,
   isAnthropicConnection,
@@ -133,7 +133,7 @@ async function announceRoomEvent(env, roomId, payload, projectId) {
     }
     await env.ROOM.get(env.ROOM.idFromName(roomId)).fetch("https://internal/announce", init);
   } catch (err) {
-    // Audit F-58: best-effort is fine, silence is not — a swallowed failure
+    // Audit F-58: best-effort is fine, silence is not â€” a swallowed failure
     // hid realtime announce outages from operators.
     logError("agent.announce_failed", err, { roomId, projectId: projectId || null });
   }
@@ -320,32 +320,143 @@ export function normalizeMentionHandle(handle) {
     .toLowerCase();
 }
 
-async function persistMentionAgentRun(env, { runId, projectId, agentId, roomId, result, createdAt, errorOverride = null }) {
-  const status = result.status === "completed" ? "completed" : "failed";
-  const errorText = errorOverride ?? result.error ?? null;
+/**
+ * Agent-run durability (0263): a streaming run writes a `running` row up
+ * front and throttled partial_content updates while tokens flow, so the text
+ * generated so far survives disconnects/hibernation in D1. Generation does
+ * NOT auto-resume â€” the partial is the durable record. All helpers are
+ * best-effort: on a database without the 0263 columns they log and no-op.
+ */
+export async function upsertRunningAgentRun(env, { runId, projectId, agentId, roomId, createdAt }) {
   try {
     await env.DB.prepare(
-      "INSERT INTO agent_runs (id, project_id, agent_id, room_id, status, latency_ms, input_tokens, output_tokens, estimated_cost, error, tool_calls_json, context_fetched, iterations, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    )
-      .bind(
-        runId,
-        projectId,
-        agentId,
-        roomId,
-        status,
-        result.latencyMs ?? 0,
-        result.inputTokens ?? 0,
-        result.outputTokens ?? 0,
-        result.estimatedCost ?? 0,
-        errorText,
-        result.toolCalls?.length ? JSON.stringify(result.toolCalls) : null,
-        result.contextFetched ?? 0,
-        result.iterations ?? 0,
-        createdAt,
-      )
-      .run();
+      "INSERT INTO agent_runs (id, project_id, agent_id, room_id, status, partial_content, updated_at, created_at) VALUES (?, ?, ?, ?, 'running', '', ?, ?) ON CONFLICT(id) DO UPDATE SET status = 'running', updated_at = excluded.updated_at"
+    ).bind(runId, projectId, agentId, roomId, createdAt, createdAt).run();
   } catch (err) {
-    logError("agent.mention_invoke_persist_failed", err, { projectId, agentId, roomId, runId });
+    logError("agent.run_start_persist_failed", err, { projectId, agentId, roomId, runId });
+  }
+}
+
+export async function updateAgentRunPartial(env, runId, partialContent) {
+  try {
+    await env.DB.prepare(
+      "UPDATE agent_runs SET partial_content = ?, updated_at = ? WHERE id = ? AND status = 'running'"
+    ).bind(partialContent, new Date().toISOString(), runId).run();
+  } catch (err) {
+    logError("agent.run_partial_persist_failed", err, { runId });
+  }
+}
+
+export async function finalizeAgentRunRecord(env, { runId, status, content, error }) {
+  try {
+    await env.DB.prepare(
+      "UPDATE agent_runs SET status = ?, partial_content = COALESCE(?, partial_content), error = COALESCE(?, error), updated_at = ? WHERE id = ?"
+    ).bind(status, content ?? null, error ?? null, new Date().toISOString(), runId).run();
+  } catch (err) {
+    logError("agent.run_finalize_persist_failed", err, { runId });
+  }
+}
+
+/**
+ * Automatic resume (0264): per-iteration LLM checkpoint + stale-run lookup.
+ * A run left `running` with a durable partial (disconnect, hibernation,
+ * worker death) is resumed on the next invoke in the same room: the caller
+ * appends the partial as an assistant-prefix message and the model
+ * continues it. The old row is finalized as "resumed" — audit trail kept.
+ */
+const RUN_CHECKPOINT_MAX_CHARS = 65_536;
+
+export function serializeRunCheckpoint(messages) {
+  if (!Array.isArray(messages) || !messages.length) return null;
+  const slim = messages.map((m) => {
+    if (typeof m?.content === "string") return { role: m.role, content: m.content };
+    if (Array.isArray(m?.content)) {
+      const text = m.content
+        .filter((p) => p?.type === "text" && typeof p.text === "string")
+        .map((p) => p.text)
+        .join("");
+      return { role: m.role, content: text };
+    }
+    return { role: m?.role || "user", content: "" };
+  });
+  let json = JSON.stringify(slim);
+  while (json.length > RUN_CHECKPOINT_MAX_CHARS && slim.length > 2) {
+    // Drop the oldest non-system message first; keep system + recent tail.
+    const dropIdx = slim.findIndex((m, idx) => idx > 0 && m.role !== "system");
+    if (dropIdx < 0) break;
+    slim.splice(dropIdx, 1);
+    json = JSON.stringify(slim);
+  }
+  return json.length > RUN_CHECKPOINT_MAX_CHARS ? json.slice(0, RUN_CHECKPOINT_MAX_CHARS) : json;
+}
+
+export async function updateAgentRunCheckpoint(env, runId, checkpointJson) {
+  if (!checkpointJson) return;
+  try {
+    await env.DB.prepare(
+      "UPDATE agent_runs SET checkpoint_json = ?, updated_at = ? WHERE id = ? AND status = 'running'"
+    ).bind(checkpointJson, new Date().toISOString(), runId).run();
+  } catch (err) {
+    logError("agent.run_checkpoint_persist_failed", err, { runId });
+  }
+}
+
+export async function findStaleRunningAgentRun(env, { projectId, roomId, agentId, staleMs = 120_000, now = Date.now() }) {
+  try {
+    const row = await env.DB.prepare(
+      "SELECT id, partial_content, checkpoint_json, updated_at FROM agent_runs WHERE project_id = ? AND room_id = ? AND agent_id = ? AND status = 'running' AND partial_content IS NOT NULL AND partial_content <> '' ORDER BY created_at DESC LIMIT 1"
+    ).bind(projectId, roomId, agentId).first();
+    if (!row?.id || !row.partial_content) return null;
+    const updatedMs = Date.parse(row.updated_at || "");
+    if (!Number.isFinite(updatedMs) || now - updatedMs < staleMs) return null;
+    return {
+      runId: row.id,
+      partialContent: String(row.partial_content),
+      checkpointJson: row.checkpoint_json || null,
+    };
+  } catch (err) {
+    logError("agent.run_resume_lookup_failed", err, { projectId, roomId, agentId });
+    return null;
+  }
+}
+
+export async function persistMentionAgentRun(env, { runId, projectId, agentId, roomId, result, createdAt, errorOverride = null }) {
+  const status = result.status === "completed" ? "completed" : "failed";
+  const errorText = errorOverride ?? result.error ?? null;
+  const metrics = [
+    status,
+    result.latencyMs ?? 0,
+    result.inputTokens ?? 0,
+    result.outputTokens ?? 0,
+    result.estimatedCost ?? 0,
+    errorText,
+    result.toolCalls?.length ? JSON.stringify(result.toolCalls) : null,
+    result.contextFetched ?? 0,
+    result.iterations ?? 0,
+  ];
+  let finalized = false;
+  try {
+    const upd = await env.DB.prepare(
+      "UPDATE agent_runs SET status = ?, latency_ms = ?, input_tokens = ?, output_tokens = ?, estimated_cost = ?, error = ?, tool_calls_json = ?, context_fetched = ?, iterations = ?, partial_content = COALESCE(?, partial_content), updated_at = ? WHERE id = ?"
+    ).bind(...metrics, result.content ?? null, createdAt, runId).run();
+    finalized = Number(upd?.meta?.changes ?? 0) > 0;
+  } catch (err) {
+    logError("agent.mention_invoke_finalize_update_failed", err, { projectId, agentId, roomId, runId });
+  }
+  if (!finalized) {
+    try {
+      await env.DB.prepare(
+        "INSERT INTO agent_runs (id, project_id, agent_id, room_id, status, latency_ms, input_tokens, output_tokens, estimated_cost, error, tool_calls_json, context_fetched, iterations, partial_content, updated_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+      ).bind(runId, projectId, agentId, roomId, ...metrics, result.content ?? null, createdAt, createdAt).run();
+    } catch (err) {
+      try {
+        await env.DB.prepare(
+          "INSERT INTO agent_runs (id, project_id, agent_id, room_id, status, latency_ms, input_tokens, output_tokens, estimated_cost, error, tool_calls_json, context_fetched, iterations, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(runId, projectId, agentId, roomId, ...metrics, createdAt).run();
+      } catch (fallbackErr) {
+        logError("agent.mention_invoke_persist_failed", fallbackErr, { projectId, agentId, roomId, runId });
+      }
+    }
   }
   if (status === "completed") {
     const tokens = Number(result.inputTokens ?? 0) + Number(result.outputTokens ?? 0);
@@ -415,7 +526,7 @@ export async function invokeMentionedAgents(
   let holdTokens = 0;
   if (budget.budget != null) {
     // Audit fix M5: hold a per-invoke estimate, not the whole remaining budget
-    // — holding everything let one in-flight run reject every concurrent
+    // â€” holding everything let one in-flight run reject every concurrent
     // mention. Near exhaustion (< estimate) the remainder is still held whole.
     const hold = Math.max(
       1,
@@ -626,7 +737,7 @@ export async function invokeMentionedAgents(
         // the technical detail stays on the run (persistMentionAgentRun below)
         // and in the worker log (agent.mention_invoke_failed).
         const errorContent =
-          "I couldn't reply — my LLM provider returned an error. Check the agent run log in the console (provider settings: AI_BASE_URL / AI_API_KEY).";
+          "I couldn't reply â€” my LLM provider returned an error. Check the agent run log in the console (provider settings: AI_BASE_URL / AI_API_KEY).";
         try {
           const insert = await env.DB.prepare(
             "INSERT INTO messages (project_id, room_id, user_id, content, created_at, parent_id, mentions, og_title, og_description, og_image, og_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -721,6 +832,14 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
   // Wall clock: loop-control compares this against Date.now() for maxTimeMs.
   const startTime = Date.now();
   const runId = crypto.randomUUID();
+  // Automatic resume (0264): a previous run in this room left `running` with
+  // a durable partial (disconnect/hibernation) continues from that partial
+  // on this invoke. Nested runs never resume a parent.
+  const resumeCandidate =
+    nestDepth === 0 && !parentRunId
+      ? await findStaleRunningAgentRun(env, { projectId, roomId, agentId: agentRow.id })
+      : null;
+  let resumeApplied = false;
   const lineagePayload =
     parentRunId
       ? {
@@ -895,7 +1014,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
   const toolsSchema = toolsSchemaRaw ? safeJsonParse(toolsSchemaRaw) : null;
   let tools = Array.isArray(toolsSchema) && toolsSchema.length > 0 ? toolsSchema : null;
 
-  // P22-D1: AI Tool Preset — only when tools can actually execute.
+  // P22-D1: AI Tool Preset â€” only when tools can actually execute.
   if (!tools && toolExecuteUrl?.trim()) {
     const preset = agentConfig?.toolPreset || "reader";
     const overrides = agentConfig?.toolOverrides || {};
@@ -1010,7 +1129,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
   let iterations = 0;
   let lastContent = null;
 
-  // P24-2: Loop control — configurable stop conditions per agent
+  // P24-2: Loop control â€” configurable stop conditions per agent
   const loopPreset = agentConfig?.loopPreset || "standard";
   const loopConfig = LOOP_PRESETS[loopPreset] || LOOP_PRESETS.standard;
   const loopController = createLoopController({
@@ -1018,7 +1137,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
     ...(agentConfig?.loopControl || {}),
   });
 
-  // P23-2: HITL approval — gate sensitive tool calls (EU AI Act may override for high-risk)
+  // P23-2: HITL approval â€” gate sensitive tool calls (EU AI Act may override for high-risk)
   const approvalStore = appKv ? createApprovalStore(appKv) : null;
   const d1ApprovalStore = createD1ApprovalStore(env);
   const activeApprovalStore = d1ApprovalStore ?? approvalStore;
@@ -1197,6 +1316,8 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       }
     }
 
+    await updateAgentRunCheckpoint(env, runId, serializeRunCheckpoint(messages));
+
     for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
       iterations++;
       loopController.nextStep();
@@ -1213,6 +1334,33 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
           content: `[mid-turn from room]\n${steered.join("\n")}`,
         });
       }
+
+      // Automatic resume: continue the interrupted reply from its durable
+      // partial (assistant-prefix continuation), then mark the old run
+      // "resumed" so the audit trail shows the lineage.
+      if (resumeCandidate && !resumeApplied) {
+        resumeApplied = true;
+        const partial = String(resumeCandidate.partialContent || "");
+        const lastMsg = messages[messages.length - 1];
+        const lastText = typeof lastMsg?.content === "string" ? lastMsg.content : "";
+        if (partial && !(lastMsg?.role === "assistant" && lastText.startsWith(partial))) {
+          messages.push({ role: "assistant", content: partial });
+        }
+        await finalizeAgentRunRecord(env, {
+          runId: resumeCandidate.runId,
+          status: "resumed",
+          content: partial,
+          error: null,
+        });
+        agentLog.info("agent.run_resumed_from_partial", {
+          projectId,
+          agentId: agentRow.id,
+          roomId,
+          runId,
+          resumedRunId: resumeCandidate.runId,
+        });
+      }
+      await updateAgentRunCheckpoint(env, runId, serializeRunCheckpoint(messages));
 
       // P24-2: Check loop stop conditions
       const loopContext = {
@@ -1235,7 +1383,16 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       if (canStreamFinal) {
         const streamStarted = Date.now();
         const llmAbort = new AbortController();
+        let lastPartialPersistAt = 0;
+        let lastPartialPersistLen = 0;
         try {
+          await upsertRunningAgentRun(env, {
+            runId,
+            projectId,
+            agentId: agentRow.id,
+            roomId,
+            createdAt: new Date().toISOString(),
+          });
           await streamHooks.onStart("");
           const { content, usage } = await callLlmOpenAIStream(
             connection.baseUrl,
@@ -1250,14 +1407,22 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
               env,
             },
             async (delta, fullContent) => {
+              const sanitizedFull = sanitizeOutgoing(fullContent);
               try {
-                await streamHooks.onDelta(
-                  delta,
-                  sanitizeOutgoing(fullContent),
-                );
+                await streamHooks.onDelta(delta, sanitizedFull);
               } catch (deltaErr) {
                 if (isStreamStoppedError(deltaErr) && !llmAbort.signal.aborted) llmAbort.abort();
                 throw deltaErr;
+              }
+              // Durable partial (throttled): survives disconnect/hibernation mid-stream.
+              const nowMs = Date.now();
+              if (
+                nowMs - lastPartialPersistAt >= 1000 ||
+                sanitizedFull.length - lastPartialPersistLen >= 1000
+              ) {
+                lastPartialPersistAt = nowMs;
+                lastPartialPersistLen = sanitizedFull.length;
+                await updateAgentRunPartial(env, runId, sanitizedFull);
               }
             }
           );
@@ -1382,6 +1547,12 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
               ok: false,
               startedAtMs: llmStarted,
               endedAtMs: Date.now(),
+            });
+            await finalizeAgentRunRecord(env, {
+              runId,
+              status: "failed",
+              content: null,
+              error: `primary: ${primaryErr.message}; fallback: ${fallbackErr.message}`,
             });
             return { runId, status: "failed", content: null, latencyMs: performance.now() - startTime, inputTokens: 0, outputTokens: 0, estimatedCost: 0, toolCalls: allToolCalls, contextFetched, iterations, error: `primary: ${primaryErr.message}; fallback: ${fallbackErr.message}` };
           }
@@ -1542,7 +1713,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
           );
           continue;
         }
-        // P23-2: HITL approval — check if tool call needs approval
+        // P23-2: HITL approval â€” check if tool call needs approval
         if (approvalGate) {
           let needsApproval = false;
           try {
@@ -1863,6 +2034,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       endedAtMs: Date.now(),
     });
 
+    await finalizeAgentRunRecord(env, { runId, status: "completed", content: finalContent, error: null });
     return {
       runId,
       status: "completed",
@@ -1908,6 +2080,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       startedAtMs: Date.now() - latencyMs,
       endedAtMs: Date.now(),
     });
+    await finalizeAgentRunRecord(env, { runId, status: "failed", content: null, error: errorText });
     return {
       runId,
       status: "failed",

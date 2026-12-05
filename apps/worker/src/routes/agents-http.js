@@ -740,7 +740,7 @@ export async function dispatchAgentsRoutes(request, url, h) {
     const agentId = url.pathname.split("/")[2];
     const limit = Number(url.searchParams.get("limit") || "50");
     const rows = await env.DB.prepare(
-      "SELECT id, status, latency_ms, input_tokens, output_tokens, estimated_cost, error, room_id, tool_calls_json, context_fetched, iterations, created_at FROM agent_runs WHERE project_id = ? AND agent_id = ? ORDER BY created_at DESC LIMIT ?"
+      "SELECT id, status, latency_ms, input_tokens, output_tokens, estimated_cost, error, room_id, tool_calls_json, context_fetched, iterations, partial_content, updated_at, created_at FROM agent_runs WHERE project_id = ? AND agent_id = ? ORDER BY created_at DESC LIMIT ?"
     )
       .bind(auth.projectId, agentId, limit)
       .all();
@@ -765,6 +765,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
         tool_calls: toolCalls,
         context_fetched: row.context_fetched,
         iterations: row.iterations,
+        // Durable partial from an interrupted stream (0263); null on pre-0263 rows.
+        partial_content: row.partial_content ?? null,
+        updated_at: row.updated_at ?? null,
         created_at: row.created_at,
       };
     });

@@ -51,5 +51,12 @@ export const MARKETING_GUIDE_PATHS = {
   sessionSecurity: "/guides/session-security",
   oauthEncryption: "/guides/oauth-encryption",
   gdprCompliance: "/guides/gdpr-compliance",
+  migrateFromPartykit: "/guides/migrate-from-partykit",
+  streamAlternativeChat: "/guides/stream-alternative-chat",
+  ablyAlternativeSaas: "/guides/ably-alternative-saas",
+  mcpForCodingAgents: "/guides/mcp-for-coding-agents",
+  chatPricingPerMau: "/guides/chat-pricing-per-mau-vs-messages",
+  doBillShock: "/guides/durable-objects-bill-shock",
+  agentSafeDo: "/guides/agent-safe-durable-objects",
 } as const;
 

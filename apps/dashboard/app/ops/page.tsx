@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ClipboardCheck, Loader2, Send } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
@@ -11,10 +11,13 @@ import { messageFromUnknown } from "@/lib/error-message";
 import {
   opsBuilderChat,
   opsDecideApproval,
+  opsInstallTemplate,
+  opsListTemplates,
   opsPublish,
   opsPublishRequest,
   opsStartRun,
   type OpsChatResult,
+  type OpsTemplate,
 } from "@/lib/ops-client";
 
 const EXAMPLES = [
@@ -34,6 +37,26 @@ export default function OpsBuilderPage() {
   const [result, setResult] = useState<OpsChatResult | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingApprovalId, setPendingApprovalId] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<OpsTemplate[]>([]);
+  const [templateContexts, setTemplateContexts] = useState<Record<string, string>>({});
+  const [installed, setInstalled] = useState<Record<string, string>>({});
+  const [templateBusy, setTemplateBusy] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const next = await opsListTemplates(token);
+        if (!cancelled) setTemplates(next.templates || []);
+      } catch {
+        /* the builder still works without the template list */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   async function submit(prompt?: string) {
     const message = (prompt ?? text).trim();
@@ -103,6 +126,63 @@ export default function OpsBuilderPage() {
     }
   }
 
+  function sampleContext(template: OpsTemplate) {
+    const sample = Object.fromEntries(
+      (template.inputs || []).map((input) => [input.name, input.type === "number" ? 0 : ""]),
+    );
+    return JSON.stringify(sample, null, 2);
+  }
+
+  async function installTemplate(slug: string) {
+    if (!token) return;
+    setTemplateBusy(`install:${slug}`);
+    setError(null);
+    setNotice(null);
+    try {
+      const installedTemplate = await opsInstallTemplate(token, slug);
+      if (!installedTemplate.ok || !installedTemplate.version) {
+        setError("Template install failed");
+        return;
+      }
+      setInstalled((current) => ({ ...current, [slug]: `v${installedTemplate.version!.version}` }));
+      setNotice(`${slug} installed. Provide the run context, then start it.`);
+    } catch (err) {
+      setError(messageFromUnknown(err, "Could not install the template"));
+    } finally {
+      setTemplateBusy(null);
+    }
+  }
+
+  async function startTemplate(slug: string) {
+    if (!token) return;
+    let context: Record<string, unknown> = {};
+    const raw = templateContexts[slug]?.trim();
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          setError("Run context must be a JSON object");
+          return;
+        }
+        context = parsed;
+      } catch {
+        setError("Run context must be valid JSON");
+        return;
+      }
+    }
+    setTemplateBusy(`start:${slug}`);
+    setError(null);
+    setNotice(null);
+    try {
+      const started = await opsStartRun(token, { slug, context });
+      setNotice(`Run ${started.run.id} is ${started.run.status}. Open Runs to approve and complete tasks.`);
+    } catch (err) {
+      setError(messageFromUnknown(err, "Install the template before starting it"));
+    } finally {
+      setTemplateBusy(null);
+    }
+  }
+
   const lintOk = result?.drafted?.lint?.ok;
   const steps = result?.drafted?.definition?.steps || [];
 
@@ -111,7 +191,7 @@ export default function OpsBuilderPage() {
       <ConsolePageHeader
         icon={ClipboardCheck}
         title="Processes"
-        description="Describe how work should flow. The assistant drafts a process from your connected tools — no YAML. People still approve anything that writes data."
+        description="Describe how work should flow. The builder drafts a process from your connected tools — no YAML. Agent steps can use your model; people still approve anything that writes data."
         actions={
           <div className="flex gap-2">
             <Link
@@ -218,6 +298,68 @@ export default function OpsBuilderPage() {
           )}
         </Section>
       </div>
+
+      <Section
+        title="Start from a template"
+        description="Installs a published process into this project. Agent steps use your model and only read tools; every write has its own approval."
+      >
+        {!templates.length ? (
+          <p className="text-sm text-muted-foreground">
+            {token ? "No templates available." : "Sign in to load the templates."}
+          </p>
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2">
+            {templates.map((template) => (
+              <div key={template.slug} className="flex flex-col rounded-lg border border-border p-4">
+                <p className="font-medium">{template.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{template.description}</p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Trigger: {template.trigger?.type || "manual"}
+                  {template.inputs?.length
+                    ? ` · inputs: ${template.inputs.map((input) => input.name).join(", ")}`
+                    : ""}
+                  {template.tools?.length ? ` · tools: ${template.tools.join(", ")}` : ""}
+                  {installed[template.slug] ? ` · installed ${installed[template.slug]}` : ""}
+                </p>
+                <Textarea
+                  rows={3}
+                  className="mt-3 font-mono text-xs"
+                  value={templateContexts[template.slug] ?? "{}"}
+                  onChange={(e) =>
+                    setTemplateContexts((current) => ({ ...current, [template.slug]: e.target.value }))
+                  }
+                  placeholder={sampleContext(template)}
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={!token || templateBusy === `install:${template.slug}`}
+                    onClick={() => void installTemplate(template.slug)}
+                  >
+                    {templateBusy === `install:${template.slug}` ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    Install
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!token || templateBusy === `start:${template.slug}`}
+                    onClick={() => void startTemplate(template.slug)}
+                  >
+                    {templateBusy === `start:${template.slug}` ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    Start run
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
 
       <Panel className="mt-6 text-sm text-muted-foreground">
         Admins enable tools under Tools and policy. External guests only get a signed link with upload or comment rights.

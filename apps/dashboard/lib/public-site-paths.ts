@@ -6,6 +6,7 @@
 export const PUBLIC_SITE_PATH_PREFIXES = [
   "/landing",
   "/pricing",
+  "/pilot",
   "/why",
   "/enter",
   "/get-started",
@@ -27,6 +28,7 @@ export const PUBLIC_SITE_PATH_PREFIXES = [
   "/sign-up",
   "/r",
   "/share",
+  "/operations",
   "/incident",
   "/support",
   "/pr-review",
@@ -40,6 +42,7 @@ export function isPublicSitePath(pathname: string): boolean {
     pathname === "/" ||
     pathname === "/favicon.ico" ||
     pathname === "/llms.txt" ||
+    pathname === "/SKILL.md" ||
     pathname === "/sitemap.xml" ||
     pathname === "/robots.txt" ||
     pathname === "/opengraph-image"
@@ -56,6 +59,7 @@ export function clerkPublicRoutePatterns(): string[] {
   const extra = [
     "/",
     "/llms.txt",
+    "/SKILL.md",
     "/sitemap.xml",
     "/robots.txt",
     "/opengraph-image",

@@ -101,7 +101,12 @@ export function createTranscriptsApi(config?: TranscriptsConfig): TranscriptsApi
   const maxPerUser = config?.maxPerUser ?? DEFAULT_MAX_PER_USER;
   const retentionMs = parseDuration(config?.retention);
   const worker = config?.worker;
-  const workerBase = worker ? worker.baseUrl.replace(/\/+$/, "") : "";
+  // Strip trailing slashes in linear time: a regex here is quadratic on a
+  // slash-only base URL.
+  const configuredBase = worker ? worker.baseUrl : "";
+  let baseEnd = configuredBase.length;
+  while (baseEnd > 0 && configuredBase.charCodeAt(baseEnd - 1) === 47) baseEnd -= 1;
+  const workerBase = configuredBase.slice(0, baseEnd);
   const workerFetch = worker?.fetch ?? fetch;
 
   function workerHeaders(withJson: boolean): HeadersInit {

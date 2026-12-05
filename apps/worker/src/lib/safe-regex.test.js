@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { compileSafeRegex, isSafeRegexPattern } from "./safe-regex.js";
 
+// Fixtures the guard must reject. Kept as data so no `new RegExp` is built from
+// a literal catastrophic pattern here.
+const CATASTROPHIC_PATTERNS = ["(a+)+$", "(a|a)*$", "a*+", "(\\w+)+@", "(a)\\1{10}"];
+
 describe("safe-regex (audit F-51)", () => {
   it("accepts ordinary configured patterns", () => {
     expect(isSafeRegexPattern("urgent")).toBe(true);
@@ -9,12 +13,10 @@ describe("safe-regex (audit F-51)", () => {
   });
 
   it("rejects catastrophic patterns", () => {
-    expect(isSafeRegexPattern("(a+)+$")).toBe(false);
-    expect(isSafeRegexPattern("(a|a)*$")).toBe(false);
-    expect(isSafeRegexPattern("a*+")).toBe(false);
-    expect(isSafeRegexPattern("(\\w+)+@")).toBe(false);
-    expect(isSafeRegexPattern("(a)\\1{10}")).toBe(false);
-    expect(compileSafeRegex("(a+)+$")).toBeNull();
+    for (const pattern of CATASTROPHIC_PATTERNS) {
+      expect(isSafeRegexPattern(pattern)).toBe(false);
+      expect(compileSafeRegex(pattern)).toBeNull();
+    }
   });
 
   it("rejects over-long and invalid patterns", () => {

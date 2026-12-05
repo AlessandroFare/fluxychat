@@ -30,6 +30,36 @@ People and agents in the same room: chat, shared docs, tool calls. MIT Worker on
 
 **Stack:** Cloudflare Workers + Durable Objects (WebSocket, presence) · D1 SQLite at the edge (messages, metadata) · Next.js dashboard · `@fluxy-chat/sdk` + `@fluxy-chat/react`.
 
+## Building with a coding agent?
+
+Point your agent at the skill — it ships the quickstart, auth choices, and the pitfalls:
+
+```bash
+npx skills add AlessandroFare/fluxychat --skill fluxychat
+# or just hand your agent this URL: https://fluxychat.com/SKILL.md
+```
+
+Then operate live rooms over MCP (`POST /mcp`: `list_rooms`, `send_message`, `search_chat`, …):
+[guide](https://fluxychat.com/guides/mcp-for-coding-agents) · full-text docs index:
+https://docs.fluxychat.com/llms-full.txt
+
+## Migrating?
+
+- **PartyKit** (hosted platform shut down Oct 2026): runnable before/after example in
+  [`examples/partykit-to-fluxy`](examples/partykit-to-fluxy) and the
+  [migration guide](https://fluxychat.com/guides/migrate-from-partykit).
+- **Pusher / Ably / Stream / Liveblocks:** per-vendor pricing, honest "when to stay", and
+  migration sketches under https://fluxychat.com/compare — including a
+  [parity cost table](https://fluxychat.com/compare#parity-costs) (same chat at 1K/10K/50K MAU).
+- **Hosted pilot:** teams that want hosted rooms under a written agreement →
+  https://fluxychat.com/pilot
+
+## What it costs at scale
+
+Priced per **persisted message**, not per connected user: Free 200k/mo · Starter $20 (500k) ·
+Pro $50 (5M) · Team $99 (20M). Cursors don't count. Self-host: you pay Cloudflare directly,
+no per-message markup. Agent runs persist streamed partials to D1 with per-iteration checkpoints: an interrupted run resumes automatically on the next invoke in the room from its durable partial (the old run is marked `resumed`).
+
 ## Get started
 
 ### Fastest path: public room with pk_
