@@ -297,7 +297,7 @@ export default function PricingPage() {
           <Link href={startHref} className={`${styles.btn} ${styles.btnPrimary}`}>
             {HOSTED_COPY.startFree}
           </Link>
-          <a href={docsSiteHref("quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
+          <a href={docsSiteHref("getting-started/quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
             Read the quickstart
           </a>
         </div>

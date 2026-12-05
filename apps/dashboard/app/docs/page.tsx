@@ -73,7 +73,7 @@ const GUIDES = [
     icon: Zap,
     title: "Platform modules",
     summary: "FluxyStream, FluxyCollab, FluxyGame, and FluxyIoT on the same room and worker as chat.",
-    href: docsSiteHref("platform/overview"),
+    href: docsSiteHref("platform"),
     cta: "Platform overview",
     external: true,
   },

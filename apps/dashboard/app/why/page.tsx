@@ -87,7 +87,7 @@ export default function WhyPage() {
           <Link href={HOSTED_PATHS.getStarted} className={`${styles.btn} ${styles.btnPrimary}`}>
             {HOSTED_COPY.startFree}
           </Link>
-          <a href={docsSiteHref("quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
+          <a href={docsSiteHref("getting-started/quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
             {HOSTED_COPY.viewDocs}
           </a>
           <a

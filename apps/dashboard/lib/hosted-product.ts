@@ -15,7 +15,7 @@ export function docsHomeHref(): string {
   return `${base}/docs`;
 }
 
-/** Full URL to a page on the public Fumadocs site (e.g. `quickstart` → docs.fluxychat.com/docs/quickstart). */
+/** Full URL to a page on the public Fumadocs site (e.g. `getting-started/quickstart` → docs.fluxychat.com/docs/getting-started/quickstart). */
 export function docsSiteHref(slug: string): string {
   const clean = slug.replace(/^\//, "").replace(/^docs\//, "");
   const configured = process.env.NEXT_PUBLIC_DOCS_URL?.trim()?.replace(/\/$/, "");
@@ -89,6 +89,7 @@ export const HOSTED_PATHS = {
   forTeams: "/for-teams",
   trust: "/trust",
   migrateChatgpt: "/migrate-chatgpt",
+  operations: "/operations",
   incident: "/incident",
   support: "/support",
   prReview: "/pr-review",
