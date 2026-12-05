@@ -24,8 +24,8 @@
     "@cloudflare/workers-types": "^5.20261006.1",
     "@xmldom/xmldom": "^0.9.12",
     "typescript": "^5.9.3",
-    "vite": "^8.0.16",
-    "vitest": "4.1.11",
+    "vite": "^8.1.6",
+    "vitest": "4.1.12",
     "wrangler": "^4.92.0"
   },
   "dependencies": {
@@ -34,13 +34,13 @@
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
     "@simplewebauthn/server": "^13.3.2",
-    "hono": "4.13.7",
+    "hono": "4.13.22",
     "remark": "^15.0.1",
     "remark-gfm": "^4.0.1",
     "remark-stringify": "^11.0.0",
     "remend": "^1.0.0",
     "xml-c14n": "^0.0.6",
     "yjs": "^13.6.31",
-    "zod": "^4.4.3"
+    "zod": "^4.6.6"
   }
 }
