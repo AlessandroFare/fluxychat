@@ -706,14 +706,6 @@
       "reason": "pre-existing HTTP route not yet in openapi.yaml"
     },
     {
-      "path": "/ag-ui/events",
-      "reason": "HTTP route shipped; OpenAPI spec pending"
-    },
-    {
-      "path": "/ag-ui/join",
-      "reason": "HTTP route shipped; OpenAPI spec pending"
-    },
-    {
       "path": "/agent-profiles",
       "reason": "pre-existing HTTP route not yet in openapi.yaml"
     },

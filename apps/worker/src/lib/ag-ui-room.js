@@ -13,6 +13,15 @@ export function agentRunToAgUiEvents(run) {
       roomId: run?.roomId || null,
     },
   ];
+  // Durable partial (0263): replay the text generated so far as one assistant
+  // message, so a refreshed tab or a second device rejoins the run's output.
+  const partial = typeof run?.partialContent === "string" ? run.partialContent : "";
+  if (partial) {
+    const messageId = `${runId}:text`;
+    events.push({ type: "TEXT_MESSAGE_START", messageId, role: "assistant" });
+    events.push({ type: "TEXT_MESSAGE_CONTENT", messageId, delta: partial });
+    events.push({ type: "TEXT_MESSAGE_END", messageId });
+  }
   const calls = Array.isArray(run?.toolCalls) ? run.toolCalls : [];
   for (const tc of calls) {
     const toolCallId = String(tc.id || tc.toolCallId || crypto.randomUUID());
@@ -48,6 +57,7 @@ export function agentRunToAgUiEvents(run) {
     status: run?.status || "unknown",
     latencyMs: run?.latencyMs ?? null,
     estimatedCost: run?.estimatedCost ?? null,
+    updatedAt: run?.updatedAt ?? null,
   });
   return events;
 }

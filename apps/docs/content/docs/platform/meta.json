@@ -6,6 +6,7 @@
     "realtime-modules",
     "transport",
     "agent-platform",
+    "durable-streams",
     "embed-widget",
     "custom-domains",
     "stream",

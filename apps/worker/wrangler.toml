@@ -100,6 +100,11 @@ class_name = "SupergroupRouterDurableObject"
 name = "AGENT"
 class_name = "AgentDurableObject"
 
+# Durable Streams: one SQLite-backed object per project-scoped stream path.
+[[durable_objects.bindings]]
+name = "STREAM"
+class_name = "StreamDurableObject"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "fluxychat"
@@ -170,6 +175,10 @@ new_sqlite_classes = ["SupergroupRouterDurableObject"]
 [[migrations]]
 tag = "v5"
 new_sqlite_classes = ["AgentDurableObject"]
+
+[[migrations]]
+tag = "v6"
+new_sqlite_classes = ["StreamDurableObject"]
 
 # P12-L: scheduled jobs via Workflows (set WORKFLOW_SCHEDULES_ENABLED=false + uncomment triggers for legacy cron)
 [triggers]

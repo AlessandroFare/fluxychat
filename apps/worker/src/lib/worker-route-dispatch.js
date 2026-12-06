@@ -197,6 +197,7 @@ const dispatchUserGroupsRoutes = lazyRoute(() => import("../routes/user-groups-h
 const dispatchRoomFoldersRoutes = lazyRoute(() => import("../routes/room-folders-http.js"), "dispatchRoomFoldersRoutes");
 const dispatchNotificationKeywordsRoutes = lazyRoute(() => import("../routes/notification-keywords-http.js"), "dispatchNotificationKeywordsRoutes");
 const dispatchAgentProfilesRoutes = lazyRoute(() => import("../routes/agent-profiles-http.js"), "dispatchAgentProfilesRoutes");
+const dispatchDurableStreamsRoutes = lazyRoute(() => import("../routes/durable-streams-http.js"), "dispatchDurableStreamsRoutes");
 const dispatchUserBlocksRoutes = lazyRoute(() => import("../routes/user-blocks-http.js"), "dispatchUserBlocksRoutes");
 const dispatchPushRoutes = lazyRoute(() => import("../routes/push-http.js"), "dispatchPushRoutes");
 const dispatchIntegrationKitRoutes = lazyRoute(() => import("../routes/integration-kit-http.js"), "dispatchIntegrationKitRoutes");
@@ -358,6 +359,7 @@ export const WORKER_ROUTE_DISPATCHERS_BEFORE_PRIVACY = [
   dispatchRoomFoldersRoutes,
   dispatchNotificationKeywordsRoutes,
   dispatchRoomBookmarksRoutes,
+  dispatchDurableStreamsRoutes,
   dispatchAgentProfilesRoutes,
 ];
 
@@ -554,6 +556,9 @@ export const WORKER_ROUTE_PREFIX_INDEX = {
   ],
   "digest": [
     dispatchDigestRoutes,
+  ],
+  "durable-streams": [
+    dispatchDurableStreamsRoutes,
   ],
   "embed": [
     dispatchEmbedRoutes,
@@ -825,7 +830,7 @@ export const WORKER_ROUTE_DISPATCHER_COUNT =
   WORKER_ROUTE_DISPATCHERS_AFTER_PRIVACY.length;
 
 export const WORKER_ROUTE_LAZY_COUNT = 59;
-export const WORKER_ROUTE_EAGER_COUNT = 112;
+export const WORKER_ROUTE_EAGER_COUNT = 113;
 
 /**
  * @param {Array<(request: Request, url: URL, deps: Record<string, unknown>) => Promise<Response|null>>} ordered

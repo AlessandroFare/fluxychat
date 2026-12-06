@@ -1,0 +1,126 @@
+---
+title: Durable Streams
+description: Project-scoped append-only streams with catch-up reads, long-poll, SSE, and idempotent producers.
+---
+
+FluxyChat exposes the [Durable Streams protocol](https://github.com/durable-streams/durable-streams) (MIT, ElectricSQL) at `/durable-streams/<path>`. A stream is an ordered, replayable log scoped to the authenticated project: create it once, append, and any number of readers can catch up from an offset, wait in long-poll, or tail over SSE.
+
+The same primitive backs agent run output, so a client can persist one offset and rebuild state after a reload, on a second device, or in another service.
+
+## Create, append, close
+
+```bash
+# Create a JSON stream (idempotent: 200 if the configuration matches)
+curl -X PUT "$FLUXY_BASE_URL/durable-streams/agents/run-42" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '[]'
+
+# Append messages; an array is flattened one level
+curl -X POST "$FLUXY_BASE_URL/durable-streams/agents/run-42" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '[{"type":"token","text":"Hel"},{"type":"token","text":"lo"}]'
+
+# Append the final message and close atomically
+curl -X POST "$FLUXY_BASE_URL/durable-streams/agents/run-42" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -H "Stream-Closed: true" \
+  -d '{"type":"done"}'
+```
+
+`Stream-Next-Offset` on every write is the position to read from next. Offsets are opaque: persist them, never construct them.
+
+## Read
+
+```bash
+# Catch-up from the start
+curl "$FLUXY_BASE_URL/durable-streams/agents/run-42?offset=-1" \
+  -H "Authorization: Bearer $MEMBER_JWT"
+
+# Only new data from now on
+curl "$FLUXY_BASE_URL/durable-streams/agents/run-42?offset=now" \
+  -H "Authorization: Bearer $MEMBER_JWT"
+
+# Wait up to ~20s for data (204 on timeout)
+curl "$FLUXY_BASE_URL/durable-streams/agents/run-42?offset=$OFFSET&live=long-poll" \
+  -H "Authorization: Bearer $MEMBER_JWT"
+
+# Tail over SSE
+curl -N "$FLUXY_BASE_URL/durable-streams/agents/run-42?offset=$OFFSET&live=sse" \
+  -H "Authorization: Bearer $MEMBER_JWT"
+```
+
+JSON streams always return a JSON array. SSE emits `event: data` followed by `event: control` with `streamNextOffset`, `streamCursor`, `upToDate`, and `streamClosed`; binary data is base64 with `stream-sse-data-encoding: base64`. SSE connections close after about 55 seconds; reconnect from the last `streamNextOffset` unless `streamClosed` was set.
+
+`HEAD` returns the content type, tail offset, TTL/expiry, and closure status. `DELETE` removes the stream.
+
+## Idempotent producers
+
+Retries are deduplicated with Kafka-style producer headers:
+
+```bash
+curl -X POST "$FLUXY_BASE_URL/durable-streams/agents/run-42" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -H "Producer-Id: worker-1" \
+  -H "Producer-Epoch: 0" \
+  -H "Producer-Seq: 7" \
+  -d '{"type":"step"}'
+```
+
+A duplicate `(producer, epoch, seq)` returns `204` without appending. A gap returns `409` with `Producer-Expected-Seq` and `Producer-Received-Seq`; a stale epoch returns `403` with the current `Producer-Epoch`. Bump the epoch and restart at `seq=0` after a producer restart.
+
+`Stream-Seq` is a separate, lexicographic writer sequence scoped per stream; a value less than or equal to the last one returns `409`.
+
+## TTL and expiry
+
+```bash
+curl -X PUT "$FLUXY_BASE_URL/durable-streams/presence/lobby" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -H "Stream-TTL: 3600" \
+  -d '[]'
+```
+
+`Stream-TTL` is a sliding window reset by every read or write (`HEAD` does not reset it). `Stream-Expires-At` sets an absolute deadline; the two headers are mutually exclusive. An expired stream reads as `404`.
+
+## Official client
+
+The protocol is client-agnostic, so the upstream SDK works unchanged:
+
+```ts
+import { DurableStream } from "@durable-streams/client";
+
+const stream = await DurableStream.create({
+  url: `${FLUXY_BASE_URL}/durable-streams/agents/run-42`,
+  headers: { Authorization: `Bearer ${jwt}` },
+  contentType: "application/json",
+});
+
+await stream.append([{ type: "token", text: "Hello" }]);
+
+const live = await stream.stream({ url: stream.url, offset: "-1", live: "sse", json: true });
+live.subscribeJson((batch) => console.log(batch));
+```
+
+## AG-UI replay
+
+The agent run surface is also available as AG-UI events. Without `stream=1` the endpoint returns the run snapshot and the full event list; with `stream=1` it returns SSE terminated by `[DONE]`:
+
+```ts
+import { createWorkerAgUiClient } from "@fluxy-chat/sdk";
+
+const agui = createWorkerAgUiClient(client);
+for await (const event of agui.streamRunEvents(runId)) {
+  console.log(event.type);
+}
+```
+
+## Scope and limits
+
+- Streams are isolated per project; guest accounts are read-only.
+- Stream paths may contain `/`; `__ds/` is reserved and returns `501` (forks and subscriptions are not implemented).
+- Appends are capped at 8 MiB; a catch-up read returns at most 500 messages or 1 MiB per request.
+- A stream's `Content-Type` is fixed at creation. Appending with a different type returns `409`.
