@@ -42,6 +42,38 @@ await client.scheduleAgent(roomId, { agentId, kind: "delay", delayMs: 60_000, pr
 const handoff = await client.getRoomHandoff(roomId);
 ```
 
+## Durable runs, steering, and replay
+
+A run is the unit that survives the connection. Before the first token the Worker writes `agent_runs.status = 'running'`; while tokens flow it persists `partial_content` at most once per second or per 1,000 new characters, and per iteration it stores `checkpoint_json` (the LLM message list, capped at 65,536 characters). A refresh, a closed tab, hibernation, or a worker restart loses the socket, not the generated text.
+
+On the next invoke in the same room and agent, a run left `running` for more than 120 seconds is continued from its durable partial as an assistant-prefix message. The old row is finalized as `resumed`, so the audit trail keeps the lineage.
+
+Mid-turn steering and stop are room-level, not connection-level:
+
+| Action | Endpoint |
+|--------|----------|
+| Add guidance to the running loop | `POST /rooms/:roomId/agent-steer` with `{"content":"..."}` |
+| Stop the run from any device | `POST /rooms/:roomId/agent-stop` |
+
+The loop drains steering between iterations and checks the stop flag before starting the next one.
+
+### Replay a run
+
+```bash
+# Recent runs for one agent, including partial_content
+curl "$FLUXY_BASE_URL/agents/$AGENT_ID/runs?limit=10" -H "Authorization: Bearer $ADMIN_JWT"
+
+# Latest run in a room, as AG-UI events
+curl "$FLUXY_BASE_URL/ag-ui/events?roomId=general" -H "Authorization: Bearer $MEMBER_JWT"
+
+# One run by id, SSE (text/event-stream, ends with [DONE])
+curl -N "$FLUXY_BASE_URL/ag-ui/runs/$RUN_ID/events?stream=1" -H "Authorization: Bearer $MEMBER_JWT"
+```
+
+The replay emits standard AG-UI events: `RUN_STARTED`, then `TEXT_MESSAGE_START` / `TEXT_MESSAGE_CONTENT` / `TEXT_MESSAGE_END` for the durable partial, then tool calls, then `RUN_FINISHED` with `updatedAt`. Any AG-UI client can rebuild the run's visible state after a reload or on a second device.
+
+Replay is snapshot-level, not token-exact: it returns the last persisted partial, not every token that was on screen. That is the same record automatic resume continues from.
+
 ## Versioning workflow
 
 Use dashboard drafts for prompt changes. Test in `assistant:general` or a staging room before pointing production traffic at a new profile.

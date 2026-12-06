@@ -2,6 +2,13 @@
 
 People and agents in the same room: chat, shared docs, tool calls. MIT Worker on your Cloudflare account, or hosted beta.
 
+[![CI](https://img.shields.io/github/actions/workflow/status/AlessandroFare/fluxychat/ci.yml)](https://github.com/AlessandroFare/fluxychat/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@fluxy-chat/sdk)](https://www.npmjs.com/package/@fluxy-chat/sdk)
+[![stars](https://img.shields.io/github/stars/AlessandroFare/fluxychat)](https://github.com/AlessandroFare/fluxychat/stargazers)
+[![license](https://img.shields.io/github/license/AlessandroFare/fluxychat)](LICENSE)
+
+▶ [Watch the rooms in action](videos/fluxychat-redesign/fluxychat-redesign.mp4) — 30s product film (vertical). Live demo room: [fluxychat.com/demo](https://fluxychat.com/demo).
+
 > **Open beta.** Self-host is MIT. [Try hosted](https://fluxychat.com) · [Guides](https://fluxychat.com/guides) · [Compare](https://fluxychat.com/compare) · [Public docs](https://docs.fluxychat.com) · [npm SDK](https://www.npmjs.com/package/@fluxy-chat/sdk) · **Support:** support@fluxychat.com · **Founder:** founder@fluxychat.com
 
 ## Quick links
@@ -42,6 +49,10 @@ npx skills add AlessandroFare/fluxychat --skill fluxychat
 Then operate live rooms over MCP (`POST /mcp`: `list_rooms`, `send_message`, `search_chat`, …):
 [guide](https://fluxychat.com/guides/mcp-for-coding-agents) · full-text docs index:
 https://docs.fluxychat.com/llms-full.txt
+
+## Durable streams and agent replay
+
+Append-only streams per project at `/durable-streams/<path>` — catch-up reads, long-poll, SSE, TTL, and idempotent producers — plus AG-UI run replay at `/ag-ui/runs/:runId/events`. Wire-compatible with `@durable-streams/client`: [Durable Streams docs](https://docs.fluxychat.com/docs/platform/durable-streams).
 
 ## Migrating?
 

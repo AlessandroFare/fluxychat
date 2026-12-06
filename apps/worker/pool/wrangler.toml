@@ -7,6 +7,14 @@ compatibility_flags = ["nodejs_compat"]
 name = "SCHEDULE_PROBE"
 class_name = "ScheduleProbeDo"
 
+[[durable_objects.bindings]]
+name = "STREAM"
+class_name = "StreamDurableObject"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ScheduleProbeDo"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StreamDurableObject"]

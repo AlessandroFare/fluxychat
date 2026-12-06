@@ -1,4 +1,5 @@
 export { ScheduleProbeDo } from "./schedule-probe-do.js";
+export { StreamDurableObject } from "../src/durable-objects/stream-do.js";
 
 export default {
   async fetch(request, env) {

@@ -323,8 +323,8 @@ export function normalizeMentionHandle(handle) {
 /**
  * Agent-run durability (0263): a streaming run writes a `running` row up
  * front and throttled partial_content updates while tokens flow, so the text
- * generated so far survives disconnects/hibernation in D1. Generation does
- * NOT auto-resume â€” the partial is the durable record. All helpers are
+ * generated so far survives disconnects/hibernation in D1. The next invoke in
+ * the room continues a stale run from this partial (0264). All helpers are
  * best-effort: on a database without the 0263 columns they log and no-op.
  */
 export async function upsertRunningAgentRun(env, { runId, projectId, agentId, roomId, createdAt }) {

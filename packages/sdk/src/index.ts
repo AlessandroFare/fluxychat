@@ -2335,6 +2335,15 @@ export {
 } from "./worker-agent-platform-client";
 
 export {
+  createWorkerAgUiClient,
+  parseAgUiSseStream,
+  type WorkerAgUiClient,
+  type AgUiJoinResult,
+  type AgUiEventsResult,
+  type AgUiRunSnapshot,
+} from "./worker-ag-ui-client";
+
+export {
   createWorkerFluxyStreamClient,
   type WorkerFluxyStreamClient,
   type WorkerFluxyStreamEvent,

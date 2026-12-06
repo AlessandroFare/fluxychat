@@ -3725,6 +3725,426 @@ paths:
                     items:
                       type: object
 
+  /ag-ui/join:
+    post:
+      summary: Join the AG-UI surface for a room
+      description: Returns the room-scoped AG-UI event URL and the run-addressed replay URL.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [roomId]
+              properties:
+                roomId:
+                  type: string
+      responses:
+        "200":
+          description: AG-UI endpoints for the room
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  roomId:
+                    type: string
+                  eventsUrl:
+                    type: string
+                  runEventsUrl:
+                    type: string
+        "400":
+          description: roomId missing
+        "401":
+          description: Unauthorized
+        "403":
+          description: No access to the room
+
+  /ag-ui/events:
+    get:
+      summary: Read the latest agent run of a room as AG-UI events
+      description: |
+        Join surface for LangGraph / CrewAI / Pydantic AI style clients. Replays the
+        room's latest durable run (partial text, tool calls, terminal status).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: roomId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: AG-UI event replay
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  roomId:
+                    type: string
+                  run:
+                    type: object
+                    nullable: true
+                  events:
+                    type: array
+                    items:
+                      type: object
+        "400":
+          description: roomId missing
+        "401":
+          description: Unauthorized
+        "403":
+          description: No access to the room
+
+  /ag-ui/runs/{runId}/events:
+    get:
+      summary: Read or stream one agent run as AG-UI events
+      description: |
+        Run-addressed replay. Without `stream=1` returns the full event list and the
+        durable run snapshot. With `stream=1` returns `text/event-stream`, one JSON
+        AG-UI event per `data:` frame, terminated by `data: [DONE]`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: stream
+          in: query
+          schema:
+            type: string
+            enum: ["1"]
+      responses:
+        "200":
+          description: AG-UI event replay or SSE stream
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  roomId:
+                    type: string
+                  run:
+                    type: object
+                    nullable: true
+                  events:
+                    type: array
+                    items:
+                      type: object
+            text/event-stream:
+              schema:
+                type: string
+        "401":
+          description: Unauthorized
+        "403":
+          description: No access to the run's room
+        "404":
+          description: Run not found
+
+  /durable-streams/{streamPath}:
+    parameters:
+      - name: streamPath
+        in: path
+        required: true
+        description: >
+          Project-scoped stream path. It may contain `/`; encode slashes as `%2F` when
+          using single-segment OpenAPI clients, or build the raw path
+          `/durable-streams/<path>`. Streams are isolated per project.
+        schema:
+          type: string
+    put:
+      summary: Create or ensure a durable stream
+      description: |
+        Durable Streams protocol (MIT, ElectricSQL). `200` when the existing stream's
+        configuration matches, `409` when it differs. `Stream-TTL` and
+        `Stream-Expires-At` are mutually exclusive.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Stream-TTL
+          in: header
+          schema:
+            type: integer
+            minimum: 0
+          description: Sliding time-to-live in seconds (reset on every read or write).
+        - name: Stream-Expires-At
+          in: header
+          schema:
+            type: string
+            format: date-time
+          description: Absolute expiry time.
+        - name: Stream-Closed
+          in: header
+          schema:
+            type: string
+            enum: ["true"]
+          description: Create the stream in the closed state; the body is the final content.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Stream created
+          headers:
+            Location:
+              schema:
+                type: string
+            Stream-Next-Offset:
+              schema:
+                type: string
+            Stream-Closed:
+              schema:
+                type: string
+        "200":
+          description: Stream already exists with matching configuration
+        "400":
+          description: Invalid headers or JSON body
+        "401":
+          description: Unauthorized
+        "403":
+          description: Guest accounts are read-only
+        "409":
+          description: Stream exists with different configuration
+        "413":
+          description: Payload too large
+
+    post:
+      summary: Append to a durable stream (optionally close it)
+      description: |
+        Appends bytes or JSON messages. For `application/json`, an array is flattened
+        one level and each element becomes a message; an empty array is rejected.
+        `Stream-Closed: true` closes the stream atomically with the append (or with no
+        body for a close-only request). Idempotent producer headers
+        (`Producer-Id`/`Producer-Epoch`/`Producer-Seq`) deduplicate retries.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Stream-Closed
+          in: header
+          schema:
+            type: string
+            enum: ["true"]
+        - name: Stream-Seq
+          in: header
+          schema:
+            type: string
+          description: Lexicographic writer sequence, scoped per stream.
+        - name: Producer-Id
+          in: header
+          schema:
+            type: string
+        - name: Producer-Epoch
+          in: header
+          schema:
+            type: integer
+            minimum: 0
+        - name: Producer-Seq
+          in: header
+          schema:
+            type: integer
+            minimum: 0
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {}
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Appended by an idempotent producer
+          headers:
+            Stream-Next-Offset:
+              schema:
+                type: string
+            Producer-Epoch:
+              schema:
+                type: integer
+            Producer-Seq:
+              schema:
+                type: integer
+        "204":
+          description: Appended, duplicate producer batch, or close-only success
+          headers:
+            Stream-Next-Offset:
+              schema:
+                type: string
+            Stream-Closed:
+              schema:
+                type: string
+        "400":
+          description: Empty body, invalid JSON, or invalid producer headers
+        "401":
+          description: Unauthorized
+        "403":
+          description: Stale producer epoch (Producer-Epoch carries the current epoch)
+        "404":
+          description: Stream not found
+        "409":
+          description: Closed stream, content-type mismatch, sequence regression, or producer gap
+          headers:
+            Stream-Closed:
+              schema:
+                type: string
+            Producer-Expected-Seq:
+              schema:
+                type: integer
+            Producer-Received-Seq:
+              schema:
+                type: integer
+        "413":
+          description: Payload too large
+
+    get:
+      summary: Read a durable stream (catch-up, long-poll, or SSE)
+      description: |
+        Without `live`, returns catch-up data from `offset` (default `-1`, the start).
+        `offset=now` returns the tail. `live=long-poll` waits up to ~20s and returns
+        `204` on timeout. `live=sse` streams `data` and `control` events and closes
+        after ~55s or when the stream is closed. JSON streams always return a JSON
+        array; binary SSE data is base64 with `stream-sse-data-encoding: base64`.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: offset
+          in: query
+          schema:
+            type: string
+          description: Opaque offset from `Stream-Next-Offset`, or `-1` / `now`.
+        - name: live
+          in: query
+          schema:
+            type: string
+            enum: [long-poll, sse]
+        - name: cursor
+          in: query
+          schema:
+            type: string
+          description: Echo of `Stream-Cursor` (CDN collapsing).
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+          description: Returns `304 Not Modified` when the catch-up chunk is unchanged.
+      responses:
+        "200":
+          description: Stream data (empty body when caught up)
+          headers:
+            Stream-Next-Offset:
+              schema:
+                type: string
+            Stream-Up-To-Date:
+              schema:
+                type: string
+            Stream-Closed:
+              schema:
+                type: string
+            Stream-Cursor:
+              schema:
+                type: string
+            ETag:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {}
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            text/event-stream:
+              schema:
+                type: string
+        "204":
+          description: Long-poll timeout, or EOF on a closed stream
+          headers:
+            Stream-Next-Offset:
+              schema:
+                type: string
+            Stream-Up-To-Date:
+              schema:
+                type: string
+            Stream-Closed:
+              schema:
+                type: string
+            Stream-Cursor:
+              schema:
+                type: string
+        "304":
+          description: Not modified (If-None-Match matched)
+        "400":
+          description: Missing live offset or malformed offset
+        "401":
+          description: Unauthorized
+        "404":
+          description: Stream not found
+
+    head:
+      summary: Durable stream metadata
+      description: Returns the content type, tail offset, TTL/expiry, and closure status.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Stream metadata
+          headers:
+            Content-Type:
+              schema:
+                type: string
+            Stream-Next-Offset:
+              schema:
+                type: string
+            Stream-TTL:
+              schema:
+                type: integer
+            Stream-Expires-At:
+              schema:
+                type: string
+            Stream-Closed:
+              schema:
+                type: string
+        "401":
+          description: Unauthorized
+        "404":
+          description: Stream not found
+
+    delete:
+      summary: Delete a durable stream
+      description: Removes the stream and all its data. Reserved fork/subscription APIs return 501.
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Stream deleted
+        "401":
+          description: Unauthorized
+        "403":
+          description: Guest accounts are read-only
+        "404":
+          description: Stream not found
+
   /attachments/{fileKey}:
     parameters:
       - name: fileKey

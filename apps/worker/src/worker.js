@@ -102,6 +102,7 @@ export { UserDurableObject } from "./durable-objects/user-do.js";
 export { IpRateLimiterDurableObject } from "./durable-objects/ip-rate-limiter-do.js";
 export { SupergroupRouterDurableObject } from "./durable-objects/supergroup-router-do.js";
 export { AgentDurableObject } from "./durable-objects/agent-do.js";
+export { StreamDurableObject } from "./durable-objects/stream-do.js";
 export { FluxyScheduledWorkflow } from "./workflows/fluxy-scheduled-workflow.js";
 export { retryDelayMsForAttempt } from "./lib/webhook-delivery.js";
 export { truncateForStorage } from "./lib/storage-utils.js";
@@ -299,9 +300,9 @@ async function workerFetch(request, env, ctx) {
 
     const corsHeaders = {
       ...(corsOrigin ? { "Access-Control-Allow-Origin": corsOrigin } : {}),
-      "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Trace-Id,X-Fluxy-Api-Key,X-Project-Id,MCP-Protocol-Version,Mcp-Method,Mcp-Name,mcp-session-id",
-      "Access-Control-Expose-Headers": "X-Trace-Id,Retry-After",
+      "Access-Control-Allow-Methods": "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type,Authorization,X-Trace-Id,X-Fluxy-Api-Key,X-Project-Id,MCP-Protocol-Version,Mcp-Method,Mcp-Name,mcp-session-id,Stream-TTL,Stream-Expires-At,Stream-Closed,Stream-Seq,Stream-Forked-From,Stream-Fork-Offset,Stream-Fork-Sub-Offset,Producer-Id,Producer-Epoch,Producer-Seq,If-None-Match",
+      "Access-Control-Expose-Headers": "X-Trace-Id,Retry-After,Location,ETag,Stream-Next-Offset,Stream-Cursor,Stream-Up-To-Date,Stream-Closed,Stream-TTL,Stream-Expires-At,stream-sse-data-encoding,Producer-Epoch,Producer-Seq,Producer-Expected-Seq,Producer-Received-Seq",
       "X-Trace-Id": traceId,
       ...(cspHeader && { "Content-Security-Policy": cspHeader }),
       "X-Content-Type-Options": "nosniff",
