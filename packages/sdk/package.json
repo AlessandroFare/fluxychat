@@ -122,7 +122,7 @@
     "access": "public"
   },
   "scripts": {
-    "prebuild": "pnpm --filter @fluxy-chat/protocol build",
+    "prebuild": "pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/core build",
     "build": "pnpm exec tsc -p tsconfig.json && node ../../scripts/fix-esm-extensions.mjs dist",
     "prepublishOnly": "pnpm run build && node ../../scripts/verify-publish-manifest.mjs",
     "dev": "tsc -w -p tsconfig.json",
