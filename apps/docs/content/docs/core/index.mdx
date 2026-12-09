@@ -16,7 +16,7 @@ React 18+, zustand 5+. Yjs editors also need `yjs` and `@fluxy-chat/sdk/yjs`.
   <Card title="@fluxy-chat/react" description="FluxyRealtimeProvider, hooks." href="/docs/packages/react" />
   <Card title="@fluxy-chat/ui" description="Cursors, Thread, AiChat, AvatarStack." href="/docs/packages/ui" />
   <Card title="@fluxy-chat/agent" description="Server-side bots, message streaming, waitFor." href="/docs/packages/agent" />
-  <Card title="@fluxy-chat/auth" description="Clerk and Auth.js helpers to mint a member JWT." href="/docs/packages/auth" />
+  <Card title="@fluxy-chat/auth" description="Token-route helpers for Clerk, Auth.js, Better Auth, Lucia, Supabase, and OIDC." href="/docs/packages/auth" />
   <Card title="@fluxy-chat/protocol" description="Shared wire protocol for clients and the worker." href="/docs/packages/protocol" />
 </Cards>
 
@@ -36,7 +36,7 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 </FluxyRealtimeProvider>
 ```
 
-`FluxyYjsProvider` takes **`token`**, not `authTokenProvider`. Do not pass `token=` to `FluxyRealtimeProvider`.
+`FluxyYjsProvider` accepts either **`token`** or **`authTokenProvider`** (JWT string or async function), and inherits the token when nested under `FluxyRealtimeProvider`. Do not pass `token=` to `FluxyRealtimeProvider` — there, use `authTokenProvider`, `publishableKey`, or `connectUrl`.
 
 ## Topics
 
@@ -56,7 +56,6 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 | [Agents](/docs/core/agents) | `invokeAgent` |
 | [Inbox](/docs/core/inbox) | Mentions, unread, thread/comment |
 | [Notifications](/docs/core/notifications) | Push + email digest |
-| [Rooms](/docs/rooms) | attach, occupancy, typing, locks, cursors |
 | [Connection state](/docs/core/connection-state) | WS / SSE / poll |
 | [Voice](/docs/core/voice-huddles) | Clips + stage signaling |
 

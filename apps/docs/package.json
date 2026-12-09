@@ -7,7 +7,7 @@
     "build": "next build --webpack",
     "start": "next start --port 3001",
     "postinstall": "fumadocs-mdx",
-    "generate:api": "node --experimental-strip-types scripts/generate-api-docs.mts"
+    "generate:api": "node scripts/generate-api-docs.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^3.0.14",

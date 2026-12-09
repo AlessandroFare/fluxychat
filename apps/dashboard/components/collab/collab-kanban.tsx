@@ -73,6 +73,7 @@ export default function CollabKanban({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (!yarray) return;
     const current = yarray.toJSON() as KanbanItem[];
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setItems(current);
 
     const observer = () => { setItems(yarray.toJSON() as KanbanItem[]); };

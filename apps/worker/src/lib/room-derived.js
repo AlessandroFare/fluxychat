@@ -31,3 +31,27 @@ export function sanitizeDerivedState(raw) {
     return { ok: false, error: "derived_not_json" };
   }
 }
+
+const MERGE_PATCH_MAX_DEPTH = 32;
+
+function isPlainObject(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+/**
+ * RFC 7386 JSON Merge Patch: objects merge recursively, `null` removes a key,
+ * anything else replaces. Depth-capped so a hostile deep payload cannot
+ * overflow the stack; past the cap the patch value wins.
+ */
+export function mergeJsonPatch(target, patch, depth = 0) {
+  if (!isPlainObject(patch) || depth >= MERGE_PATCH_MAX_DEPTH) return patch;
+  const base = isPlainObject(target) ? { ...target } : {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) {
+      delete base[key];
+    } else {
+      base[key] = mergeJsonPatch(base[key], value, depth + 1);
+    }
+  }
+  return base;
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { FluxyChatClient, FluxyChatRoom } from "./index";
+import type { FluxyChatClient, FluxyChatRoom } from "@fluxy-chat/core/client";
 
 export function useRooms(client: FluxyChatClient | null) {
   const [rooms, setRooms] = React.useState<(FluxyChatRoom & { unreadCount?: number })[]>([]);

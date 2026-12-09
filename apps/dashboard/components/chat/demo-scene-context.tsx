@@ -22,9 +22,16 @@ interface DemoSceneValue {
   disconnectAndReplay: () => void;
   registerSend: (fn: (text: string) => void) => void;
   sendPrompt: (text: string) => void;
+  /** Optional bridges used by the demo mission engine when it provides this
+   * context itself. The standalone DemoSceneProvider leaves them undefined. */
+  recordWireEvent?: (event: unknown) => void;
+  recordSend?: (mentionsAgent: boolean) => void;
+  /** Live HITL pending signal from the real ToolApprovalPanel (its polled
+   * pending list), so the demo scene card never duplicates a real approval. */
+  setLiveApprovalPending?: (pending: boolean) => void;
 }
 
-const DemoSceneContext = createContext<DemoSceneValue | null>(null);
+export const DemoSceneContext = createContext<DemoSceneValue | null>(null);
 
 export function useDemoScene() {
   return useContext(DemoSceneContext);

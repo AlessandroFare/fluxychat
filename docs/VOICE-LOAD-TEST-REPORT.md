@@ -1,5 +1,6 @@
 # FluxyChat voice — flagship load report
 
+Generated: **2026-12-09T15:50:11.232Z**  
 Runtime: Node v24.13.0 · win32 x64
 
 This is a **product report**. Every millisecond below was measured with `performance.now()` in `packages/sdk/src/voice-load-bench.test.ts`. Re-run: `pnpm --filter @fluxy-chat/sdk exec vitest run src/voice-load-bench.test.ts`.
@@ -28,8 +29,8 @@ This is a **product report**. Every millisecond below was measured with `perform
 
 | Series | n | min | p50 | p90 | p95 | p99 | max | mean |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| sdk_useVoice_text_only_tick_ms | 400 | 0.010 | 0.015 | 0.021 | 0.043 | 0.101 | 3.594 | 0.030 |
-| slo_tracker_ingest_ms | 5000 | 0.002 | 0.002 | 0.003 | 0.003 | 0.006 | 0.089 | 0.003 |
+| sdk_useVoice_text_only_tick_ms | 400 | 0.014 | 0.020 | 0.031 | 0.048 | 0.084 | 4.634 | 0.036 |
+| slo_tracker_ingest_ms | 5000 | 0.002 | 0.004 | 0.005 | 0.005 | 0.018 | 2.860 | 0.005 |
 | worker_health_ms | skipped | FLUXY_WORKER_URL unset | | | | | | |
 | voice_ai_providers_ms | skipped | FLUXY_WORKER_URL unset | | | | | | |
 

@@ -323,6 +323,7 @@ function NPCTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null }) {
 
   useEffect(() => {
     if (!workerGame) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setNpcs([]);
       return;
     }
@@ -588,6 +589,7 @@ function TournamentTab({ workerGame }: { workerGame: WorkerFluxyGameClient | nul
 
   useEffect(() => {
     if (!workerGame) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setWorkerTourney(null);
       return;
     }

@@ -597,8 +597,11 @@ export {
 } from "./voice-stage";
 
 export {
+  applyAgUiStateDelta,
   createAgUiAdapter,
   mergeAgUiTextParts,
+  type AgUiActivity,
+  type AgUiJsonPatchOp,
   type AgUiStreamEvent,
   type AgUiRunState,
   type AgUiAdapter,
@@ -1102,6 +1105,9 @@ export {
 export {
   createFluxyRoomStore,
   syncRoomConnectionState,
+  FLUXY_USE_CHAT_PARITY_ACTIONS,
+  FLUXY_USE_CHAT_PARITY_STATE_KEYS,
+  type FluxyUseChatParityAction,
   type FluxyRoomStore,
   type FluxyRoomStoreState,
   type FluxyUseChatConnectionStatus,
@@ -2341,6 +2347,8 @@ export {
   type AgUiJoinResult,
   type AgUiEventsResult,
   type AgUiRunSnapshot,
+  type AgUiRunAgentInput,
+  type AgUiResumeEntry,
 } from "./worker-ag-ui-client";
 
 export {

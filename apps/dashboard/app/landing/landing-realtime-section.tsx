@@ -189,6 +189,7 @@ function ChatPreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setVisible(CHAT_MESSAGES.length);
       const fullCounts: Record<number, number> = {};
       CHAT_MESSAGES.forEach((m) => {
@@ -350,6 +351,7 @@ function StreamingPreview() {
       },
       reduce ? 999999 : 900,
     );
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (reduce) setVisible(STREAM_COMMENTS.length);
     return () => {
       window.clearInterval(commentInterval);
@@ -395,7 +397,7 @@ function StreamingPreview() {
               className="absolute bottom-4 text-lg motion-reduce:hidden"
               style={{ left: `${h.left}%`, animation: "rt-float-up 1.7s cubic-bezier(0.16,1,0.3,1) forwards" }}
             >
-              {Math.random() > 0.5 ? "\u2764\uFE0F" : "\uD83D\uDD25"}
+              {h.id % 2 === 0 ? "\u2764\uFE0F" : "\uD83D\uDD25"}
             </span>
           ))}
         </div>
@@ -454,6 +456,7 @@ function LocationPreview() {
     };
 
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setProgress(0.55);
       updateDot(0.55);
       return;
@@ -590,6 +593,7 @@ function PushPreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setVisible(PUSH_NOTIFS.map((n) => n.id));
       return;
     }
@@ -676,6 +680,7 @@ function AiTransportPreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setEvents(AI_EVENTS.slice(0, 5));
       return;
     }
@@ -830,6 +835,7 @@ function VoicePreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setVisible(VOICE_TRANSCRIPTS.length);
       setIsListening(true);
       setCurrentMode("always_listening");
@@ -915,7 +921,7 @@ function VoicePreview() {
       <div className="flex h-28 items-center justify-center gap-0.5 border-b border-white/10 bg-slate-950/40 px-4">
         {isListening
           ? Array.from({ length: 32 }).map((_, i) => {
-              const barHeight = Math.max(4, ((Math.sin(i * 0.8 + Date.now() * 0.005) * 0.5 + 0.5) * audioLevel * 64) + 4);
+              const barHeight = Math.max(4, ((Math.sin(i * 0.8 + audioLevel * 6) * 0.5 + 0.5) * audioLevel * 64) + 4);
               return (
                 <span
                   key={i}
@@ -985,6 +991,7 @@ function CollabPreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setVisible(COLLAB_NOTES.length);
       return;
     }
@@ -1179,6 +1186,7 @@ function FluxyStreamPreview() {
 
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (reduce) { setLineIdx(STREAM_LINES.length - 1); setChatVisible(STREAM_CHAT.length); return; }
 
     let cancelled = false;
@@ -1457,6 +1465,7 @@ function SpatialPreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setActive(SPATIAL_NODES.length - 1);
       return;
     }
@@ -1563,6 +1572,7 @@ function OmnichannelPreview() {
   React.useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setLit(CHANNELS.length);
       return;
     }

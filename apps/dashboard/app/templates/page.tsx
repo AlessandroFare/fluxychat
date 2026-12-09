@@ -69,6 +69,7 @@ export default function TemplatesPage() {
   }, [client]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     if (adminJwt.trim()) void loadTemplates();
   }, [adminJwt, loadTemplates]);
 
@@ -76,6 +77,7 @@ export default function TemplatesPage() {
 
   useEffect(() => {
     if (selected) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setName(selected.name);
       setBody(selected.body);
     }

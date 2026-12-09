@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import styles from "./landing-c.module.css";
 
 const CHANNELS = [
@@ -39,7 +40,7 @@ const CHANNELS = [
 /** The product itself as the first-screen image: four room channels, live. */
 export function LandingConsole() {
   return (
-    <section className={`${styles.console} ${styles.boot}`} aria-label="Live console of four demo rooms">
+    <section className={`${styles.console} ${styles.boot}`} aria-label="Simulated preview of four demo rooms">
       <div className={styles.consoleInner}>
         {CHANNELS.map((ch, i) => (
           <div key={ch.id} className={`${styles.channel} ${styles[`c${i + 1}`]}`}>
@@ -79,6 +80,10 @@ export function LandingConsole() {
           </div>
         ))}
       </div>
+      <p className={styles.note}>
+        Simulated preview — illustrative rooms, not live telemetry.{" "}
+        <Link href="/demo">Open the real room →</Link>
+      </p>
     </section>
   );
 }

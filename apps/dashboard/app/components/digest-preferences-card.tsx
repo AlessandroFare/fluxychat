@@ -35,6 +35,7 @@ export function DigestPreferencesCard({ token, className }: DigestPreferencesCar
 
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setLoading(true);
     void client
       .getDigestPreferences()

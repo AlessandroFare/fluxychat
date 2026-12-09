@@ -167,6 +167,7 @@ function AgentsPreview({ scene }: { scene: HeroPreviewScene }) {
   const [thinking, setThinking] = useState(true);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setThinking(true);
     const thinkTimer = window.setTimeout(() => setThinking(false), 550);
     const id = window.setTimeout(() => setPhase((p) => (p + 1) % 3), 2200);

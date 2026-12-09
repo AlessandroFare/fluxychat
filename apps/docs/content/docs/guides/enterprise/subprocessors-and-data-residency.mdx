@@ -1,0 +1,50 @@
+---
+title: Subprocessors and data residency
+description: Who processes data in a FluxyChat deployment (Cloudflare, plus providers you configure), where region choices are made, and how to extract the list from your own deployment.
+---
+
+> **Checklists are not attestations. No BAA. We do not sell healthcare.** This page lists processors and region controls. It does not certify a deployment. See [Status and limits](/docs/learn/status-and-limits).
+
+## Always-on processor: Cloudflare
+
+Every deployment, hosted or self-hosted, runs on Cloudflare primitives declared in `apps/worker/wrangler.toml`:
+
+| Binding | What it holds |
+|---------|---------------|
+| Workers runtime | API, WebSocket routing, agent runs |
+| Durable Objects (`ROOM`, `USER`, `AGENT`, `STREAM`, `SUPERGROUP_ROUTER`, `IP_RATE_LIMITER`) | Live room state, presence, hibernatable sockets |
+| D1 (`DB`) | Messages, memberships, project config, audit and compliance tables |
+| R2 (attachments binding) | Uploads, voice messages, generated media |
+| KV (`RATE_LIMIT_KV`) | Rate-limit counters and short-lived coordination |
+| Cloudflare AI binding (`[ai]`, optional) | In-Worker speech-to-text / text-to-speech and System One paths, when configured |
+
+D1 and R2 locations are choices you make in your own Cloudflare account at creation time (self-host) — the Worker code does not pin them. For hosted deployments, region selection follows the hosted account configuration; ask for your project region in writing before you promise residency to a customer.
+
+EU Durable Object jurisdiction is a self-host option: set `jurisdiction: "eu"` in `fluxy.config.js`, then run `node scripts/apply-do-jurisdiction.mjs --write` to apply it to the DO bindings. That sets DO jurisdiction only; it does not move D1 or R2.
+
+## Configured-by-you providers (only if enabled)
+
+These are not called unless your deployment sets the matching variables or keys. Each is a subprocessor the moment you turn it on:
+
+| Provider (purpose) | Enable with |
+|--------------------|-------------|
+| LLM vendor via AI Gateway (`AI_GATEWAY_ACCOUNT_ID`, `AI_GATEWAY_TOKEN`, provider key) or legacy `AI_BASE_URL` + `AI_API_KEY` | Worker vars/secrets; `/agents/llm-keys` in the dashboard |
+| LiveKit / Pipecat / OpenAI Realtime (voice bridge) | `POST /rooms/:id/voice-bridge` configuration; LiveKit secrets when used |
+| Cloudflare Browser Run / Browserbase (browser handoff) | `BROWSER_ENABLED=true` and the handoff endpoint |
+| Web search (Tavily or SearXNG) | `TAVILY_API_KEY` or `SEARXNG_BASE_URL` |
+| Email delivery for digests (Resend) | `DIGEST_EMAIL_FROM` + `RESEND_API_KEY` or EMAIL binding |
+
+Turn a row off and it leaves the list. There is no FluxyChat-side switchboard that calls these for you by default.
+
+## DPA
+
+The hosted dashboard publishes DPA text at `/dpa`. Read that text before you treat hosted FluxyChat as your processor terms for end customers. For self-host, your Cloudflare account terms govern the Cloudflare rows above, and each provider you enable brings its own DPA.
+
+## Extract the list from your deployment
+
+1. Open `apps/worker/wrangler.toml` in your checkout: bindings are your always-on list.
+2. List the Worker vars and secrets you actually set (`wrangler secret list`, plus `[vars]`). Every LLM, voice, search, or email key present is a provider to disclose.
+3. Check dashboard **Agents → LLM keys** and room settings for per-project providers you configured outside the Worker env.
+4. Record region choices: D1 database location, R2 bucket location, and DO jurisdiction if you applied the EU script.
+
+Keep the result with your evidence pack (see [SOC 2 readiness checklist](/docs/guides/enterprise/soc2-readiness-checklist) and [ISO 27001 mapping](/docs/guides/enterprise/iso27001-mapping)).

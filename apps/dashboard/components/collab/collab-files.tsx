@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Upload, FileText, Image, Archive, Trash2, Download, FolderIcon } from "lucide-react";
+import { Upload, FileText, Image as ImageIcon, Archive, Trash2, Download, FolderIcon } from "lucide-react";
 import { useYjs } from "./yjs-provider";
 import { useDashboardSession } from "@/app/components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
@@ -21,7 +21,7 @@ function formatSize(bytes: number) {
 }
 
 function fileIcon(mime: string) {
-  if (mime.startsWith("image/")) return <Image className="h-4 w-4 text-blue-500" />;
+  if (mime.startsWith("image/")) return <ImageIcon className="h-4 w-4 text-blue-500" />;
   if (mime.includes("zip") || mime.includes("rar") || mime.includes("tar")) return <Archive className="h-4 w-4 text-amber-500" />;
   if (mime.includes("pdf") || mime.includes("text") || mime.includes("document")) return <FileText className="h-4 w-4 text-indigo-500" />;
   return <FileText className="h-4 w-4 text-muted-foreground" />;
@@ -47,6 +47,7 @@ export default function CollabFiles({ roomId }: { roomId: string }) {
     setLoading(false);
   }, [roomId, token]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { loadFiles(); }, [loadFiles]);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -85,7 +86,7 @@ export default function CollabFiles({ roomId }: { roomId: string }) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex items-center justify-between border-b px-4 py-2">
         <h3 className="text-xs font-semibold text-muted-foreground">{files.length} file{files.length !== 1 ? "s" : ""}</h3>
         <div className="flex items-center gap-2">

@@ -56,7 +56,7 @@ const bubbleContentVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[#FF6A1A] text-white [button,a]:hover:bg-[#FF6A1A]/80",
+        default: "bg-[#FF6A1A] text-white [button,a]:hover:bg-[#FF6A1A]/80 dark:bg-[#c2410c] dark:[button,a]:hover:bg-[#c2410c]/80",
         secondary:
           "bg-secondary text-secondary-foreground [button,a]:hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)]",
         muted:
@@ -178,7 +178,7 @@ function BubbleActions({
 }
 
 const bubbleReactionsVariants = cva(
-  "absolute z-10 flex w-fit shrink-0 items-center gap-1 rounded-full border border-[#e5e7eb] !bg-white px-2 py-0.5 text-[13px] text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.1)] has-[button]:p-0 [&_button]:bg-transparent [&_button]:hover:bg-[#f1f5f9]",
+  "absolute z-10 flex w-fit shrink-0 items-center gap-1 rounded-full border border-[#e5e7eb] bg-white px-2 py-0.5 text-[13px] text-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.1)] has-[button]:p-0 dark:border-border dark:bg-card dark:text-foreground [&_button]:bg-transparent [&_button]:hover:bg-[#f1f5f9] dark:[&_button]:hover:bg-muted",
   {
     variants: {
       side: {

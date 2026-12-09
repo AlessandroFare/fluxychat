@@ -13,12 +13,12 @@
     "webhookDeliveriesPerMonth": 50000
   },
   "npm": {
-    "sdk": "0.6.17",
-    "react": "0.1.11",
-    "ui": "0.1.10",
-    "uiKit": "0.1.11",
-    "createFluxyChat": "0.5.27",
-    "agent": "0.2.1"
+    "sdk": "0.8.0",
+    "react": "0.1.13",
+    "ui": "0.1.12",
+    "uiKit": "0.1.13",
+    "createFluxyChat": "0.5.29",
+    "agent": "0.2.3"
   },
   "bridges": "You create the Slack, Discord, Telegram, WhatsApp, or Teams app. Not a 14-channel helpdesk. We do not sell a WhatsApp channel.",
   "hostedSaml": false,

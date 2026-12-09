@@ -127,6 +127,14 @@ export default function AgentsIndexPage() {
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
           Pick an agent from the sidebar, create one with <strong>New agent</strong>, or install a template below in one click.
         </p>
+        <p className="mt-2 max-w-md text-sm text-muted-foreground">
+          Building or versioning agents? Open the{" "}
+          <Link href="/agents/platform" className="font-medium underline-offset-2 hover:underline">AI Agent Platform</Link>.
+          Event rules live in{" "}
+          <Link href="/automations" className="font-medium underline-offset-2 hover:underline">Automations</Link>{" "}
+          and the{" "}
+          <Link href="/chatbot-builder" className="font-medium underline-offset-2 hover:underline">Chatbot builder</Link>.
+        </p>
       </Panel>
 
       {(error || notice) && (

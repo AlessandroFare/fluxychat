@@ -38,15 +38,15 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 
 export function ChatPanel({
   workerUrl,
-  jwt,
+  memberJwt,
   roomId,
 }: {
   workerUrl: string;
-  jwt: string;
+  memberJwt: string;
   roomId: string;
 }) {
   return (
-    <FluxyRealtimeProvider workerUrl={workerUrl} authTokenProvider={jwt}>
+    <FluxyRealtimeProvider workerUrl={workerUrl} authTokenProvider={memberJwt}>
       <Room roomId={roomId} />
     </FluxyRealtimeProvider>
   );
@@ -63,7 +63,7 @@ function Room({ roomId }: { roomId: string }) {
       <p>Status: {connectionState.status}</p>
       <ul>
         {messages.map((m) => (
-          <li key={m.id}>{m.content}</li>
+          <li key={m.id ?? m.clientMessageId}>{m.content}</li>
         ))}
       </ul>
       <button type="button" onClick={() => sendMessage("Hello")}>
@@ -86,14 +86,39 @@ Streaming replies use the same WebSocket — see [Agents guide](/docs/core/agent
 
 ## 5. Inbox
 
+Render this panel inside the same `FluxyRealtimeProvider` from §3 — the provider supplies the client, so `useInbox` needs no `client` argument here:
+
 ```tsx
 import { useInbox } from "@fluxy-chat/react";
 
-const { items, unreadCount, markRead } = useInbox({ client });
+function InboxPanel() {
+  const { items, unseen, markInboxNotificationAsRead } = useInbox();
+
+  return (
+    <div>
+      <p>{unseen} unseen</p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            {item.preview ?? item.roomId}
+            <button
+              type="button"
+              onClick={() => void markInboxNotificationAsRead(item.id)}
+            >
+              Mark read
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 ```
+
+If you use an explicit `FluxyChatClient` instead of the provider, pass it as `useInbox({ client })`. The mark-read helpers are `markInboxNotificationAsRead`, `markAllInboxNotificationsAsRead`, and `deleteInboxNotification` — there is no `markRead` on this hook.
 
 ## Next steps
 
 - [Full quickstart](/docs/getting-started/quickstart) — self-host, loadMore, reactions
-- [Feature parity checklist](/docs/guides/migrate-from-pusher)
+- [Feature parity checklist](/docs/guides/feature-parity-checklist)
 - [Compare vendors](https://fluxychat.com/compare)

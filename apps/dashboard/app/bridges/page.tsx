@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Copy, Loader2, Plus, Trash2, Unplug, Zap } from "lucide-react";
+import { ArrowRightLeft, Copy, Loader2, Plus, Trash2, Unplug, Zap } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
 import { RoomPicker } from "../components/room-picker";
-import { Button, Input, Panel, Section } from "../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -92,6 +92,7 @@ export default function BridgesPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadBridges();
   }, [loadBridges]);
 
@@ -230,7 +231,7 @@ export default function BridgesPage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="Slack &amp; Discord bridges"
+        title="Bridges"
         description="Two-way sync: signed inbound webhooks with Slack and Discord, outbound delivery with retry and per-delivery status."
         actions={
           <>
@@ -258,8 +259,9 @@ export default function BridgesPage() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : (
         <div className="space-y-8">
@@ -270,7 +272,7 @@ export default function BridgesPage() {
                   <option value="slack">Slack</option>
                   <option value="discord">Discord</option>
                 </select>
-                <Input className="flex-1" placeholder="Bridge name" value={bridgeName} onChange={(e) => setBridgeName(e.target.value)} />
+                <Input id="bridge-name" className="flex-1" placeholder="Bridge name" value={bridgeName} onChange={(e) => setBridgeName(e.target.value)} />
               </div>
               <Input type="password" placeholder="Bot token (optional; encrypted at rest with the server key)" value={botToken} onChange={(e) => setBotToken(e.target.value)} />
               <Input
@@ -291,7 +293,16 @@ export default function BridgesPage() {
 
           <Section title={`Bridges (${bridges.length})`}>
             {bridges.length === 0 ? (
-              <Panel className="p-4 text-sm text-muted-foreground">No bridges configured yet.</Panel>
+              <EmptyState
+                compact
+                icon={ArrowRightLeft}
+                title="No bridges yet"
+                description="Create your first bridge above, then map a room to an external channel."
+                action={{
+                  label: "Create a bridge",
+                  onClick: () => document.getElementById("bridge-name")?.focus(),
+                }}
+              />
             ) : (
               <div className="space-y-3">
                 {bridges.map((bridge) => {

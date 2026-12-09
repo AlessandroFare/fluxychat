@@ -250,6 +250,16 @@ export function assertSafeOutboundUrl(urlString: string, env?: unknown): URL {
 /** Max number of redirect hops we are willing to follow while re-validating each Location. */
 const MAX_SAFE_REDIRECTS = 5;
 
+/** Default deadline for one outbound fetch hop; a hanging receiver must not pin a request. */
+export const DEFAULT_OUTBOUND_TIMEOUT_MS = 10_000;
+
+function outboundTimeoutMs(env: unknown): number {
+  const raw = Number(
+    (env as { OUTBOUND_FETCH_TIMEOUT_MS?: string } | undefined)?.OUTBOUND_FETCH_TIMEOUT_MS,
+  );
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_OUTBOUND_TIMEOUT_MS;
+}
+
 export async function safeOutboundFetch(
   urlString: string,
   init?: RequestInit,
@@ -270,6 +280,8 @@ export async function safeOutboundFetch(
     const response = await fetch(currentUrl, {
       ...init,
       redirect: "manual",
+      // A caller-provided signal wins; otherwise every hop gets a deadline.
+      signal: init?.signal ?? AbortSignal.timeout(outboundTimeoutMs(env)),
     });
 
     const status = response.status;

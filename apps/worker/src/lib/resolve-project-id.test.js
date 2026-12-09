@@ -32,6 +32,7 @@ describe("resolveProjectId (P0-4 hosted multi-tenant)", () => {
   it("returns null in hosted mode when API key hash is unknown", async () => {
     const env = {
       HOSTED_MULTI_TENANT: "true",
+      API_KEY_HASH_SALT: "test-salt",
       DB: {
         prepare() {
           return {
@@ -52,6 +53,7 @@ describe("resolveProjectId (P0-4 hosted multi-tenant)", () => {
     const apiKey = "fc_legacy_test_key_abc123";
     const legacyHash = await legacyHashApiKey(apiKey);
     const env = {
+      API_KEY_HASH_SALT: "test-salt",
       DB: {
         prepare(sql) {
           return {

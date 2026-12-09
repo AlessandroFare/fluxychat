@@ -1,5 +1,11 @@
 # @fluxy-chat/ui
 
+## 0.1.12 (2026-12-09)
+
+### Changed
+
+- Declares the react-dom peer required by portal components. Peer @fluxy-chat/sdk is ^0.8.0.
+
 ## 0.1.11 (2026-10-23)
 
 ### Fixed

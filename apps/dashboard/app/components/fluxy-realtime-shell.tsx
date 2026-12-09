@@ -26,6 +26,7 @@ export function FluxyRealtimeShell({ children }: { children: React.ReactNode }) 
   const { user, isSignedIn, isLoaded } = useClerkUser();
   const clerkHosted = isClerkClientConfigured();
 
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- manual memo kept as-is; React Compiler cannot preserve it, refactor tracked separately
   const resolvedUserId = useMemo(() => {
     if (clerkHosted && user?.id) return fluxyUserIdFromClerk(user.id);
     return "dashboard";

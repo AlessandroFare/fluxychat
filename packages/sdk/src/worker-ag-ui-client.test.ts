@@ -81,4 +81,96 @@ describe("worker AG-UI client", () => {
       expect.objectContaining({ signal: undefined }),
     );
   });
+
+  it("posts a RunAgentInput to /ag-ui/run and streams the events", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                'data: {"type":"RUN_STARTED","threadId":"room-1","runId":"run-9"}\n\n' +
+                  'data: {"type":"RUN_FINISHED","threadId":"room-1","runId":"run-9"}\n\n',
+              ),
+            );
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createWorkerAgUiClient(client);
+    const input = {
+      threadId: "room-1",
+      runId: "run-9",
+      messages: [{ role: "user", content: "hi" }],
+      state: { turn: "grace" },
+      context: [{ description: "open file", value: "src/index.ts" }],
+      forwardedProps: { agentId: "agent-1", writeState: true },
+    };
+    const events = [];
+    for await (const event of api.runAgent(input)) events.push(event);
+    expect(events.map((event) => event.type)).toEqual(["RUN_STARTED", "RUN_FINISHED"]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.test/ag-ui/run",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer token" },
+        body: JSON.stringify(input),
+      }),
+    );
+  });
+
+  it("resumes an interrupt through the same run endpoint", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(
+              new TextEncoder().encode(
+                'data: {"type":"TOOL_CALL_RESULT","toolCallId":"c1","content":"ok"}\n\n' +
+                  'data: {"type":"RUN_FINISHED","threadId":"room-1","runId":"run-10"}\n\n',
+              ),
+            );
+            controller.close();
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createWorkerAgUiClient(client);
+    const input = {
+      threadId: "room-1",
+      runId: "run-10",
+      messages: [
+        { role: "user", content: "hi" },
+        { role: "tool", toolCallId: "c1", content: "ok" },
+      ],
+      resume: [{ interruptId: "i1", status: "resolved" as const, payload: { ok: true } }],
+      forwardedProps: { agentId: "agent-1" },
+    };
+    const events = [];
+    for await (const event of api.resumeRun(input)) events.push(event);
+    expect(events.map((event) => event.type)).toEqual(["TOOL_CALL_RESULT", "RUN_FINISHED"]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://api.test/ag-ui/run",
+      expect.objectContaining({ body: JSON.stringify(input) }),
+    );
+  });
+
+  it("refuses resumeRun without resume entries", async () => {
+    const api = createWorkerAgUiClient(client);
+    const iterate = async () => {
+      for await (const _ of api.resumeRun({
+        threadId: "room-1",
+        messages: [],
+        resume: [],
+      })) {
+        /* unreachable */
+      }
+    };
+    await expect(iterate()).rejects.toThrow(/resume entry/);
+  });
 });

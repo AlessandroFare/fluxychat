@@ -3,8 +3,24 @@ title: Architecture
 description: How the Worker, rooms, and platform modules fit together.
 ---
 
-FluxyChat is a Cloudflare Worker plus Durable Objects and D1. Clients hold a member JWT and open a WebSocket to a room.
+FluxyChat is a Cloudflare Worker plus Durable Objects and D1. Clients hold a member JWT and open a WebSocket to a room. This section is the map; the linked pages carry the detail.
 
-- [Platform expansion](/docs/architecture/platform-expansion-layer)
-- [Response envelope](/docs/architecture/response-envelope-extension)
-- [Worker splitting](/docs/architecture/worker-splitting-plan)
+## Pieces
+
+| Piece | Role |
+|-------|------|
+| Worker (`apps/worker`) | HTTP REST, JWT auth, WebSocket upgrade routing, webhooks, agent runs |
+| Room Durable Object | One object per room: fan-out, presence, typing, ordering, hibernation-friendly sockets |
+| User Durable Object | Per-user channel and inbox fan-out |
+| Agent Durable Object (optional) | Agent runs that outlive a room socket wake, when the `AGENT` binding is present |
+| D1 | Messages, memberships, project config, audit and compliance tables |
+| R2 / KV | Attachments in R2; rate-limit KV and short-lived coordination state |
+
+## Where to read next
+
+- [Concepts](/docs/concepts) — rooms, presence, and the client/server split
+- [Wire protocol](/docs/core/wire-protocol) — WebSocket frames and event names
+- [Production setup](/docs/operations/production-setup) — bindings, secrets, and deploy order
+- [Status and limits](/docs/learn/status-and-limits) — what is shipped, what is labs, what is not claimed
+
+Internal planning notes (strategy, roadmaps, splitting plans) live in the repo, not in this public documentation tree.

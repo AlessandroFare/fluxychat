@@ -7,7 +7,8 @@ import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
 import { RoomPicker } from "../components/room-picker";
-import { Button, Input, Section, Textarea } from "../components/ui";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { Button, EmptyState, Input, Section, SkeletonCard, Textarea } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
@@ -50,6 +51,15 @@ interface ReviewHistoryItem extends QueueEvent {
   reviewNotes?: string;
 }
 
+function formatDurationWords(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return `${totalSeconds} seconds`;
+  if (totalSeconds < 60) return `${totalSeconds} seconds`;
+  if (totalSeconds % 86400 === 0) return `${totalSeconds / 86400} day${totalSeconds === 86400 ? "" : "s"}`;
+  if (totalSeconds % 3600 === 0) return `${totalSeconds / 3600} hour${totalSeconds === 3600 ? "" : "s"}`;
+  if (totalSeconds % 60 === 0) return `${totalSeconds / 60} minutes`;
+  return `${totalSeconds} seconds`;
+}
+
 async function callAdmin(action: "mute" | "ban", body: Record<string, unknown>, jwt: string) {
   return fetchWorkerJson(`${WORKER_URL}/admin/${action}`, {
     method: "POST",
@@ -72,6 +82,8 @@ export default function ModerationPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [muteUserId, setMuteUserId] = useState("");
   const [muteDuration, setMuteDuration] = useState(3600);
+  const [pendingBulk, setPendingBulk] = useState<{ action: string; overrideAction?: string; label: string } | null>(null);
+  const [pendingEscalation, setPendingEscalation] = useState<"mute" | "ban" | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
 
   const loadData = useCallback(async () => {
@@ -118,6 +130,7 @@ export default function ModerationPage() {
   }, [token, roomId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     if (token) void loadData();
   }, [token, loadData]);
 
@@ -221,8 +234,18 @@ export default function ModerationPage() {
       </div>
 
       <Section title="Escalation queue (HITL)" className="mt-8">
-        {queue.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No pending moderation events.</p>
+        {loading && queue.length === 0 ? (
+          <div className="space-y-2" aria-busy="true">
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : queue.length === 0 ? (
+          <EmptyState
+            compact
+            icon={Shield}
+            title="No pending moderation events"
+            description="Flagged messages will appear here for review. If you expect items, clear the room filter above."
+          />
         ) : (
           <div className="space-y-2">
             {queue.map((event) => (
@@ -272,19 +295,19 @@ export default function ModerationPage() {
               className="min-h-[60px] flex-1"
             />
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => void bulkReview("confirm")}>
+              <Button size="sm" onClick={() => setPendingBulk({ action: "confirm", label: "Confirm suggested action" })}>
                 Confirm suggested
               </Button>
-              <Button size="sm" variant="neutral" onClick={() => void bulkReview("override", "warn")}>
+              <Button size="sm" variant="neutral" onClick={() => setPendingBulk({ action: "override", overrideAction: "warn", label: "Override: warn" })}>
                 Override: warn
               </Button>
-              <Button size="sm" variant="neutral" onClick={() => void bulkReview("override", "mute")}>
+              <Button size="sm" variant="neutral" onClick={() => setPendingBulk({ action: "override", overrideAction: "mute", label: "Override: mute" })}>
                 Override: mute
               </Button>
-              <Button size="sm" variant="neutral" onClick={() => void bulkReview("override", "delete")}>
+              <Button size="sm" variant="destructive" onClick={() => setPendingBulk({ action: "override", overrideAction: "delete", label: "Override: delete" })}>
                 Override: delete
               </Button>
-              <Button size="sm" variant="neutral" onClick={() => void bulkReview("dismiss")}>
+              <Button size="sm" variant="neutral" onClick={() => setPendingBulk({ action: "dismiss", label: "Dismiss" })}>
                 Dismiss
               </Button>
             </div>
@@ -301,14 +324,30 @@ export default function ModerationPage() {
             onChange={(e) => setMuteDuration(Number(e.target.value))}
             placeholder="Mute seconds"
           />
-          <Button variant="neutral" onClick={() => void escalateMuteBan("mute")} disabled={!adminJwt.trim()}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (!adminJwt.trim() || !roomId.trim() || !muteUserId.trim()) void escalateMuteBan("mute");
+              else setPendingEscalation("mute");
+            }}
+            disabled={!adminJwt.trim()}
+          >
             <VolumeX className="mr-2 h-4 w-4" /> Mute
           </Button>
-          <Button variant="neutral" onClick={() => void escalateMuteBan("ban")} disabled={!adminJwt.trim()}>
+          <Button
+            variant="destructive"
+            onClick={() => {
+              if (!adminJwt.trim() || !roomId.trim() || !muteUserId.trim()) void escalateMuteBan("ban");
+              else setPendingEscalation("ban");
+            }}
+            disabled={!adminJwt.trim()}
+          >
             <Ban className="mr-2 h-4 w-4" /> Ban
           </Button>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Requires admin JWT and room filter above.</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Requires admin JWT and room filter above. Mute duration: {formatDurationWords(muteDuration)}.
+        </p>
       </Section>
 
       <Section title="Review history" className="mt-8" description="Recent moderator actions logged server-side.">
@@ -333,6 +372,45 @@ export default function ModerationPage() {
           </ul>
         )}
       </Section>
+
+      <ConfirmDialog
+        open={pendingBulk !== null}
+        onOpenChange={(open) => { if (!open) setPendingBulk(null); }}
+        title={`${pendingBulk?.label ?? "Review"} ${selected.size} item${selected.size === 1 ? "" : "s"}?`}
+        description={
+          pendingBulk?.overrideAction === "delete"
+            ? "The selected messages will be deleted. This cannot be undone."
+            : pendingBulk?.overrideAction === "mute"
+              ? "The authors of the selected messages will be muted."
+              : pendingBulk?.action === "dismiss"
+                ? "The selected items leave the queue without action."
+                : "The suggested moderation action is applied to the selected items."
+        }
+        confirmLabel={pendingBulk?.label ?? "Confirm"}
+        variant={pendingBulk?.overrideAction === "delete" ? "destructive" : "default"}
+        onConfirm={() => {
+          if (!pendingBulk) return;
+          void bulkReview(pendingBulk.action, pendingBulk.overrideAction);
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingEscalation !== null}
+        onOpenChange={(open) => { if (!open) setPendingEscalation(null); }}
+        title={
+          pendingEscalation === "ban"
+            ? `Ban @${muteUserId.trim()}?`
+            : `Mute @${muteUserId.trim()}?`
+        }
+        description={
+          pendingEscalation === "ban"
+            ? `@${muteUserId.trim()} will be banned from room ${roomId.trim() || "(no room)"} and cannot write until unbanned.`
+            : `@${muteUserId.trim()} cannot write in room ${roomId.trim() || "(no room)"} for ${formatDurationWords(muteDuration)}.`
+        }
+        confirmLabel={pendingEscalation === "ban" ? "Ban user" : "Mute user"}
+        variant={pendingEscalation === "ban" ? "destructive" : "default"}
+        onConfirm={() => { if (pendingEscalation) void escalateMuteBan(pendingEscalation); }}
+      />
     </ConsoleShell>
   );
 }

@@ -138,6 +138,7 @@ export function DocsCopyPageButton({
       <Popover>
         <PopoverTrigger
           type="button"
+          aria-label="Copy page options"
           className="inline-flex items-center px-2 hover:bg-fd-accent/80 data-[state=open]:bg-fd-accent data-[state=open]:text-fd-accent-foreground"
         >
           <ChevronDown className="text-fd-muted-foreground" />

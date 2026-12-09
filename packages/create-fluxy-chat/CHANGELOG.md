@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.5.29] - 2026-12-09
+
+### Changed
+
+- Templates pin @fluxy-chat/sdk@^0.8.0, @fluxy-chat/react@^0.1.13, @fluxy-chat/ui@^0.1.12, @fluxy-chat/ui-kit@^0.1.13. Publish those npm packages **before** this CLI.
+
 ## [0.5.28] - 2026-10-23
 
 ### Changed

@@ -25,7 +25,7 @@ export function useNotifications(client: FluxyChatClient | null, options?: { lim
   const reload = React.useCallback(async () => {
     if (!client?.isAuthenticated()) { setNotifications([]); return; }
     setLoading(true); setError(null);
-    try { setNotifications((await client.getNotifications(limit)) as NotificationItem[]); }
+    try { setNotifications((await client.listNotifications({ limit })) as unknown as NotificationItem[]); }
     catch (e: any) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setLoading(false); }
   }, [client, limit]);

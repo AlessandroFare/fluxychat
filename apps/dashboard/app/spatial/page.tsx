@@ -59,6 +59,7 @@ function DigitalTwinTab() {
     }
     const s = dtr.getScene(scene.id);
     if (s) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setEntities(s.entities.map((e) => ({
         id: e.id, type: e.type,
         x: e.position.x, y: e.position.y, z: e.position.z,
@@ -468,7 +469,7 @@ export default function SpatialPage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="Spatial & AR/VR"
+        title="Spatial twins"
         description="Digital-twin scenes on Worker HTTP (/spatial/scenes). Entities and grants persist. Not a Unity engine or WebXR headset product."
       />
 

@@ -120,9 +120,9 @@ export function LandingPricingSection() {
                   variant={isFeatured ? "default" : "secondary"}
                 >
                   {key === "growth" ? (
-                    <Link href="/contact?plan=growth">
+                    <Link href="mailto:founder@fluxychat.com?subject=FluxyChat Growth plan">
                       {/* TODO: wire Stripe price ID for Growth when self-serve
-                          checkout is ready. Currently routes to contact form. */}
+                          checkout is ready. Currently opens an email to sales. */}
                       Choose Growth
                     </Link>
                   ) : (
@@ -141,7 +141,7 @@ export function LandingPricingSection() {
                 </Button>
                 {key === "growth" ? (
                   <p className="mt-3 text-center text-xs text-slate-400">
-                    or <Link href="/contact" className="text-slate-300 underline underline-offset-2 hover:text-white">talk to us first →</Link>
+                    or <Link href="mailto:founder@fluxychat.com" className="text-slate-300 underline underline-offset-2 hover:text-white">talk to us first →</Link>
                   </p>
                 ) : null}
               </div>

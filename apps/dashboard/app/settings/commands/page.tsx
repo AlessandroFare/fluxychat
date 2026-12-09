@@ -5,6 +5,7 @@ import { Plus, Terminal, Trash2 } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
@@ -30,6 +31,7 @@ export default function SlashCommandsSettingsPage() {
   const [newCommand, setNewCommand] = useState("/standup");
   const [newDescription, setNewDescription] = useState("Post daily standup template");
   const [newTemplate, setNewTemplate] = useState("Standup time! What did you do yesterday? What's next?");
+  const [pendingDelete, setPendingDelete] = useState<RoomCommand | null>(null);
 
   const load = useCallback(async () => {
     if (!token) {
@@ -171,7 +173,7 @@ export default function SlashCommandsSettingsPage() {
                         variant="ghost"
                         size="sm"
                         disabled={busy}
-                        onClick={() => void handleDelete(cmd)}
+                        onClick={() => setPendingDelete(cmd)}
                         aria-label={`Delete ${cmd.command}`}
                       >
                         <Trash2 className="size-4" />
@@ -184,6 +186,16 @@ export default function SlashCommandsSettingsPage() {
           </Panel>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={`Delete ${pendingDelete?.command ?? ""}?`}
+        description="The custom command stops working in every room. Built-in commands are unaffected. This cannot be undone."
+        confirmLabel="Delete command"
+        variant="destructive"
+        onConfirm={() => { if (pendingDelete) void handleDelete(pendingDelete); }}
+      />
     </ConsoleShell>
   );
 }

@@ -1,0 +1,49 @@
+---
+title: "@fluxy-chat/vue"
+description: Vue 3 composable with the same useChat actions and state as the React binding.
+---
+
+# @fluxy-chat/vue
+
+Vue 3 composable for FluxyChat rooms. It exposes one export, `useChat`, with the same action surface and state keys as the React `useChat` (see [useChat](/docs/core/use-chat) for the canonical parity lists).
+
+```bash
+pnpm add @fluxy-chat/vue @fluxy-chat/sdk
+```
+
+Prerequisites: Vue >= 3.4 and `zustand` 5+. The React binding's provider has no Vue equivalent here: there is no provider component, no `publishableKey`/`authTokenProvider` handling, and no `connectUrl` session fetch. You create a `FluxyChatClient` yourself and pass it in — `useChat` without a `client` stays disconnected.
+
+**Status:** repo version 0.1.8. Its peer range names `@fluxy-chat/sdk ^0.8.0`. The parity claim below covers the `useChat` actions and state, not provider-style session handling.
+
+## Minimal component
+
+```vue
+<script setup lang="ts">
+import { useChat } from "@fluxy-chat/vue";
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({
+  baseUrl: import.meta.env.VITE_FLUXYCHAT_WORKER_URL,
+  userId: "ada",
+  token: memberJwt, // member JWT minted on your server, see /docs/rooms/auth
+});
+
+const { messages, connected, sendMessage } = useChat({ roomId: "general", client });
+</script>
+
+<template>
+  <p>{{ connected ? "Live" : "Connecting…" }}</p>
+  <ul>
+    <li v-for="m in messages" :key="m.id ?? m.clientMessageId">{{ m.content }}</li>
+  </ul>
+  <button type="button" @click="sendMessage('Hello')">Send</button>
+</template>
+```
+
+The returned state is Vue refs/computed values: in `<script setup>` read `messages.value`; in the template refs unwrap automatically (`messages`, `connected`).
+
+## Actions and state
+
+Actions mirror the React hook exactly: `sendMessage`, `loadHistory`, `loadMore()` (resolves to `Promise<boolean>`), `setTyping` (intents `composing | away | viewing_thread | idle`), `editMessage`, `sendReaction`, `sendRoomReaction`, `sendReadReceipt`, `deleteMessage`, `invokeAgent`, `stopAgentStream`, `retryMessage`. Derived state includes `pendingMessages`, `failedMessages`, and `roomReactions`, plus `connectionStatus`, `connectionErrorInfo`, `typingUsers`, `online`, and the raw `store`. The session starts on mount and releases on unmount.
+
+The canonical action/state lists are `FLUXY_USE_CHAT_PARITY_ACTIONS` and `FLUXY_USE_CHAT_PARITY_STATE_KEYS` from `@fluxy-chat/sdk` — see [useChat](/docs/core/use-chat) for the full reference and the React provider flow.

@@ -16,6 +16,7 @@ export default function CollabDocument() {
     if (!ymap) return;
     const saved = ymap.get(docKey);
     if (typeof saved === "string" && saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setHtml(sanitizeHtmlFragment(saved));
     }
     const observer = () => {
@@ -51,7 +52,7 @@ export default function CollabDocument() {
   };
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1">
         {[
           ["bold", "B"], ["italic", "I"], ["underline", "U"],

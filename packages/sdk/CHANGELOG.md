@@ -1,5 +1,16 @@
 # @fluxy-chat/sdk
 
+## 0.8.0 (2026-12-09)
+
+### Added
+
+- `FluxyChatClientOptions.timeoutMs` (default `30000`) and `maxRetries` (default `2`): REST calls now time out, retry `429`/`5xx`/network errors with exponential backoff and jitter, and honor `Retry-After`.
+- Shared-core binding parity: `FLUXY_USE_CHAT_PARITY_ACTIONS` / `FLUXY_USE_CHAT_PARITY_STATE_KEYS` list the `useChat` actions and derived state every binding (React, Vue, Svelte, React Native) exposes — `invokeAgent`, `stopAgentStream`, `sendRoomReaction` + `roomReactions`, `retryMessage` + `pendingMessages`/`failedMessages`, typed `setTyping` (wire intents `composing | away | viewing_thread | idle`), and `loadMore(): Promise<boolean>`. Vue and Svelte gained the missing actions; binding tests iterate the shared lists so dropping one fails CI.
+
+### Changed (breaking)
+
+- Methods that need a JWT now throw `FluxyAuthError` when the client has no token, instead of silently returning `null`/`[]`/`false`/`undefined`.
+
 ## 0.7.0 (2026-10-23)
 
 ### Added

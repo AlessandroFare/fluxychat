@@ -61,7 +61,7 @@ export default function CollabCalendar({ roomId }: { roomId: string }) {
   });
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="sx-react-calendar-wrapper flex-1 p-2 [&_.sx-react-calendar-wrapper]:!h-full">
         <ScheduleXCalendar calendarApp={calendar} />
       </div>

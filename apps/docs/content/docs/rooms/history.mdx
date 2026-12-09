@@ -3,7 +3,14 @@ title: Message history
 description: PaginatedResult. newestFirst by default. fromSerial and beforeSerial.
 ---
 
+Prerequisite: an authenticated client and an attached room (see [Rooms](/docs/rooms)).
+
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+const room = client.room("lobby");
+
 const page = await room.messages.history({ limit: 50 });
 for (const message of page.items) {
   console.log(message.id, message.text, message.serial);
@@ -23,7 +30,9 @@ if (page.hasNext()) {
 | `beforeSerial` | Numeric id, `id < n` |
 | `start` / `end` | Time window on `createdAt` |
 
-REST: `GET /messages` with the same bounds. The Worker does not speak MessagePack.
+Expected output: `page.items` is the newest page first (with the default order); each item carries `id`, `text`/`content`, and `serial`. Call `page.next()` while `page.hasNext()` is true to walk older pages.
+
+REST equivalent: `GET /api/messages` with `roomId` and the same bounds (`before`, `fromSerial`, `beforeSerial`, `start`, `end`, `limit`). History is fetched over HTTP/JSON; `room.messages.history()` wraps that same endpoint.
 
 Versions of one line: `room.messages.getVersions(id)` reads `room_message_events` (REST PATCH also records an update).
 

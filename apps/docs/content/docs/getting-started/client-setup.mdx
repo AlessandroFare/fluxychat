@@ -3,7 +3,7 @@ title: Client setup
 description: Connect FluxyChat to React, vanilla JavaScript, React Native, or Flutter.
 ---
 
-FluxyChat clients talk to your Worker URL. Public rooms: `publishableKey` on `FluxyRealtimeProvider`, or `joinPublicRoomAsGuest`. Private rooms need a member JWT. `fc_` keys stay on the server. React is the client we document first. Vue and Svelte on npm are best-effort. React Native is on npm. Flutter, Swift, and KMP stay in-repo until pub.dev and CocoaPods.
+FluxyChat clients talk to your Worker URL. Public rooms: `publishableKey` on `FluxyRealtimeProvider`, or `joinPublicRoomAsGuest`. Private rooms need a member JWT. `fc_` keys stay on the server. React is the client we document first: it has the provider wrapper. Vue and Svelte expose the same `useChat` action surface, but you pass an explicit `FluxyChatClient` — there is no provider component (see [Vue](/docs/guides/vue-quickstart) and [Svelte](/docs/guides/svelte-quickstart)). React Native is on npm. Flutter stays in-repo until pub.dev.
 
 <Tabs items={["Guest", "React", "Vanilla JS", "React Native", "Flutter"]}>
   <Tab value="Guest">
@@ -17,6 +17,19 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 
 function Room() {
   const { messages, sendMessage } = useChat({ roomId: "general" });
+
+  return (
+    <div>
+      <ul>
+        {messages.map((m) => (
+          <li key={m.id ?? m.clientMessageId}>{m.content}</li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => sendMessage("Hello")}>
+        Send
+      </button>
+    </div>
+  );
 }
 ```
 
@@ -52,7 +65,20 @@ function App({ workerUrl, memberJwt }: { workerUrl: string; memberJwt: string })
 
 function Room({ roomId }: { roomId: string }) {
   const { messages, sendMessage, connectionState } = useChat({ roomId });
-  // render messages…
+
+  return (
+    <div>
+      <p>Status: {connectionState.status}</p>
+      <ul>
+        {messages.map((m) => (
+          <li key={m.id ?? m.clientMessageId}>{m.content}</li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => sendMessage("Hello")}>
+        Send
+      </button>
+    </div>
+  );
 }
 ```
 
@@ -87,10 +113,10 @@ See [@fluxy-chat/sdk](/docs/packages/sdk) for connection state, inbox, and agent
   <Tab value="React Native">
 
 ```bash
-pnpm add @fluxy-chat/sdk @fluxy-chat/react-native
+pnpm add @fluxy-chat/sdk @fluxy-chat/react-native-sdk
 ```
 
-Use the React Native package for WebSocket transport on iOS and Android. See [React Native SDK](/docs/packages/react-native-sdk) and the [Kotlin/Swift quickstart](/docs/guides/ecosystem/kotlin-swift-quickstart) for native bridges.
+Use the React Native package (`@fluxy-chat/react-native-sdk`) for WebSocket transport on iOS and Android. See [React Native SDK](/docs/packages/react-native-sdk) and the [Kotlin/Swift quickstart](/docs/guides/ecosystem/kotlin-swift-quickstart) for native bridges.
 
   </Tab>
   <Tab value="Flutter">

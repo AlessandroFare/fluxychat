@@ -25,6 +25,7 @@ export default function PrivacyPage() {
   useEffect(() => {
     const stored = typeof window !== "undefined" ? localStorage.getItem(COOKIE_CONSENT_KEY) : null;
     if (!stored) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setShowBanner(true);
     } else {
       setConsentGiven(stored as "accepted" | "rejected");

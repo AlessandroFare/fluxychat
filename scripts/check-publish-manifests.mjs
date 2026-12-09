@@ -10,6 +10,7 @@ const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 const packages = [
   "packages/protocol",
   "packages/config",
+  "packages/core",
   "packages/sdk",
   "packages/react",
   "packages/agent",
@@ -19,6 +20,9 @@ const packages = [
   "packages/create-fluxy-chat",
   "packages/vue",
   "packages/svelte",
+  "packages/auth",
+  "packages/cloudflare-agents",
+  "packages/chat-adapter-fluxychat",
 ];
 
 for (const rel of packages) {

@@ -3,6 +3,7 @@
 import React from "react";
 import { getSharedFluxyRoomStore } from "./room-store-registry";
 import { startFluxyRoomSession } from "./room-session";
+import type { UseChatHistoryReplay, UseChatReadOn } from "./room-session";
 import { acquireFluxyRoomSession } from "./room-session-handle";
 import { useFluxyRoomStoreState } from "./use-fluxy-room-store";
 import { useFluxyChatOptional } from "./use-fluxy-chat";
@@ -11,10 +12,8 @@ import { isDegradedConnectionStatus } from "./connection-state";
 import { sessionTokenFingerprint } from "./session-token-refresh";
 import { resolveRoomSessionScope } from "./session-scope";
 
-export type UseChatHistoryReplay = "connect" | "request";
-
-/** When to auto-send read receipts for the latest visible message (Portal-style). */
-export type UseChatReadOn = "mount" | "visible" | "manual";
+/** Single definition lives in `@fluxy-chat/core/room-session`; re-exported here for the public hook API. */
+export type { UseChatHistoryReplay, UseChatReadOn };
 
 export interface UseChatOptions {
   roomId: string;

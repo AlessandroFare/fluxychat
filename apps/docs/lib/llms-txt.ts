@@ -72,7 +72,7 @@ IoT and fleet ingest HTTP and fan out server_event names iot.reading and fleet.g
 - [OpenAPI YAML](https://docs.fluxychat.com/openapi.yaml): Machine-readable routes.
 - [@fluxy-chat/sdk](https://docs.fluxychat.com/docs/packages/sdk): Client, REST, Yjs, verticals.
 - [@fluxy-chat/react](https://docs.fluxychat.com/docs/packages/react): Provider and hooks.
-- [@fluxy-chat/ui](https://docs.fluxychat.com/docs/packages): Cursors, Thread, AiChat.
+- [@fluxy-chat/ui](https://docs.fluxychat.com/docs/packages/ui): Cursors, Thread, AiChat.
 - [npm sdk](https://www.npmjs.com/package/@fluxy-chat/sdk): Published client.
 - [npm react](https://www.npmjs.com/package/@fluxy-chat/react): Published hooks.
 - [npm ui-kit](https://www.npmjs.com/package/@fluxy-chat/ui-kit): FluxyChatWidget, FluxyInboxPanel, guest plus pk_.

@@ -50,6 +50,7 @@ export function OnboardingTips({ activeStep, userId }: OnboardingTipsProps) {
   const [domTick, setDomTick] = useState(0);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setDismissed(loadDismissedTips(userId));
     setReady(true);
   }, [userId]);

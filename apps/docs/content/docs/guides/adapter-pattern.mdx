@@ -43,8 +43,10 @@ Each adapter includes a `FormatConverter` that translates between canonical mdas
 - **WhatsApp:** Plain text with formatting shortcuts
 - **Web:** Full markdown rendering
 
-```ts
-import { getAdapter } from "@fluxy-chat/sdk";
+The runtime adapter registry is Worker-internal (`apps/worker/src/lib/adapter.js`), not part of `@fluxy-chat/sdk`. Inside the Worker:
+
+```js
+import { getAdapter } from "../lib/adapter.js";
 
 const slack = getAdapter("slack");
 const threadId = slack.encodeThreadId({ channelId: "C123", ts: "1234" });
@@ -54,12 +56,14 @@ const parsed = slack.parseMessage(rawWebhookBody);
 await slack.postMessage(threadId, "Hello from FluxyChat!");
 ```
 
+Client-side, the SDK exports the adapter types (`ThreadAdapter`, `FormatConverter`) and `createMockAdapter` for tests. It does not ship the platform adapters themselves.
+
 ## WebAdapter
 
 The `WebAdapter` wraps FluxyChat's native WebSocket + REST flow into the adapter interface. It's the default adapter and is registered at worker startup.
 
-```ts
-import { getAdapter } from "@fluxy-chat/sdk";
+```js
+import { getAdapter } from "../lib/adapter.js"; // inside apps/worker/src
 
 const web = getAdapter("web");
 const threadId = web.encodeThreadId({ userId: "alice", roomId: "general" });
@@ -68,28 +72,40 @@ const threadId = web.encodeThreadId({ userId: "alice", roomId: "general" });
 
 ## Adding a Custom Adapter
 
-```ts
-import { BaseAdapter } from "@fluxy-chat/sdk";
+Subclass the Worker's `Adapter` base (`apps/worker/src/lib/adapter.js`), implement the interface above, and register the instance where the Worker wires its registry:
 
-class MyAdapter extends BaseAdapter {
-  slug = "myapp" as const;
+```js
+import { Adapter, registerAdapter } from "../lib/adapter.js"; // inside apps/worker/src
 
-  async handleWebhook(req: Request) { /* ... */ }
-  parseMessage(raw: MyRawMessage) { /* ... */ }
-  async postMessage(threadId: string, content: string) { /* ... */ }
+class MyAdapter extends Adapter {
+  name = "myapp";
+  displayName = "My App";
+
+  async handleWebhook(req) { /* ... */ }
+  parseMessage(raw) { /* ... */ }
+  async postMessage(threadId, content) { /* ... */ }
   // ... implement remaining methods
 }
+
+registerAdapter("myapp", new MyAdapter());
 ```
+
+There is no `BaseAdapter` export in `@fluxy-chat/sdk`.
 
 ## Adapter Catalog
 
 The static adapter registry (`adapters-http.js`) provides metadata for discovery and onboarding UIs:
 
-```ts
-import { listAdapters } from "@fluxy-chat/sdk";
+Metadata catalog (Worker-internal, `apps/worker/src/lib/adapter-catalog.js`):
 
-const adapters = listAdapters();
-// [{ slug: "web", name: "Web", packageName: "@fluxy-chat/adapter-web" }, ...]
+```js
+import { listAdapterCatalog, getAdapterInfo } from "../lib/adapter-catalog.js";
+
+const adapters = listAdapterCatalog();
+// Catalog entries for onboarding UIs; check getAdapterInfo("slack") for one slug.
+
+import { listAdapters } from "../lib/adapter.js"; // runtime registry
+const registered = listAdapters(); // slugs with live adapter instances
 ```
 
 ## Lock Scope

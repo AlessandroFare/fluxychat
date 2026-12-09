@@ -1,9 +1,10 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { FluxyRoomConnection } from "./room-connection";
-import type { FluxyChatClient } from "./index";
+import { FluxyRoomConnection, type FluxyRoomClient } from "./room-connection";
 
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
+  static OPEN = 1;
+  static CLOSED = 3;
   readyState = 0;
   onopen: (() => void) | null = null;
   onmessage: ((ev: { data: string }) => void) | null = null;
@@ -53,7 +54,7 @@ describe("FluxyRoomConnection reconnect + history", () => {
       userId: "alice",
       connect: vi.fn(() => new MockWebSocket("ws://test") as unknown as WebSocket),
       fetchMessages,
-    } as unknown as FluxyChatClient;
+    } as unknown as FluxyRoomClient;
 
     const historyEvents: unknown[] = [];
     const conn = new FluxyRoomConnection(client, "lobby", {
@@ -81,7 +82,7 @@ describe("FluxyRoomConnection reconnect + history", () => {
 
     conn.close();
 
-    expect(fetchMessages).toHaveBeenCalledWith("lobby", { limit: 50 });
+    expect(fetchMessages).toHaveBeenCalledWith("lobby", 50);
     expect(historyEvents.length).toBeGreaterThanOrEqual(1);
   });
 });

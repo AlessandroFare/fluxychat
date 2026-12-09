@@ -1,19 +1,21 @@
 /**
  * NW-100 — offline WS event log for reconnect delta replay.
+ *
+ * The in-memory implementation and types live in
+ * `@fluxy-chat/core/offline-event-log`; this file adds the IndexedDB-backed
+ * `createOfflineEventLog` used on web (memory fallback when IDB is absent).
  */
-import type { FluxyChatEvent } from "./index.js";
+import {
+  createMemoryEventLog,
+  type OfflineEventLog,
+  type OfflineEventRecord,
+} from "@fluxy-chat/core/offline-event-log";
+
+export { createMemoryEventLog, type OfflineEventLog, type OfflineEventRecord };
 
 const DB_NAME = "fluxy-chat-events";
 const DB_VERSION = 1;
 const STORE_NAME = "events";
-const MAX_EVENTS_PER_ROOM = 500;
-
-export interface OfflineEventRecord {
-  id: string;
-  roomId: string;
-  event: FluxyChatEvent;
-  receivedAt: string;
-}
 
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -38,45 +40,6 @@ function txDone(tx: IDBTransaction): Promise<void> {
     tx.onerror = () => reject(tx.error);
     tx.onabort = () => reject(tx.error);
   });
-}
-
-export interface OfflineEventLog {
-  append(roomId: string, event: FluxyChatEvent): Promise<void>;
-  getSince(roomId: string, sinceIso: string): Promise<OfflineEventRecord[]>;
-  clearRoom(roomId: string): Promise<void>;
-}
-
-/** In-memory fallback for Node/tests. */
-export function createMemoryEventLog(): OfflineEventLog {
-  const records: OfflineEventRecord[] = [];
-  return {
-    async append(roomId, event) {
-      records.push({
-        id: `evt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        roomId,
-        event,
-        receivedAt: new Date().toISOString(),
-      });
-      const roomRecords = records.filter((r) => r.roomId === roomId);
-      if (roomRecords.length > MAX_EVENTS_PER_ROOM) {
-        const excess = roomRecords.length - MAX_EVENTS_PER_ROOM;
-        for (let i = 0; i < excess; i++) {
-          const idx = records.findIndex((r) => r.roomId === roomId);
-          if (idx >= 0) records.splice(idx, 1);
-        }
-      }
-    },
-    async getSince(roomId, sinceIso) {
-      return records
-        .filter((r) => r.roomId === roomId && r.receivedAt > sinceIso)
-        .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
-    },
-    async clearRoom(roomId) {
-      for (let i = records.length - 1; i >= 0; i--) {
-        if (records[i].roomId === roomId) records.splice(i, 1);
-      }
-    },
-  };
 }
 
 export async function createOfflineEventLog(): Promise<OfflineEventLog> {

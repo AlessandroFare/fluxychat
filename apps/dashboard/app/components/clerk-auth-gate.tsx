@@ -10,11 +10,11 @@ const publishableKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.trim() ?? 
 export function ClerkAuthGate({ children }: { children: React.ReactNode }) {
   if (!publishableKey) {
     return (
-      <div className="mx-auto max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-950">
+      <div className="mx-auto max-w-md rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
         <p className="font-medium">Clerk is not configured</p>
-        <p className="mt-2 text-amber-900/90">
-          Add <code className="rounded bg-white px-1 font-mono text-xs">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> to{" "}
-          <code className="rounded bg-white px-1 font-mono text-xs">apps/dashboard/.env.local</code> and restart{" "}
+        <p className="mt-2 text-amber-900/90 dark:text-amber-200/90">
+          Add <code className="rounded bg-white px-1 font-mono text-xs dark:bg-white/10">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code> to{" "}
+          <code className="rounded bg-white px-1 font-mono text-xs dark:bg-white/10">apps/dashboard/.env.local</code> and restart{" "}
           <code className="font-mono text-xs">pnpm dev</code>.
         </p>
         <Button asChild className="mt-4" variant="outline">

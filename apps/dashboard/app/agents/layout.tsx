@@ -16,6 +16,27 @@ function selectedAgentIdFromPath(pathname: string, params: { id?: string }): str
   return match?.[1] && match[1] !== "new" && match[1] !== "llm-keys" ? match[1] : null;
 }
 
+// Sub-pages inherit this layout's header, which keeps the visible context
+// title "Agents"; the area name only drives the document title (matching the
+// sidebar labels). Agent-id segments fall through to "Agents".
+const AGENTS_AREA_TITLES: Record<string, string> = {
+  platform: "AI Agent Platform",
+  observability: "Agent observability",
+  eval: "Agent eval datasets",
+  a2a: "A2A protocol",
+  "cross-org": "Cross-org agent rooms",
+  debate: "Multi-agent debate",
+  rehearsal: "Rehearsal rooms",
+  ambient: "Ambient agents",
+  "llm-keys": "LLM keys",
+  new: "New agent",
+};
+
+function agentsDocumentTitleForPath(pathname: string): string | undefined {
+  const segment = pathname.split("/")[2] ?? "";
+  return AGENTS_AREA_TITLES[segment];
+}
+
 export default function AgentsLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const params = useParams<{ id?: string }>();
@@ -37,11 +58,13 @@ function AgentsLayoutInner({
   isLlmKeys: boolean;
 }) {
   const { adminJwt, activeProject, loadingAgents, loadAgents, openLlmKeys, error, notice } = useAgentsConsole();
+  const pathnameNow = usePathname();
 
   return (
     <ConsoleShell>
       <ConsolePageHeader
         title="Agents"
+        documentTitle={agentsDocumentTitleForPath(pathnameNow ?? "/agents")}
         description={
           <>
             Bots for project <code className="text-xs">{activeProject?.name || ""}</code>. Pick one

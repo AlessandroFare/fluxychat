@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { FLUXY_MAX_WS_FRAME_CHARS } from "@fluxy-chat/protocol";
 import {
   RoomDurableObject,
   parseWsConnectOptions,
@@ -24,6 +25,7 @@ function createMockWebSocket() {
 
 function createRoomDo(envOverrides = {}) {
   const env = {
+    NODE_ENV: "test",
     DB: {
       prepare(sql) {
         return {
@@ -94,6 +96,20 @@ describe("RoomDurableObject message handlers", () => {
       x: 12.5,
       y: 80,
       label: "Ada",
+    });
+  });
+
+  it("rejects binary frames over the WS frame limit", async () => {
+    const { roomDo } = createRoomDo();
+    const ws = createMockWebSocket();
+    const handleBinary = vi.spyOn(roomDo.yjsSync, "handleBinary");
+
+    await roomDo.onMessage(ws, { data: new ArrayBuffer(FLUXY_MAX_WS_FRAME_CHARS + 1) });
+
+    expect(handleBinary).not.toHaveBeenCalled();
+    expect(ws.sent.map((s) => JSON.parse(s))).toContainEqual({
+      type: "error",
+      message: "payload_too_large",
     });
   });
 
@@ -426,7 +442,9 @@ describe("RoomDurableObject message handlers", () => {
     });
 
     expect(inserts).toHaveLength(1);
-    const frames = observer.sent.map((s) => JSON.parse(s));
+    const frames = observer.sent
+      .filter((frame) => typeof frame === "string" && frame.startsWith("{"))
+      .map((frame) => JSON.parse(frame));
     const broadcast = frames.find((f) => f.type === "message");
     expect(broadcast).toBeTruthy();
     expect(broadcast.id).toBe(99);
@@ -523,6 +541,37 @@ describe("RoomDurableObject message handlers", () => {
       offset: 0,
       content: "",
     });
+  });
+
+  it("carries the additive runId on streamed message and edit frames", async () => {
+    vi.spyOn(projectPlanQuota, "checkAndConsumeProjectQuota").mockResolvedValue({
+      allowed: true,
+    });
+    const { roomDo } = createRoomDo();
+    const ws = createMockWebSocket();
+    roomDo.clients.add(ws);
+    roomDo.userIds.set(ws, userId);
+    await roomDo.processStreamOp({
+      projectId,
+      roomId,
+      userId,
+      op: "start",
+      content: "",
+      parentId: null,
+      runId: "run_1",
+    });
+    await roomDo.processStreamOp({
+      projectId,
+      roomId,
+      userId,
+      op: "delta",
+      messageId: 99,
+      content: "hi",
+      runId: "run_1",
+    });
+    const frames = ws.sent.map((row) => JSON.parse(row));
+    expect(frames.find((frame) => frame.type === "message")).toMatchObject({ runId: "run_1" });
+    expect(frames.find((frame) => frame.type === "edit")).toMatchObject({ runId: "run_1" });
   });
 
   it("keeps stream buffer so offset resume can send a suffix", async () => {
@@ -1083,6 +1132,18 @@ describe("RoomDurableObject message handlers", () => {
     expect(res.status).toBe(403);
   });
 
+  it("closes internal endpoints when neither INTERNAL_DO_TOKEN nor an explicit dev env is set (P1)", async () => {
+    const { roomDo } = createRoomDo({ NODE_ENV: undefined });
+    const res = await roomDo.fetch(
+      new Request("https://internal/announce", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "agentTyping", agentId: "bot_1", isTyping: true }),
+      }),
+    );
+    expect(res.status).toBe(403);
+  });
+
   it("persists delay agent schedules with idempotent upsert", async () => {
     const bag = new Map();
     const { roomDo } = createRoomDo();
@@ -1256,6 +1317,95 @@ describe("RoomDurableObject message handlers", () => {
     ).toBe(true);
     const peerFrames = peer.sent.map((s) => JSON.parse(s));
     expect(peerFrames.some((f) => f.type === "edit" || f.type === "message_updated")).toBe(false);
+  });
+
+  // Audit P1: edit/reaction/read must derive the author from the socket.
+  function createCapturingDb(overrides = {}) {
+    const statements = [];
+    const db = {
+      statements,
+      prepare(sql) {
+        return {
+          bind(...args) {
+            statements.push({ sql, args });
+            return {
+              run: async () => (overrides.run ? overrides.run(sql, args) : { meta: { changes: 1 } }),
+              first: async () => (overrides.first ? overrides.first(sql, args) : null),
+              all: async () => ({ results: [] }),
+            };
+          },
+        };
+      },
+      batch: async () => [],
+    };
+    return db;
+  }
+
+  it("P1: edit attributes the change to the authenticated socket, not msg.userId", async () => {
+    const db = createCapturingDb({
+      first: (sql) => (sql.includes("SELECT version") ? { version: 1, seq: 5 } : null),
+    });
+    const { roomDo } = createRoomDo({ DB: db });
+    roomDo.syncYjsMessage = () => {};
+    const attacker = createMockWebSocket();
+    roomDo.clients.add(attacker);
+    roomDo.userIds.set(attacker, userId);
+
+    await roomDo.onMessage(attacker, {
+      data: JSON.stringify({
+        type: "edit",
+        messageId: 42,
+        content: "pwned",
+        userId: "user_victim",
+      }),
+    });
+
+    const update = db.statements.find((s) => s.sql.includes("UPDATE messages SET content"));
+    // bind order: content, now, version, messageId, projectId, roomId, userId, version
+    expect(update.args[6]).toBe(userId);
+    const frame = attacker.sent.map((s) => JSON.parse(s)).find((f) => f.type === "edit");
+    expect(frame.userId).toBe(userId);
+  });
+
+  it("P1: reaction is attributed to the authenticated socket, not msg.userId", async () => {
+    const db = createCapturingDb();
+    const { roomDo } = createRoomDo({ DB: db });
+    const attacker = createMockWebSocket();
+    roomDo.clients.add(attacker);
+    roomDo.userIds.set(attacker, userId);
+
+    await roomDo.onMessage(attacker, {
+      data: JSON.stringify({
+        type: "reaction",
+        messageId: 7,
+        emoji: "👍",
+        userId: "user_victim",
+      }),
+    });
+
+    const insert = db.statements.find((s) => s.sql.includes("INSERT INTO message_reactions"));
+    // bind order: projectId, messageId, roomId, userId, emoji, now
+    expect(insert.args[3]).toBe(userId);
+    const frame = attacker.sent.map((s) => JSON.parse(s)).find((f) => f.type === "reaction");
+    expect(frame.userId).toBe(userId);
+  });
+
+  it("P1: read receipt is stored for the authenticated socket, not msg.userId", async () => {
+    const db = createCapturingDb();
+    const { roomDo } = createRoomDo({ DB: db });
+    const attacker = createMockWebSocket();
+    roomDo.clients.add(attacker);
+    roomDo.userIds.set(attacker, userId);
+
+    await roomDo.onMessage(attacker, {
+      data: JSON.stringify({ type: "read", messageId: 9, userId: "user_victim" }),
+    });
+
+    const insert = db.statements.find((s) => s.sql.includes("INSERT OR IGNORE INTO read_receipts"));
+    // bind order: projectId, roomId, userId, messageId, now
+    expect(insert.args[2]).toBe(userId);
+    const frame = attacker.sent.map((s) => JSON.parse(s)).find((f) => f.type === "read");
+    expect(frame.userId).toBe(userId);
   });
 
   it("FX-PRES-1 presence_leave drops occupancy members without closing the socket", async () => {

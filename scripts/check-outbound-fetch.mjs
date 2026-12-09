@@ -52,6 +52,7 @@ const ALLOWLIST = new Map([
   ["durable-objects/ip-rate-limiter-do.js", "Durable Object stub fetch (internal routing)"],
   ["durable-objects/supergroup-router-do.js", "Durable Object stub fetch (internal routing)"],
   ["durable-objects/agent-do.js", "the only fetch( is the DO entrypoint method definition (async fetch(request)), not an outbound call"],
+  ["durable-objects/stream-do.js", "the only fetch( is the DO entrypoint method definition (async fetch(request)), not an outbound call"],
   ["lib/embed-frame-html.js", "generates HTML for the browser; fetch appears inside a template string"],
   ["lib/embed-loader.js", "generates client-side loader JS; fetch appears inside a template string"],
   ["lib/transport.js", "generic transport primitive; callers must pass a guarded base URL"],

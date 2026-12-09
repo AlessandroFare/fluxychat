@@ -1,18 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { resolveConsoleNavContext } from "@/lib/console-command-items";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
+import { isPublicSitePath } from "@/lib/public-site-paths";
 
 export function ConsolePageHeader({
   title,
+  documentTitle,
   description,
   actions,
   icon: Icon,
 }: {
   title?: string;
+  /** Overrides the document <title> without changing the visible H1 (e.g. layout context headers). */
+  documentTitle?: string;
   description?: React.ReactNode;
   actions?: React.ReactNode;
   icon?: LucideIcon;
@@ -20,6 +25,18 @@ export function ConsolePageHeader({
   const pathname = usePathname();
   const navContext = resolveConsoleNavContext(pathname);
   const pageTitle = title ?? navContext?.itemLabel ?? "Console";
+  // Public pages (e.g. /features/realtime) must not breadcrumb guests into the
+  // console sign-in gate; settings sub-pages sit under the Settings hub, which
+  // is not a sidebar group.
+  const isPublicPage = isPublicSitePath(pathname);
+  const isSettingsSubpage = Boolean(pathname?.startsWith("/settings/")) && !isPublicPage;
+
+  // Console pages are client components and cannot export metadata, so the
+  // document title stays the root default ("Fluxychat") without this. Mirrors
+  // the root metadata template ("%s · Fluxychat", lib/site-metadata.ts).
+  useEffect(() => {
+    document.title = `${documentTitle ?? pageTitle} · Fluxychat`;
+  }, [documentTitle, pageTitle]);
 
   return (
     <header className="mb-7 border-b border-border pb-5">
@@ -32,11 +49,35 @@ export function ConsolePageHeader({
       {pathname === HOSTED_PATHS.console ? null : (
         <ol className="mb-3 flex flex-wrap items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
           <li>
-            <Link href={HOSTED_PATHS.console} className="hover:text-foreground">
-              Console
-            </Link>
+            {isPublicPage ? (
+              <Link href="/" className="hover:text-foreground">
+                FluxyChat
+              </Link>
+            ) : (
+              <Link href={HOSTED_PATHS.console} className="hover:text-foreground">
+                Console
+              </Link>
+            )}
           </li>
-          {navContext ? (
+          {isPublicPage ? (
+            <li className="flex items-center gap-1 font-medium text-foreground">
+              <ChevronRight className="h-3 w-3 opacity-50" aria-hidden />
+              <span aria-current="page">{pageTitle}</span>
+            </li>
+          ) : isSettingsSubpage ? (
+            <>
+              <li className="flex items-center gap-1">
+                <ChevronRight className="h-3 w-3 opacity-50" aria-hidden />
+                <Link href="/settings" className="hover:text-foreground">
+                  Settings
+                </Link>
+              </li>
+              <li className="flex items-center gap-1 font-medium text-foreground">
+                <ChevronRight className="h-3 w-3 opacity-50" aria-hidden />
+                <span aria-current="page">{pageTitle}</span>
+              </li>
+            </>
+          ) : navContext ? (
             <>
               <li className="flex items-center gap-1">
                 <ChevronRight className="h-3 w-3 opacity-50" aria-hidden />

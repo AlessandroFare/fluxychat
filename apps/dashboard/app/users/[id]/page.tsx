@@ -50,6 +50,7 @@ export default function UserProfilePage() {
 
   useEffect(() => {
     if (!token || !userId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setLoading(true);
     fetch(`${WORKER_URL}/users/${encodeURIComponent(userId)}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -78,6 +79,7 @@ export default function UserProfilePage() {
   useEffect(() => {
     if (!token || !clerkUser?.id || !isClerkClientConfigured()) return;
     if (myFluxyId !== userId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setSyncingFromClerk(true);
     fetch(`${WORKER_URL}/users/sync`, {
       method: "POST",

@@ -3,9 +3,15 @@ title: Locks
 description: One holder per lock id on the Room Durable Object.
 ---
 
-Locks are not Yjs. They are a table on the room: `pending`, `locked`, `unlocked`.
+Locks coordinate a single holder per lock id. They are a table on the room: `pending`, `locked`, `unlocked`.
+
+Prerequisite: an authenticated client and an attached room (see [Rooms](/docs/rooms)).
 
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+const room = client.room("lobby");
 await room.attach();
 
 room.locks.subscribe((event) => {
@@ -20,5 +26,14 @@ room.locks.release("slide-1");
 ```
 
 `getAll` / `getSelf` / `getOthers` skip pending. `get(id)` is sync and still returns a pending row.
+
+Expected output: after the server confirms, `getSelf()` contains the lock with `held: true` and an `expiresAt` timestamp; subscribers receive a `lock` event with your user id as `owner`.
+
+## Contention and expiry
+
+- `acquire()` is fire-and-forget: it records a `pending` row locally and sends `lock_acquire`. It does not return a promise.
+- If another member already holds the lock, the server replies with `acquired: false` and your row moves from `pending` to `unlocked` (`held: false`). There is no queue — check `get(id)` or subscribe and retry when the lock frees up.
+- Calling `acquire()` again for the same id while your own request is still `pending` throws `FluxyLockError` ("unable to acquire lock; request exists").
+- `ttlMs` is passed to the server; when it expires the lock is released and subscribers get an `unlocked` event. Release explicitly with `room.locks.release("slide-1")` — in React, release in an effect cleanup when the component that acquired the lock unmounts.
 
 React: `useLock("slide-1")`, `useLocks()`. Recipe: [Locks](/docs/cookbook/locks).

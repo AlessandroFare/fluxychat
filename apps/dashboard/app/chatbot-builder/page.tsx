@@ -168,7 +168,20 @@ export default function ChatbotBuilderPage() {
     <ConsoleShell>
       <ConsolePageHeader
         title="Chatbot builder"
-        description="Rules save as workflows on the project. A test run starts a real execution, same store as Automations."
+        description={
+          <>
+            Chat-triggered rules for this project: when an event happens in chat, run an action. A test
+            run starts a real execution. For webhook/room event rules use{" "}
+            <Link href="/automations" className="font-medium underline-offset-2 hover:underline">
+              Automations
+            </Link>
+            ; for the bot itself use{" "}
+            <Link href="/agents" className="font-medium underline-offset-2 hover:underline">
+              Agents
+            </Link>
+            . Both write the same workflow store.
+          </>
+        }
       />
       <ConsoleProjectRoomBar requireProject hint="Saved as draft workflows on the active project." />
       <ConsoleFeedback error={error} notice={notice} />
@@ -348,7 +361,9 @@ export default function ChatbotBuilderPage() {
             <Panel className="p-6 text-center">
               <p className="text-sm text-muted-foreground">No rules yet. Create one using the panel on the left.</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Same store as <Link href="/automations" className="underline underline-offset-2">Automations</Link>.
+                These rules are workflows — the same store as{" "}
+                <Link href="/automations" className="underline underline-offset-2">Automations</Link>. Use
+                Automations for webhook/room event rules, and Agents for the bot itself.
               </p>
             </Panel>
           )}

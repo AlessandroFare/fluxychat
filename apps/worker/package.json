@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Fluxychat Cloudflare Worker – WebSocket, Durable Objects, D1",
   "private": true,
-  "mcpName": "io.github.alessandrofare/fluxychat",
+  "mcpName": "io.github.AlessandroFare/fluxychat",
   "type": "module",
   "scripts": {
     "dev": "wrangler dev src/worker.js",
@@ -20,6 +20,8 @@
     "db:migrate:local": "node scripts/apply-d1-migrations-local.mjs"
   },
   "devDependencies": {
+    "@ag-ui/client": "1.0.5",
+    "@ag-ui/core": "1.0.5",
     "@cloudflare/vitest-plugin": "^1.4.4",
     "@cloudflare/workers-types": "^5.20261006.1",
     "@xmldom/xmldom": "^0.9.12",

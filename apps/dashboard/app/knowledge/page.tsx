@@ -6,8 +6,10 @@ import { BookOpen, Loader2, Plus, RefreshCw, Search, Trash2 } from "lucide-react
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
-import { Button, Input, Panel, Section, Textarea } from "../components/ui";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard, Textarea } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
+import { docsSiteHref } from "@/lib/hosted-product";
 import { useDashboardSession } from "../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
 import {
@@ -46,6 +48,7 @@ export default function KnowledgePage() {
   const [creating, setCreating] = useState(false);
 
   const [syncSourceId, setSyncSourceId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<KbSource | null>(null);
   const [pasteTitle, setPasteTitle] = useState("");
   const [pasteContent, setPasteContent] = useState("");
 
@@ -71,6 +74,7 @@ export default function KnowledgePage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadSources();
   }, [loadSources]);
 
@@ -94,7 +98,7 @@ export default function KnowledgePage() {
   }
 
   async function handleDelete(id: string) {
-    if (!token || !confirm("Delete this source? Indexed documents remain in D1 until purged.")) return;
+    if (!token) return;
     try {
       await deleteKbSource(token, id);
       setNotice("Source removed.");
@@ -166,7 +170,7 @@ export default function KnowledgePage() {
         <div className="space-y-8">
           <Section title="Add connector">
             <div className="grid gap-3 md:grid-cols-3">
-              <Input placeholder="Source name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              <Input id="kb-source-name" placeholder="Source name" value={newName} onChange={(e) => setNewName(e.target.value)} />
               <select
                 className="h-8 rounded-md border border-input bg-background px-2 text-sm"
                 value={newType}
@@ -192,11 +196,21 @@ export default function KnowledgePage() {
 
           <Section title="Sources">
             {loading ? (
-              <p className="text-sm text-muted-foreground">
-                <Loader2 className="inline h-4 w-4 animate-spin" /> Loading…
-              </p>
+              <div className="space-y-2" aria-busy="true">
+                <SkeletonCard />
+                <SkeletonCard />
+              </div>
             ) : sources.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No sources yet. Start with a URL connector.</p>
+              <EmptyState
+                compact
+                icon={BookOpen}
+                title="No sources yet"
+                description="Add a URL or paste content in the connector form above to start ingesting."
+                action={{
+                  label: "Add a source",
+                  onClick: () => document.getElementById("kb-source-name")?.focus(),
+                }}
+              />
             ) : (
               <ul className="divide-y rounded-lg bg-white/90 shadow-[var(--shadow-2)]">
                 {sources.map((s) => (
@@ -224,7 +238,7 @@ export default function KnowledgePage() {
                           </>
                         )}
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-red-700" onClick={() => void handleDelete(s.id)}>
+                      <Button size="sm" variant="ghost" className="text-red-700" aria-label={`Delete source ${s.name}`} onClick={() => setPendingDelete(s)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -273,13 +287,23 @@ export default function KnowledgePage() {
           <p className="text-xs text-muted-foreground">
             <BookOpen className="mr-1 inline h-3 w-3" />
             Wire RAG into agents via{" "}
-            <Link href="/docs/cookbook/kb-rag-agent" className="font-medium underline-offset-2 hover:underline">
+            <Link href={docsSiteHref("cookbook/kb-rag-agent")} className="font-medium underline-offset-2 hover:underline">
               KB + RAG cookbook
             </Link>{" "}
             and <code className="text-[11px]">POST /admin/kb/rag</code>.
           </p>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={`Delete source “${pendingDelete?.name ?? ""}”?`}
+        description="The source is removed. Indexed documents remain in D1 until purged. This cannot be undone."
+        confirmLabel="Delete source"
+        variant="destructive"
+        onConfirm={() => { if (pendingDelete) void handleDelete(pendingDelete.id); }}
+      />
     </ConsoleShell>
   );
 }

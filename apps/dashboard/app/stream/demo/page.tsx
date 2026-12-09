@@ -98,15 +98,18 @@ export default function FluxyStreamDemoPage() {
   const [workerError, setWorkerError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"viewers" | "chat" | "angles" | "highlights" | "sentiment" | "story" | "gifts" | "commerce" | "polls" | "cohost" | "leaderboard">("viewers");
   const workerEventsRef = useRef(workerEvents);
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref synced during render by design
   workerEventsRef.current = workerEvents;
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setStream(createSeededStream());
     return () => {};
   }, []);
 
   useEffect(() => {
     if (!workerStream) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setWorkerEvents([]);
       return;
     }
@@ -169,7 +172,7 @@ export default function FluxyStreamDemoPage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="FluxyStream"
+        title="Stream studio"
         description="Live streaming playground. The stat bar and tabs are seeded in-memory SDK state; events you create hit the real Worker."
         actions={
           <div className="flex items-center gap-2">
@@ -517,7 +520,7 @@ function ChatPanel({ stream }: { stream: FluxyStreamApi }) {
         </h3>
         <div className="h-64 space-y-1 overflow-auto rounded-lg border border-border bg-muted/30 p-3">
           {modLog.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No blocked messages yet. Click "Test moderation" to try.</p>
+            <p className="text-xs text-muted-foreground">No blocked messages yet. Click &quot;Test moderation&quot; to try.</p>
           ) : (
             modLog.map((entry, i) => (
               <div key={i} className="text-xs text-muted-foreground">{entry}</div>
@@ -554,6 +557,7 @@ function AnglesPanel({
     setActive(stream.getActiveAngle());
   };
 
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- manual memo kept as-is; React Compiler cannot preserve it, refactor tracked separately
   const runVisualModeration = useCallback(async () => {
     if (!liveEventId || !authToken) {
       setModError("Create a live event on Worker and sign in to scan frames.");
@@ -1156,7 +1160,7 @@ function CommercePanel({
 
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Live "Buy Now" overlay
+          Live &quot;Buy Now&quot; overlay
         </h3>
         <div className="relative aspect-video rounded-xl border border-border bg-black">
           {active ? (
@@ -1187,7 +1191,7 @@ function CommercePanel({
             <div className="flex h-full items-center justify-center text-muted-foreground">
               <div className="text-center">
                 <ShoppingBag className="mx-auto size-8 opacity-30" />
-                <p className="mt-2 text-xs">No product active. Click "Show now" to display.</p>
+                <p className="mt-2 text-xs">No product active. Click &quot;Show now&quot; to display.</p>
               </div>
             </div>
           )}

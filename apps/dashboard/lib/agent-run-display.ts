@@ -87,6 +87,33 @@ function truncate(text: string, max: number): string {
   return `${text.slice(0, max)}…`;
 }
 
+/** User-facing summary for a failed run's raw provider error. Provider JSON
+ * stays available to the UI as expandable detail; it is never the default
+ * text. Short plain messages pass through unchanged. */
+export function humanizeAgentRunError(error: string | null | undefined): string {
+  const raw = (error ?? "").trim();
+  if (!raw) return "Agent run failed.";
+  if (/model[^.]*does not exist|model_not_found|unknown model|invalid model/i.test(raw)) {
+    return "Agent unavailable right now — the configured model isn't available.";
+  }
+  if (/\b401\b|\b403\b|unauthorized|invalid api key|authentication/i.test(raw)) {
+    return "Agent unavailable right now — provider authentication failed.";
+  }
+  if (/\b429\b|rate.?limit|too many requests/i.test(raw)) {
+    return "Agent unavailable right now — provider rate limit reached. Try again shortly.";
+  }
+  if (/timeout|timed out/i.test(raw)) {
+    return "The agent timed out before finishing.";
+  }
+  const looksTechnical =
+    raw.startsWith("{") ||
+    raw.startsWith("[") ||
+    /api error|provider error|openai|anthropic|status code/i.test(raw) ||
+    raw.length > 160;
+  if (looksTechnical) return "Agent unavailable right now.";
+  return raw;
+}
+
 export function runStatusLabel(status: string): string {
   if (status === "completed") return "Completed";
   if (status === "failed") return "Failed";

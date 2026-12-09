@@ -35,6 +35,7 @@ export default function SettingsPage() {
   const { user: clerkUser } = useClerkUser();
   const memberUserId = clerkUser?.id ? fluxyUserIdFromClerk(clerkUser.id) : null;
 
+  const [catalogQuery, setCatalogQuery] = useState("");
   const [statusEmoji, setStatusEmoji] = useState<string | null>(null);
   const [statusText, setStatusText] = useState<string | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -88,8 +89,27 @@ export default function SettingsPage() {
         <h2 className="mb-3 font-mono text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
           Browse settings
         </h2>
+        <Input
+          type="search"
+          value={catalogQuery}
+          onChange={(e) => setCatalogQuery(e.target.value)}
+          placeholder="Filter settings…"
+          aria-label="Filter settings"
+          className="mb-4 max-w-sm"
+        />
         <div className="grid items-start gap-4 sm:grid-cols-2">
-          {SETTINGS_CATALOG.map((group) => (
+          {SETTINGS_CATALOG.map((group) => {
+            const query = catalogQuery.trim().toLowerCase();
+            const items = query
+              ? group.items.filter(
+                  (item) =>
+                    item.label.toLowerCase().includes(query) ||
+                    item.description.toLowerCase().includes(query) ||
+                    item.href.toLowerCase().includes(query),
+                )
+              : group.items;
+            if (items.length === 0) return null;
+            return (
             <div
               key={group.label}
               className="self-start rounded-sm border border-border bg-card p-4"
@@ -98,7 +118,7 @@ export default function SettingsPage() {
                 {group.label}
               </h3>
               <ul className="space-y-1">
-                {group.items.map((item) => (
+                {items.map((item) => (
                   <li key={`${item.href}-${item.label}`}>
                     <Link
                       href={item.href}
@@ -111,8 +131,19 @@ export default function SettingsPage() {
                 ))}
               </ul>
             </div>
-          ))}
+            );
+          })}
         </div>
+        {catalogQuery.trim() &&
+        !SETTINGS_CATALOG.some((group) =>
+          group.items.some(
+            (item) =>
+              item.label.toLowerCase().includes(catalogQuery.trim().toLowerCase()) ||
+              item.description.toLowerCase().includes(catalogQuery.trim().toLowerCase()),
+          ),
+        ) ? (
+          <p className="mt-3 text-sm text-muted-foreground">No settings match “{catalogQuery.trim()}”.</p>
+        ) : null}
       </section>
 
       {!isSignedIn ? (
@@ -180,20 +211,49 @@ export default function SettingsPage() {
       <div className="mt-8">
         <SettingsCard
           title="Danger zone"
-          description="Delete a project, revoke API keys, force-expire sessions. These actions are irreversible."
-          cta={{ label: "Open admin →", href: "/admin" }}
+          description="Irreversible actions live on the pages that own them — there is no project deletion here."
           danger
-        />
+        >
+          <p className="text-sm text-muted-foreground">
+            API keys and plans:{" "}
+            <Link href="/projects" className="font-medium text-foreground underline-offset-2 hover:underline">
+              Projects
+            </Link>
+            . Revoke encryption keys:{" "}
+            <Link href="/settings/dlp" className="font-medium text-foreground underline-offset-2 hover:underline">
+              DLP &amp; CMK
+            </Link>
+            . Revoke identity tokens:{" "}
+            <Link href="/settings/identity" className="font-medium text-foreground underline-offset-2 hover:underline">
+              Identity
+            </Link>
+            . Mute/ban and announcements:{" "}
+            <Link href="/admin" className="font-medium text-foreground underline-offset-2 hover:underline">
+              Admin
+            </Link>
+            .
+          </p>
+        </SettingsCard>
       </div>
 
       {/* UI Kit Configurator */}
       <h2 className="mt-10 text-sm font-semibold">Composable UI Kit</h2>
       <p className="text-xs text-muted-foreground mb-4">Configure ChannelList, ThreadView, MessageList, and Composer defaults.</p>
+      <Banner variant="info" className="mb-4">
+        Preview only — these controls change the demo on this page and are <strong>not saved</strong>. Reloading resets them.
+      </Banner>
       <UiKitConfigurator />
 
       {/* Translation Preferences */}
       <h2 className="mt-10 text-sm font-semibold">Translation Preferences</h2>
       <p className="text-xs text-muted-foreground mb-4">Set source/target language, auto-detect, and glossary terms for real-time translation.</p>
+      <Banner variant="info" className="mb-4">
+        Preview only — these preferences are <strong>not saved</strong>. For persistent room translation use{" "}
+        <Link href="/settings/translation" className="font-medium underline-offset-2 hover:underline">
+          Translation settings
+        </Link>
+        .
+      </Banner>
       <TranslationPreferences />
 
       <p className="mt-8 text-xs text-muted-foreground">
@@ -264,15 +324,17 @@ function UiKitConfigurator() {
   const [threadView, setThreadView] = useState<ThreadViewConfig>(ui.getThreadViewConfig());
   const [messageList, setMessageList] = useState<MessageListConfig>(ui.getMessageListConfig());
   const [composer, setComposer] = useState<ComposerConfig>(ui.getComposerConfig());
-  const [saved, setSaved] = useState(false);
+  const [applied, setApplied] = useState(false);
 
+  // Preview only: applies to the in-page SDK instance above; nothing is
+  // persisted, so the feedback must never claim a save happened.
   function applyAll() {
     ui.setChannelListConfig(channelList);
     ui.setThreadViewConfig(threadView);
     ui.setMessageListConfig(messageList);
     ui.setComposerConfig(composer);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setApplied(true);
+    setTimeout(() => setApplied(false), 3000);
   }
 
   function resetAll() {
@@ -363,7 +425,7 @@ function UiKitConfigurator() {
       <div className="sm:col-span-2 flex gap-2 justify-end">
         <Button variant="outline" size="sm" onClick={resetAll}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset defaults</Button>
         <Button size="sm" onClick={applyAll}>
-          {saved ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Saved</> : <><Settings2 className="h-3.5 w-3.5 mr-1" /> Apply all</>}
+          {applied ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Applied in preview (not saved)</> : <><Settings2 className="h-3.5 w-3.5 mr-1" /> Apply in preview</>}
         </Button>
       </div>
 
@@ -407,11 +469,13 @@ function TranslationPreferences() {
   const [glossarySource, setGlossarySource] = useState("");
   const [glossaryTarget, setGlossaryTarget] = useState("");
   const [glossary, setGlossary] = useState<Array<{ source: string; target: string }>>([]);
-  const [saved, setSaved] = useState(false);
+  const [applied, setApplied] = useState(false);
 
   const LANGUAGES = { en: "English", it: "Italian", fr: "French", de: "German", es: "Spanish", zh: "Chinese", ja: "Japanese", ar: "Arabic", ru: "Russian" };
 
-  function savePreferences() {
+  // Preview only: the SDK translation service is in-memory, so applying must
+  // not claim the preferences were saved anywhere.
+  function applyPreferences() {
     ts.setPreference({
       userId: "default-user",
       sourceLanguage: sourceLang,
@@ -419,8 +483,8 @@ function TranslationPreferences() {
       autoDetect,
       glossaryTerms: glossary.map((g) => ({ source: g.source, target: g.target })),
     });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setApplied(true);
+    setTimeout(() => setApplied(false), 3000);
   }
 
   return (
@@ -483,7 +547,7 @@ function TranslationPreferences() {
               {glossary.map((g, i) => (
                 <div key={i} className="flex items-center justify-between rounded-md border border-border bg-muted/20 px-2 py-1 text-xs">
                   <span>{g.source} <ArrowRightLeft className="h-3 w-3 inline text-muted-foreground" /> {g.target}</span>
-                  <button onClick={() => setGlossary((p) => p.filter((_, j) => j !== i))}>
+                  <button aria-label={`Remove glossary term ${g.source}`} onClick={() => setGlossary((p) => p.filter((_, j) => j !== i))}>
                     <Trash2 className="h-3 w-3 text-red-400 hover:text-red-600" />
                   </button>
                 </div>
@@ -494,8 +558,8 @@ function TranslationPreferences() {
       </Panel>
 
       <div className="sm:col-span-2 flex justify-end">
-        <Button size="sm" onClick={savePreferences}>
-          {saved ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Preferences saved</> : "Save preferences"}
+        <Button size="sm" onClick={applyPreferences}>
+          {applied ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Applied in preview (not saved)</> : "Apply in preview"}
         </Button>
       </div>
     </div>

@@ -6,7 +6,7 @@ import { Loader2, Megaphone, Plus, Send, Users } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
-import { Button, Input, Panel, Section, Textarea } from "../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard, Textarea } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -101,6 +101,7 @@ export default function CustomersPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadAll();
   }, [loadAll]);
 
@@ -260,8 +261,9 @@ export default function CustomersPage() {
       )}
 
       {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : (
         <div className="space-y-8">
@@ -285,7 +287,7 @@ export default function CustomersPage() {
           <Section title="Customer profiles">
             <div className="grid gap-4 lg:grid-cols-2">
               <Panel className="p-4 space-y-2">
-                <Input placeholder="External ID" value={extId} onChange={(e) => setExtId(e.target.value)} />
+                <Input id="customer-external-id" placeholder="External ID" value={extId} onChange={(e) => setExtId(e.target.value)} />
                 <Input placeholder="Name" value={custName} onChange={(e) => setCustName(e.target.value)} />
                 <Input placeholder="Email" value={custEmail} onChange={(e) => setCustEmail(e.target.value)} />
                 <Button size="sm" disabled={!token || busy === "customer"} onClick={() => void handleUpsertCustomer()}>
@@ -295,7 +297,16 @@ export default function CustomersPage() {
               </Panel>
               <Panel className="p-4 space-y-2 max-h-64 overflow-y-auto">
                 {customers.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No customers yet.</p>
+                  <EmptyState
+                    compact
+                    icon={Users}
+                    title="No customers yet"
+                    description="Add the first profile with the form on the left."
+                    action={{
+                      label: "Add a customer",
+                      onClick: () => document.getElementById("customer-external-id")?.focus(),
+                    }}
+                  />
                 ) : (
                   customers.map((c) => (
                     <button

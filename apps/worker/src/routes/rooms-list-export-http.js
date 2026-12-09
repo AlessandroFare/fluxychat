@@ -81,45 +81,26 @@ export async function dispatchRoomsListExportRoutes(request, url, h) {
         if (userIdForUnread && rooms.length) {
           const roomIds = rooms.map((r) => r.id);
           const placeholders = roomIds.map(() => "?").join(",");
-          const receiptRows = await env.DB.prepare(
-            `SELECT room_id, MAX(message_id) as lastRead FROM read_receipts WHERE project_id = ? AND user_id = ? AND room_id IN (${placeholders}) GROUP BY room_id`,
+          // One aggregate for every room: rooms with a receipt count messages
+          // past it, never-read rooms count all of them (lastRead IS NULL).
+          const unreadRows = await env.DB.prepare(
+            `SELECT m.room_id AS room_id, COUNT(*) AS c
+             FROM messages m
+             LEFT JOIN (
+               SELECT room_id, MAX(message_id) AS lastRead
+               FROM read_receipts
+               WHERE project_id = ? AND user_id = ?
+               GROUP BY room_id
+             ) rr ON rr.room_id = m.room_id
+             WHERE m.project_id = ? AND m.room_id IN (${placeholders}) AND m.deleted_at IS NULL
+               AND (rr.lastRead IS NULL OR m.id > rr.lastRead)
+             GROUP BY m.room_id`,
           )
-            .bind(auth.projectId, userIdForUnread, ...roomIds)
+            .bind(auth.projectId, userIdForUnread, auth.projectId, ...roomIds)
             .all();
-          const lastReadMap = new Map(
-            (receiptRows.results || []).map((r) => [r.room_id, Number(r.lastRead) || 0]),
+          const unreadMap = new Map(
+            (unreadRows.results || []).map((r) => [r.room_id, Number(r.c) || 0]),
           );
-
-          const unreadMap = new Map();
-          const roomsWithRead = roomIds.filter((rid) => lastReadMap.has(rid));
-          if (roomsWithRead.length) {
-            const unionParts = [];
-            const unionParams = [];
-            for (const rid of roomsWithRead) {
-              unionParts.push(
-                "SELECT ? as room_id, COUNT(*) as c FROM messages WHERE project_id = ? AND room_id = ? AND id > ? AND deleted_at IS NULL",
-              );
-              unionParams.push(rid, auth.projectId, rid, lastReadMap.get(rid) || 0);
-            }
-            const unionSql = unionParts.join(" UNION ALL ");
-            const unionResult = await env.DB.prepare(unionSql).bind(...unionParams).all();
-            for (const row of unionResult.results || []) {
-              unreadMap.set(row.room_id, row.c);
-            }
-          }
-
-          const neverReadIds = roomIds.filter((rid) => !lastReadMap.has(rid));
-          if (neverReadIds.length) {
-            const phNever = neverReadIds.map(() => "?").join(",");
-            const totalRows = await env.DB.prepare(
-              `SELECT room_id, COUNT(*) as c FROM messages WHERE project_id = ? AND room_id IN (${phNever}) AND deleted_at IS NULL GROUP BY room_id`,
-            )
-              .bind(auth.projectId, ...neverReadIds)
-              .all();
-            for (const row of totalRows.results || []) {
-              unreadMap.set(row.room_id, row.c);
-            }
-          }
 
           rooms = rooms.map((r) => ({
             ...r,

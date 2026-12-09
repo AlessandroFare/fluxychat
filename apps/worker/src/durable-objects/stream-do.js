@@ -442,9 +442,15 @@ export class StreamDurableObject {
     let next = start;
     let body;
     if (isJson) {
+      // Same byte cap as the binary branch: stop before the payload grows
+      // past MAX_STREAM_READ_BYTES (always keep at least one message).
       const texts = [];
+      let total = 0;
       for (const row of rows) {
-        texts.push(new TextDecoder().decode(toBytes(row.data)));
+        const bytes = toBytes(row.data);
+        if (texts.length > 0 && total + bytes.byteLength > MAX_STREAM_READ_BYTES) break;
+        texts.push(new TextDecoder().decode(bytes));
+        total += bytes.byteLength;
         next = Number(row.seq);
       }
       body = `[${texts.join(",")}]`;

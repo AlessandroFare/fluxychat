@@ -8,10 +8,10 @@
     "vercel-marketplace",
     "accessibility-conformance",
     "observability",
-    "post-launch-checklist",
     "production-demo-and-sms",
     "staging-and-status",
     "us-sms-compliance-playbook",
-    "production-setup"
+    "production-setup",
+    "voice-load-test-report"
   ]
 }

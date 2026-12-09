@@ -94,6 +94,7 @@ export default function ActivitiesPage() {
   }, [client, roomId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     if (token) void loadActivities();
   }, [token, loadActivities]);
 
@@ -111,6 +112,7 @@ export default function ActivitiesPage() {
   const pageRows = filteredRows.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clamps pagination after the filtered rows change
     if (page >= totalPages) setPage(Math.max(0, totalPages - 1));
   }, [page, totalPages]);
 

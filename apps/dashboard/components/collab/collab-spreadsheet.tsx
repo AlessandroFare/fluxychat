@@ -40,6 +40,7 @@ export default function CollabSpreadsheet() {
   useEffect(() => {
     if (!ymap) return;
     const raw = ymap.get(sheetKey);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (raw) setData(JSON.parse(String(raw)));
     const observer = () => {
       if (syncingRef.current) return;
@@ -117,7 +118,7 @@ export default function CollabSpreadsheet() {
   const activeRow = activeCell ? parseInt(activeCell.slice(1)) - 1 : -1;
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex items-center gap-2 border-b px-3 py-1.5">
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-green-500" : "bg-yellow-500"}`} />

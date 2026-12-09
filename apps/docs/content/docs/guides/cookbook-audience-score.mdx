@@ -1,17 +1,40 @@
 ---
 title: "Audience score template"
-description: "OratorIA / Vokaly: aggregate reactions into a scorecard (PH-123)."
+description: "Aggregate room reactions into a server-side scorecard with GET /rooms/:roomId/audience-score, or tally the last messages client-side."
 ---
 
 # Live audience scorecard
 
-Use stream reactions plus the server rollup endpoint:
+Use the server rollup when you want one number for a whole room and window. Use the client tally only for a quick local widget over messages you already hold.
 
-```http
-GET /rooms/:roomId/audience-score?windowMinutes=15
+Prerequisites: a member JWT with access to the room.
+
+## Server rollup
+
+```bash
+curl "$WORKER_URL/rooms/stream-room/audience-score?windowMinutes=15" \
+  -H "Authorization: Bearer $MEMBER_JWT"
 ```
 
-Or tally client-side on the last N messages:
+`windowMinutes` defaults to 15 and is clamped to 1–1440. Response:
+
+```json
+{
+  "roomId": "stream-room",
+  "windowMinutes": 15,
+  "since": "2026-12-08T09:45:00.000Z",
+  "buckets": [{ "emoji": "👍", "count": 42 }],
+  "positive": 42,
+  "negative": 0,
+  "other": 3,
+  "total": 45,
+  "score": 93
+}
+```
+
+Scoring, from `apps/worker/src/lib/audience-score.js`: positive emojis are 👍, ❤️, 🔥, 👏, `+1`, 💯; negative are 👎, ❌, `-1`; everything else counts as "other". `score` is `round((positive - negative) / total * 100)`, or 0 when the window has no reactions. Only the top 50 emoji buckets (by count) are returned. Errors: `401` without a JWT, `403` without room access.
+
+## Client tally (local widget only)
 
 ```ts
 const score = messages
@@ -19,6 +42,8 @@ const score = messages
   .reduce((sum, m) => sum + (m.reactions?.["👍"] ?? 0), 0);
 ```
 
-For stream rooms, wire **Stream → Reactions** webhooks to a room `server_event` and let an agent post periodic score summaries to the channel.
+This counts only the messages your client already loaded. It drifts from the server number as soon as history paginates, so label it as a widget estimate, not the room score.
 
-Pair with [Agent room broadcast](/docs/guides/agent-room-broadcast).
+## Posting periodic summaries
+
+For stream rooms, wire **Stream → Reactions** webhooks to a room `server_event`, then let an agent post a score summary from the rollup endpoint on a schedule. Pair with [Agent room broadcast](/docs/guides/agent-room-broadcast) and [Stream](/docs/platform/stream).

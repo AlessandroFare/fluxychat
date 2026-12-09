@@ -229,7 +229,7 @@ describe('SCIM', () => {
   });
 
   it('should create and list SCIM tokens', async () => {
-    const env = { DB: mockDb };
+    const env = { DB: mockDb, API_KEY_HASH_SALT: 'test-salt' };
     const token = await createScimToken(env, 'proj-1', 'Test token', 'users');
     expect(token.token).toBeDefined();
     expect(token.token.length).toBe(64);
@@ -237,7 +237,7 @@ describe('SCIM', () => {
   });
 
   it('should delete a SCIM token', async () => {
-    const env = { DB: mockDb };
+    const env = { DB: mockDb, API_KEY_HASH_SALT: 'test-salt' };
     const token = await createScimToken(env, 'proj-1', 'Delete me');
     const deleted = await deleteScimToken(env, 'proj-1', token.id);
     expect(deleted).toBe(true);

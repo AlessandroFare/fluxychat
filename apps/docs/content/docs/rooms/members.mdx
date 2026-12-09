@@ -3,19 +3,30 @@ title: Members
 description: Roster plus leavers. Avatars sit on this list.
 ---
 
-`room.members` is the Spaces-style roster. Presence is who entered. Members also keep people who just left, until `members.offlineTimeoutMs`.
+`room.members` is the room roster. Presence is who entered. Members also keep people who just left, until `members.offlineTimeoutMs` — 120 s (2 minutes) by default, configurable when you create the room (see [Rooms](/docs/rooms)).
+
+Prerequisite: an authenticated client. Subscribe before entering presence, or you miss the join events that happen in between.
 
 ```ts
-await room.attach();
-await room.presence.enter({ name: "Ada" });
+import { FluxyChatClient } from "@fluxy-chat/sdk";
 
-room.members.subscribe((event) => {
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+const room = client.room("lobby");
+await room.attach();
+
+const sub = room.members.subscribe((event) => {
   console.log(event.type, event.member.userId);
 });
 
+await room.presence.enter({ name: "Ada" });
+
 const all = await room.members.getAll();
 room.members.updateProfile({ name: "Ada L." });
+
+// cleanup: sub.unsubscribe();
 ```
+
+Expected output: `getAll()` returns the current roster including recent leavers; each join/leave/profile change fires one subscription event with `event.type` and `event.member.userId`.
 
 React: `useMembers()` on `FluxyRoomProvider`. Split helpers: `useSelf`, `useOthers`, `useLeavers`, `usePresenceAvatars`. UI: `AvatarStack` with `selfId`.
 

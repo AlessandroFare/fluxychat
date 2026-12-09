@@ -68,7 +68,7 @@ export function CustomStatusDialog({ open, onOpenChange, currentEmoji, currentTe
       <DialogContent className="max-w-sm">
         <DialogHeader>
           <DialogTitle>Set custom status</DialogTitle>
-          <DialogDescription>Let others know what you're up to.</DialogDescription>
+          <DialogDescription>Let others know what you&apos;re up to.</DialogDescription>
         </DialogHeader>
 
         <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Find /docs/... links in Fumadocs content that do not map to an mdx/json page.
+ * Find /docs/... links in Fumadocs content that do not map to an mdx/json page,
+ * and relative links that do not resolve on disk.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +30,16 @@ for (const file of walk(DOCS)) {
 }
 
 const hrefRe = /\]\((\/docs\/[^)#\s]+)(?:#[^)]*)?\)|href=["'](\/docs\/[^"'#]+)(?:#[^"']*)?["']/g;
+const relativeRe = /\]\(([^)#\s]+?)(?:#[^)]*)?\)/g;
 const missing = [];
+
+function relativeExists(file, target) {
+  const base = path.resolve(path.dirname(file), target);
+  for (const candidate of [base, `${base}.md`, `${base}.mdx`, path.join(base, "index.md"), path.join(base, "index.mdx")]) {
+    if (fs.existsSync(candidate)) return true;
+  }
+  return false;
+}
 
 for (const file of walk(DOCS)) {
   if (!/\.mdx?$/.test(file)) continue;
@@ -43,14 +53,35 @@ for (const file of walk(DOCS)) {
     if (pages.has(href) || pages.has(`${href}/index`)) continue;
     missing.push(`${rel} → ${href}`);
   }
+  relativeRe.lastIndex = 0;
+  while ((match = relativeRe.exec(text))) {
+    const href = match[1].trim().replace(/\\:/g, ":");
+    if (!href || href.includes("${")) continue;
+    if (/^(https?:|mailto:|tel:|\/|#|data:)/.test(href)) continue;
+    if (!relativeExists(file, href)) missing.push(`${rel} → ${href}`);
+  }
+}
+
+// llms.txt is the machine-facing contract: validate its absolute docs links too.
+const llmsTxtPath = path.join(ROOT, "apps/docs/lib/llms-txt.ts");
+if (fs.existsSync(llmsTxtPath)) {
+  const llmsText = fs.readFileSync(llmsTxtPath, "utf8");
+  const llmsRe = /https:\/\/docs\.fluxychat\.com(\/docs\/[^)\s#]+)/g;
+  let match;
+  while ((match = llmsRe.exec(llmsText))) {
+    const href = match[1].replace(/\/$/, "");
+    if (!href || href.includes("${")) continue;
+    if (pages.has(href) || pages.has(`${href}/`) || pages.has(`${href}/index`)) continue;
+    missing.push(`llms-txt.ts → https://docs.fluxychat.com${href}`);
+  }
 }
 
 missing.sort();
 if (missing.length === 0) {
-  console.log("No broken /docs/ links found.");
+  console.log("No broken docs links found.");
   process.exit(0);
 }
 
-console.log(`Broken /docs/ links (${missing.length}):\n`);
+console.log(`Broken docs links (${missing.length}):\n`);
 for (const line of missing) console.log(`  ${line}`);
 process.exit(1);

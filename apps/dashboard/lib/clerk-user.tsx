@@ -35,6 +35,7 @@ const ClerkUserContext = createContext<ClerkUserSnapshot>(defaultSnapshot);
 function ClerkUserBridgeInner({ children }: { children: React.ReactNode }) {
   const { user, isSignedIn, isLoaded } = useUser();
   const value = useMemo<ClerkUserSnapshot>(
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- manual memo kept as-is; React Compiler cannot preserve it, refactor tracked separately
     () => ({
       user: user?.id
         ? {

@@ -18,6 +18,7 @@ function useThemeColors() {
     const styles = getComputedStyle(document.documentElement);
     const read = (name: string, fallback: string) =>
       styles.getPropertyValue(name).trim() || fallback;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setColors({
       live: read("--fluxy-cta-color", "#f0501e"),
       liveFill: read("--fluxy-logo-color", "#1f2937"),

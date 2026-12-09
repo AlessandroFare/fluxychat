@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.13] - 2026-12-09
+
+### Changed
+
+- Peer @fluxy-chat/sdk is ^0.8.0 (unified core). Behavior tests for useChat mount/unmount added.
+
 ## [0.1.12] - 2026-10-23
 
 ### Changed

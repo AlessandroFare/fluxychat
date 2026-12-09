@@ -62,11 +62,12 @@ export const MARKETING_ENTERPRISE = {
 } as const;
 
 export const MARKETING_FINAL_CTA = {
-  title: "Same SDK on hosted or on your Cloudflare account.",
+  title: "Put a room in your app this afternoon.",
   body: "Free has no card. Public rooms take a pk_. Private rooms take a member JWT minted with fc_ on the server. Hosted is beta. Self-host if procurement asks who owns D1.",
   primaryLabel: "Start free",
-  secondaryLabel: "Book a pilot",
-  secondaryHref: "mailto:founder@fluxychat.com?subject=FluxyChat%20pilot",
+  secondaryLabel: "Deploy on Cloudflare (one click)",
+  secondaryHref:
+    "https://deploy.workers.cloudflare.com/?url=https://github.com/AlessandroFare/fluxychat/tree/main/apps/worker",
 } as const;
 
 export const PRICING_FAQ = [

@@ -12,6 +12,7 @@ import {
   isConsoleNavItemActive,
 } from "./console-nav";
 import { useCommandPalette } from "./console-command-palette";
+import { ConsoleProjectChip } from "./console-project-chip";
 
 export function ConsoleMobileNav() {
   const pathname = usePathname();
@@ -39,8 +40,13 @@ export function ConsoleMobileNav() {
           Search console…
         </button>
       </div>
+      {/* Active project is tenant-critical context; the desktop chip bar is hidden below lg. */}
+      <div className="mb-2 flex items-center gap-2">
+        <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Project</span>
+        <ConsoleProjectChip />
+      </div>
       <details className="group">
-        <summary className="flex cursor-pointer list-none items-center justify-between rounded-sm px-2 py-2 text-sm font-medium text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-sm px-2 py-2 text-sm font-medium text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
           <span className="inline-flex items-center gap-2">
             <Menu className="h-4 w-4" aria-hidden />
             Sections
@@ -53,7 +59,7 @@ export function ConsoleMobileNav() {
           </span>
         </summary>
         {navLocked ? (
-          <p className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/90 px-2.5 py-2 text-[11px] leading-snug text-amber-900">
+          <p className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/90 px-2.5 py-2 text-[11px] leading-snug text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
             Finish <strong>Quickstart</strong> to unlock the rest of the console.
           </p>
         ) : null}
@@ -74,7 +80,7 @@ export function ConsoleMobileNav() {
                 open={group.defaultOpen || hasActive}
                 className="rounded-sm border border-border/70"
               >
-                <summary className="flex cursor-pointer list-none items-center justify-between px-2.5 py-2 text-xs font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-2.5 py-2 text-xs font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
                   <span>{group.label}</span>
                   <span className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
                     {items.length}
@@ -90,7 +96,7 @@ export function ConsoleMobileNav() {
                       return (
                         <span
                           key={item.href}
-                          className="inline-flex cursor-not-allowed items-center justify-center gap-1 rounded-sm px-2 py-2 text-center text-xs font-medium text-muted-foreground opacity-50"
+                          className="inline-flex min-h-11 cursor-not-allowed items-center justify-center gap-1 rounded-sm px-2 py-2 text-center text-xs font-medium text-muted-foreground opacity-50"
                           title="Complete onboarding first"
                           aria-disabled="true"
                         >
@@ -107,7 +113,7 @@ export function ConsoleMobileNav() {
                         target={item.newTab ? "_blank" : undefined}
                         rel={item.newTab ? "noreferrer" : undefined}
                         className={cn(
-                          "rounded-sm border-l-2 px-2 py-2 text-center text-xs font-medium",
+                          "inline-flex min-h-11 items-center justify-center rounded-sm border-l-2 px-2 py-2 text-center text-xs font-medium",
                           isActive
                             ? "border-[var(--ring)] bg-muted text-foreground"
                             : "border-transparent text-muted-foreground hover:bg-muted",

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { FluxyChatClient, type FluxyChatRoom, type FluxyRoomFolder } from "@fluxy-chat/sdk";
 import { createMemberFluxyClient } from "@/lib/fluxy-member-client";
@@ -144,16 +145,19 @@ export default function RoomsPage() {
 
   useEffect(() => {
     if (!listToken) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadRooms();
   }, [listToken, loadRooms]);
 
   useEffect(() => {
     if (!roomFromQuery) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setSelectedId(roomFromQuery);
   }, [roomFromQuery]);
 
   useEffect(() => {
     if (!selectedId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setFolderSelection("");
       return;
     }
@@ -462,6 +466,7 @@ export default function RoomsPage() {
   const roomsEmpty = roomsListEmptyCopy(Boolean(token));
 
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (selected) setEditName(selected.name || "");
   }, [selected?.id, selected?.name]);
 
@@ -563,11 +568,11 @@ export default function RoomsPage() {
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
           <strong>Decision Room</strong> seeds templates and links{" "}
-          <a href="/agents/debate" className="text-primary underline">debate</a> +{" "}
-          <a href="/truth-market" className="text-primary underline">Truth Market</a>.{" "}
+          <Link href="/agents/debate" className="text-primary underline">debate</Link> +{" "}
+          <Link href="/truth-market" className="text-primary underline">Truth Market</Link>.{" "}
           <strong>Enterprise Agent Room</strong> bundles multi-agent RBAC,{" "}
-          <a href="/audit-chain" className="text-primary underline">audit chain</a>, and{" "}
-          <a href="/agents/cross-org" className="text-primary underline">cross-org</a> flows.
+          <Link href="/soc2/audit-chain" className="text-primary underline">audit chain</Link>, and{" "}
+          <Link href="/agents/cross-org" className="text-primary underline">cross-org</Link> flows.
         </p>
         </Section>
       </div>
@@ -938,6 +943,7 @@ function MemberList({
   }, [adminClient, adminJwt, roomId]);
 
   React.useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 

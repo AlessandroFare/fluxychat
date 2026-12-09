@@ -14,3 +14,5 @@ Svelte 5 bindings for FluxyChat.
 ```
 
 Prefer destructuring via a small wrapper component. See the docs site.
+
+The returned store exposes the same action surface as the React/Vue/React Native bindings (shared-core plan §4 rows 1-8), both on the subscribed state (`$chat.invokeAgent(…)`) and as top-level delegates: `sendMessage`, `loadHistory`, `loadMore` (`Promise<boolean>`), `setTyping` (intents `composing | away | viewing_thread | idle`), `editMessage`, `sendReaction`, `sendRoomReaction`, `sendReadReceipt`, `deleteMessage`, `invokeAgent`, `stopAgentStream`, `retryMessage`, plus live `roomReactions` / `pendingMessages` / `failedMessages` getters. The canonical lists are `FLUXY_USE_CHAT_PARITY_ACTIONS` / `FLUXY_USE_CHAT_PARITY_STATE_KEYS` from `@fluxy-chat/sdk`.

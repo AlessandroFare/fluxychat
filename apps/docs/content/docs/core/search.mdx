@@ -7,11 +7,21 @@ description: Full-text and hybrid semantic message search via REST.
 
 Search room history with `GET /search/messages` (FTS5-backed). When semantic search is enabled for your tenant, use hybrid mode for embedding + keyword results.
 
+Prerequisite: an authenticated client (member JWT) — see [Client setup](/docs/getting-started/client-setup).
+
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({
+  baseUrl: workerUrl,
+  userId: "ada",
+  token: memberJwt,
+});
+
 const { results } = await client.searchMessages("deployment rollback", {
   roomId: "engineering",
   limit: 20,
-  mode: "hybrid", // "fts" | "semantic" | "hybrid"
+  mode: "hybrid", // "keyword" | "semantic" | "hybrid" (default: "keyword")
 });
 
 for (const hit of results) {

@@ -1,6 +1,6 @@
 {
   "name": "@fluxy-chat/sdk",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "FluxyChat JavaScript/TypeScript SDK — WebSocket rooms, REST messages, FluxyChatClient, agents, and vertical SDKs",
   "license": "MIT",
   "author": "Fluxychat",
@@ -20,12 +20,13 @@
     "cloudflare",
     "fluxychat"
   ],
-  "mcpName": "io.github.alessandrofare/fluxychat",
+  "mcpName": "io.github.AlessandroFare/fluxychat",
   "bin": {
     "fluxy-eval": "./bin/fluxy-eval.mjs",
     "fluxy-migrate": "./bin/fluxy-migrate.mjs",
     "fluxy-room": "./bin/fluxy-room.mjs"
   },
+  "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "exports": {
@@ -122,23 +123,16 @@
   },
   "scripts": {
     "prebuild": "pnpm --filter @fluxy-chat/protocol build",
-    "build": "pnpm exec tsc -p tsconfig.json",
+    "build": "pnpm exec tsc -p tsconfig.json && node ../../scripts/fix-esm-extensions.mjs dist",
     "prepublishOnly": "pnpm run build && node ../../scripts/verify-publish-manifest.mjs",
     "dev": "tsc -w -p tsconfig.json",
     "lint": "eslint src --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "pnpm exec vitest run"
   },
   "peerDependencies": {
     "react": ">=18",
     "zustand": "^5.0.0"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
-    },
-    "zustand": {
-      "optional": true
-    }
   },
   "devDependencies": {
     "@types/node": "^24.3.0",
@@ -152,6 +146,7 @@
     "zustand": "^5.0.14"
   },
   "dependencies": {
+    "@fluxy-chat/core": "workspace:*",
     "@fluxy-chat/protocol": "workspace:*",
     "@types/mdast": "^4.0.4",
     "mdast-util-to-string": "^4.0.0",

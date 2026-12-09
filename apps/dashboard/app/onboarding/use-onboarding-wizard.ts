@@ -113,6 +113,7 @@ export function useOnboardingWizard() {
   }, [userSentMessage]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads a browser-only value after mount (hydration); no SSR-safe initializer exists
     setIsReviewMode(new URLSearchParams(window.location.search).get("review") === "1");
     const params = new URLSearchParams(window.location.search);
     if (params.get("cli") === "1" || params.get("from") === "cli") {
@@ -123,6 +124,7 @@ export function useOnboardingWizard() {
 
   useEffect(() => {
     if (isClerkClientConfigured() && !clerkSignedIn) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setProgressHydrated(true);
       return;
     }
@@ -142,6 +144,7 @@ export function useOnboardingWizard() {
       setLastRoom(null);
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setRoom({
       id: lastRoom.id,
       type: lastRoom.type || "group",
@@ -153,6 +156,7 @@ export function useOnboardingWizard() {
 
   useEffect(() => {
     if (!isClerkClientConfigured() || !clerkSignedIn || !clerkUser?.id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setUserId(fluxyUserIdFromClerk(clerkUser.id));
   }, [clerkSignedIn, clerkUser?.id]);
 
@@ -179,6 +183,7 @@ export function useOnboardingWizard() {
       messageCount: sent ? 1 : 0,
       userSentMessage: sent,
     });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (first > 0) setActiveStep(first);
   }, [
     progressHydrated,

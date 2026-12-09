@@ -145,13 +145,13 @@
   height: 8px;
   border-radius: 50%;
   background: var(--brand);
-  box-shadow: 0 0 0 1px rgba(27, 29, 27, 0.55);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 55%, transparent);
 }
 
 .cursorRing {
   width: 30px;
   height: 30px;
-  border: 1px solid rgba(27, 29, 27, 0.45);
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
   border-radius: 50%;
 }
 
@@ -265,7 +265,7 @@
   border: 1px solid var(--rule);
   border-radius: 999px;
   background: color-mix(in srgb, var(--panel) 84%, transparent);
-  box-shadow: 0 1px 0 rgba(27, 29, 27, 0.04);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
   backdrop-filter: blur(16px) saturate(1.1);
 }
 
@@ -413,7 +413,7 @@
   border: 1px solid var(--rule);
   border-radius: 16px;
   background: var(--panel);
-  box-shadow: 0 18px 50px rgba(27, 29, 27, 0.12);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 
 .menuPanel a {
@@ -511,7 +511,7 @@
 }
 
 .btnGhost:hover {
-  border-color: rgba(27, 29, 27, 0.4);
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
   transform: translateY(-1px);
 }
 
@@ -563,8 +563,8 @@
 
 .copyBtn:hover {
   color: var(--ink);
-  border-color: rgba(27, 29, 27, 0.34);
-  background: rgba(27, 29, 27, 0.04);
+  border-color: color-mix(in srgb, var(--ink) 34%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
 .copyBtn:focus-visible {
@@ -1017,6 +1017,26 @@
 
 .tokAttr {
   color: #8a5a1f;
+}
+
+:global(html.dark) .tokKey {
+  color: #ff9a66;
+}
+
+:global(html.dark) .tokStr {
+  color: #7ddba8;
+}
+
+:global(html.dark) .tokCom {
+  color: #a3a59f;
+}
+
+:global(html.dark) .tokTag {
+  color: #9db8e8;
+}
+
+:global(html.dark) .tokAttr {
+  color: #e8b45a;
 }
 
 
@@ -1680,7 +1700,7 @@
 }
 
 .stackItem:hover .stackCard {
-  border-color: rgba(27, 29, 27, 0.42);
+  border-color: color-mix(in srgb, var(--ink) 42%, transparent);
 }
 
 .stackTop {
@@ -1748,7 +1768,7 @@
   font-size: clamp(6.5rem, 11vw, 9.5rem);
   line-height: 0.8;
   letter-spacing: -0.09em;
-  color: rgba(27, 29, 27, 0.04);
+  color: color-mix(in srgb, var(--ink) 4%, transparent);
   pointer-events: none;
   user-select: none;
 }
@@ -1812,7 +1832,7 @@
   left: 22%;
   width: 310px;
   height: 310px;
-  border: 1px solid rgba(27, 29, 27, 0.16);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
   border-radius: 50%;
 }
 
@@ -1891,7 +1911,7 @@
 }
 
 .atlasCard:hover {
-  border-color: rgba(27, 29, 27, 0.44);
+  border-color: color-mix(in srgb, var(--ink) 44%, transparent);
   transform: translateY(-2px);
 }
 
@@ -2154,7 +2174,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--brand);
-  box-shadow: 0 0 0 1px rgba(27, 29, 27, 0.28);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent);
 }
 
 .walkerTorso {
@@ -3135,7 +3155,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px 24px;
-  padding: 13px var(--mx);
+  padding: 13px var(--mx) calc(13px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--rule);
   background: color-mix(in srgb, var(--panel) 94%, transparent);
   color: var(--ink-2);
@@ -3155,6 +3175,10 @@
   display: flex;
   flex: none;
   gap: 8px;
+  /* Keep actions out of the bottom-left corner on wrapped (mobile) layouts,
+     where floating widgets sit; margin-left:auto is a no-op when the row
+     fits on one line with space-between. */
+  margin-left: auto;
 }
 
 .cookieButton {
@@ -3286,7 +3310,7 @@
 }
 
 .backLink:hover {
-  border-color: rgba(27, 29, 27, 0.42);
+  border-color: color-mix(in srgb, var(--ink) 42%, transparent);
 }
 
 .backIcon {
@@ -3802,7 +3826,7 @@
   place-items: center;
   background: var(--ground);
   pointer-events: none;
-  animation: introOut 140ms linear 3300ms both;
+  animation: introOut 140ms linear 660ms both;
 }
 
 .intro[data-skip="true"] {
@@ -3819,7 +3843,7 @@
   gap: 18px;
   text-align: center;
   will-change: transform;
-  animation: introZoom 1000ms cubic-bezier(0.62, 0, 0.86, 0) 2350ms both;
+  animation: introZoom 320ms cubic-bezier(0.62, 0, 0.86, 0) 480ms both;
 }
 
 .introMark {
@@ -3840,8 +3864,8 @@
 
 .introLetter {
   display: inline-block;
-  animation: introLetterIn 640ms var(--ease) both;
-  animation-delay: calc(160ms + var(--i) * 65ms);
+  animation: introLetterIn 380ms var(--ease) both;
+  animation-delay: calc(30ms + var(--i) * 22ms);
 }
 
 .introRule {
@@ -3849,7 +3873,7 @@
   height: 2px;
   background: var(--brand);
   transform-origin: 0 50%;
-  animation: introRuleIn 650ms var(--ease) 1100ms both;
+  animation: introRuleIn 380ms var(--ease) 300ms both;
 }
 
 .introMeta {
@@ -3858,7 +3882,7 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--ink-2);
-  animation: introFade 480ms var(--ease) 1300ms both;
+  animation: introFade 340ms var(--ease) 380ms both;
 }
 
 @keyframes introLetterIn {

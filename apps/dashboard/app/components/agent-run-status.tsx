@@ -3,7 +3,7 @@
 import { Wrench } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { AgentRunDisplay, AgentToolCallDisplay } from "@/lib/agent-run-display";
-import { runStatusLabel } from "@/lib/agent-run-display";
+import { humanizeAgentRunError, runStatusLabel } from "@/lib/agent-run-display";
 import { cn } from "@/lib/utils";
 
 interface AgentRunStatusProps {
@@ -69,9 +69,21 @@ export function AgentRunStatus({ run, pending, compact, className, onTryAlternat
             {run.estimated_cost != null ? ` · ~$${run.estimated_cost.toFixed(4)}` : ""}
           </p>
           {run.error ? (
-            <p className="mt-2 text-xs text-red-600" role="alert">
-              {run.error}
-            </p>
+            <div className="mt-2">
+              <p className="text-xs text-foreground" role="alert">
+                {humanizeAgentRunError(run.error)}
+              </p>
+              {humanizeAgentRunError(run.error) !== run.error.trim() ? (
+                <details className="mt-1">
+                  <summary className="cursor-pointer text-[11px] text-muted-foreground">
+                    Technical details
+                  </summary>
+                  <pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] text-muted-foreground">
+                    {run.error}
+                  </pre>
+                </details>
+              ) : null}
+            </div>
           ) : null}
           {!compact && run.tool_calls && run.tool_calls.length > 0 ? (
             <ul className="mt-3 space-y-2" data-testid="agent-tool-calls">

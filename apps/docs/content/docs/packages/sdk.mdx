@@ -21,13 +21,17 @@ npm install @fluxy-chat/react react
 pnpm add @fluxy-chat/sdk @fluxy-chat/react zustand
 ```
 
-**Peer dependencies:** install `react` (18+) when you use hooks from `@fluxy-chat/react`, and `zustand` (5+) for `createFluxyRoomSession` or room store helpers. The SDK has **no runtime npm dependencies** beyond protocol/types — only your Worker URL is contacted over the network ([Socket network-access note](https://socket.dev/alerts/networkAccess)).
+**Peer dependencies:** install `react` (18+) when you use hooks from `@fluxy-chat/react`, and `zustand` (5+) for `createFluxyRoomSession` or room store helpers.
+
+**Runtime dependencies** (from `packages/sdk/package.json`): `@fluxy-chat/core`, `@fluxy-chat/protocol`, `partysocket`, `remark`, `remark-gfm`, `unified`, `mdast-util-to-string`, `remend`, and `yjs`. Only your Worker URL is contacted over the network ([Socket network-access note](https://socket.dev/alerts/networkAccess)).
+
+**Publication status:** the current published `@fluxy-chat/sdk` is 0.8.0, built on `@fluxy-chat/core` 0.1.0 (unified core) — see [@fluxy-chat/core](/docs/packages/core) for the package map.
 
 ### Bundle size
 
-Import only what your app needs — the full `dist/index.js` artifact is ~112 KB uncompressed; tree-shaken app bundles (client + hooks via `@fluxy-chat/react`) are typically much smaller. Room kernel without IoT/edu: `@fluxy-chat/sdk/room`. Chat-only: `@fluxy-chat/sdk/chat`. Compare gzip size in your bundler (Vite/webpack) when evaluating against other chat SDKs.
+Import only what your app needs — tree-shaken app bundles (client + hooks via `@fluxy-chat/react`) are much smaller than the full `dist/index.js` artifact. Room kernel without IoT/edu: `@fluxy-chat/sdk/room`. Chat-only: `@fluxy-chat/sdk/chat`. Measure gzip size in your bundler (Vite/webpack) when evaluating.
 
-**Industry reference:** ~14 kB gzip for a chat-only React import path in comparable hosted SDKs. FluxyChat CI gates `@fluxy-chat/react` at **≤20 kB gzip** (`pnpm run check:bundle-size`).
+The repo bundle script gates the `@fluxy-chat/react` entrypoints at **20 kB gzip** by default (`pnpm run check:bundle-size`, budgets in `scripts/analyze-sdk-bundle.mjs`).
 
 #### Measure in your Vite app (tree-shaken)
 
@@ -64,11 +68,23 @@ Monorepo script: `node scripts/analyze-sdk-bundle.mjs` reports per-entry gzip bu
 
 | Import | Use in | Contents |
 |--------|--------|----------|
-| `@fluxy-chat/sdk` | Browser, Node scripts, React/React Native | `FluxyChatClient`, hooks (transitional), types, client-safe helpers |
-| `@fluxy-chat/react` | React apps | `useChat`, `FluxyRealtimeProvider`, inbox hooks (re-exported from SDK during split) |
+| `@fluxy-chat/sdk` | Browser, Node scripts, React/React Native | `FluxyChatClient`, types, client-safe helpers (hooks are also re-exported here for backward compatibility) |
+| `@fluxy-chat/react` | React apps | `useChat`, `FluxyRealtimeProvider`, inbox hooks — import hooks from here in new apps |
 | `@fluxy-chat/sdk/worker-runtime` | Cloudflare Worker, Node agent services | Agent loop, sandbox, HITL approval store, TTS/image stubs wired on the Worker |
 
 Do **not** import `@fluxy-chat/sdk/worker-runtime` from browser bundles — those factories expect KV/D1 and Worker APIs. The FluxyChat Worker ships its own implementations under `apps/worker/src/lib/`; the SDK subpath is for **custom Workers** that embed the same agent helpers.
+
+### Shared client kernel (`@fluxy-chat/core`)
+
+`FluxyChatClient` is implemented once in `@fluxy-chat/core/client` and re-exported by `@fluxy-chat/sdk` (`packages/sdk/src/fluxy-chat-client.ts` is a compatibility shim). `@fluxy-chat/react-native-sdk` exports the same class. See [@fluxy-chat/core](/docs/packages/core) for the subpath map and publication status.
+
+Platform capabilities are injected through `FluxyPlatform` (storage, WebSocket factory, base64/text codecs, crypto); browser defaults are feature-detected:
+
+- `socketFactory` (or `platform.createWebSocket`) creates room/user sockets. Pass a partysocket-backed factory to get partysocket auto-reconnect (the core has no partysocket dependency).
+- Guest keys persist through `platform.storage` — localStorage in the browser, AsyncStorage or any key/value store on React Native.
+- `connectSSE()` requires the browser `EventSource` API and throws a clear error where it is missing.
+- `sendVoiceMessage()` requires the `File` constructor; on React Native provide a polyfill. RN ships `Blob` and `FormData` (`URLSearchParams` comes from its URL polyfill), so only `File` is missing.
+- Room E2E requires `crypto.subtle` (AES-GCM) plus base64/text codecs in the platform. Hermes has none without a native polyfill, and the SDK reports the missing capability instead of failing silently.
 
 Quick local smoke test (monorepo):
 
@@ -178,7 +194,6 @@ curl -sS -X POST "$WORKER_URL/messages" \
 # 2. Read it back
 curl -sS "$WORKER_URL/api/messages?roomId=$ROOM_ID&limit=1" \
   -H "Authorization: Bearer $JWT"
-# Verified against @fluxy-chat/sdk@0.6.16
 ```
 
 If both calls return 200 and the message id round-trips, your Worker URL, JWT, and room are wired correctly. Skip to Option A below.
@@ -209,7 +224,7 @@ function Room({ roomId }: { roomId: string }) {
   // messages[].deliveryStatus → pending | sent | failed
   // render messages; call loadMore() when the user scrolls to the top
 }
-// Verified against @fluxy-chat/sdk@0.4.2  2026-06-26
+
 ```
 
 ### Room catch-up + drafts
@@ -307,48 +322,9 @@ const conn = client.connectRoom(roomId, {
 });
 ```
 
-#### Reconnect backoff defaults — FluxyChat vs Fluxy reference
+#### Reconnect backoff defaults
 
-`computeReconnectBackoffMs(attempt, baseMs, maxMs)` is `min(maxMs, baseMs * 2^attempt)`, capped internally at attempt ≤ 6 and bounded by `maxReconnectAttempts` (default 8). The two default profiles produce the schedule below:
-
-| Attempt | FluxyChat default (`500ms` / `20s`) | Fluxy reference (`1s` / `8s`) |
-|--------:|--------------------------------------:|--------------------------------:|
-| 0       | 500 ms                                | 1 000 ms                        |
-| 1       | 1 000 ms                              | 2 000 ms                        |
-| 2       | 2 000 ms                              | 4 000 ms                        |
-| 3       | 4 000 ms                              | 8 000 ms (capped)               |
-| 4       | 8 000 ms                              | 8 000 ms                        |
-| 5       | 16 000 ms                             | 8 000 ms                        |
-| 6       | 20 000 ms (capped)                    | 8 000 ms                        |
-| 7       | 20 000 ms                             | 8 000 ms                        |
-| **Total wall time** (8 tries) | **≈ 71.5 s**              | **≈ 47 s**                      |
-
-**Why we keep the wider window (current default)**
-
-- **Shorter transient drops recover faster.** Mobile networks flap in the 1–3 s window; a 500 ms first step lands a reconnect before most apps show a "disconnected" toast, which is what the dashboard UX relies on (`connectionState.status` is rendered in the room header).
-- **Longer outages still give up reasonably fast.** The 20 s cap means a 10-minute Worker outage costs ~30 reconnect attempts' worth of traffic, and the SSE/polling fallback (`useChat`) kicks in well before users notice.
-- It's configurable per-room. Call sites that want the Fluxy-style curve set `baseBackoffMs: 1_000, maxBackoffMs: 8_000` on `connectRoom` options. See [Connection state](/docs/core/connection-state) for fallback behavior.
-
-**When to flip to the Fluxy profile**
-
-- Heavy rooms (≥ 1k concurrent sockets) where each reconnect attempt costs meaningful origin CPU on the Worker, and you'd rather batch retries at 8 s.
-- Backend-driven bots / workers where the long backoff is fine because the agent is the only writer.
-- Network profiles known to be slow (satellite, intermittent VPNs) where the extra 500 ms either way is in the noise.
-
-**When to keep the current default**
-
-- Consumer chat UIs, mobile-first apps, anything where the user perceives the first 1–2 s after a drop.
-- The dashboard, agent chat, and any room where `presenceInfo` is shown live.
-
-```ts
-// Match the Fluxy-style curve (1s base, 8s cap)
-const conn = client.connectRoom(roomId, {
-  baseBackoffMs: 1_000,
-  maxBackoffMs: 8_000,
-});
-```
-
-The current defaults favor fast recovery on mobile networks. Use `baseBackoffMs` and `maxBackoffMs` on `connectRoom` when you need the Fluxy profile instead. See [Connection state](/docs/core/connection-state) for fallback behavior.
+`computeReconnectBackoffMs(attempt, baseMs, maxMs)` returns `min(maxMs, baseMs * 2^attempt)` (attempt capped at 6) with equal jitter, so simultaneous reconnects against the same room spread out. Defaults: 500 ms base, 20 s cap, `maxReconnectAttempts` 8. Override per room with `baseBackoffMs` / `maxBackoffMs` on `connectRoom` options — for example a 1 s base with an 8 s cap for large rooms. See [Connection state](/docs/core/connection-state) for fallback behavior.
 
 ## Self-host vs hosted cloud
 
@@ -389,231 +365,107 @@ const connection = client.connectRoom(roomId);
 const stream = new FluxyMessageStream(connection, agentUserId, { parentId: null });
 stream.push("Hello ");
 stream.end();
-// Verified against @fluxy-chat/sdk@0.4.2  2026-06-26
+
 ```
 
 See [docs/cookbook/bot-streaming-fluxy-message-stream.md](https://github.com/AlessandroFare/fluxychat/blob/main/docs/cookbook/bot-streaming-fluxy-message-stream) in the monorepo.
 
-## P12 / open beta APIs (2026)
+## Search messages
 
-| Feature | SDK method |
-|---------|------------|
-| AI image generation | `generateAiImage(roomId, prompt, opts?)` — requires `AI_IMAGE_GENERATION_ENABLED` on Worker |
-| Composer tool prompts | `buildDeepResearchPrompt()`, `buildWebSearchPrompt()`, `buildImageGenerationCaption()` |
-| AI reply suggestions | `suggestReplies(roomId, parentId?)` |
-| Thread TL;DR | `summarizeThread(messageId)` |
-| Full-text search | `searchMessages(\{ q, roomId?, from?, to? \})` |
-| Unified inbox | `getInbox()`, `snoozeRoom()`, `muteChannel()` / `unmuteChannel()`, `createInboxFollowUp()` |
-| Room export | `exportRoomMarkdown(roomId)`, `exportRoomPdf(roomId)` |
-| Custom domains (admin) | `listCustomDomains()`, `createCustomDomain()`, … |
-| Embed config (admin) | `getEmbedConfig()`, `updateEmbedConfig()` |
-| Quiet hours | `getQuietHoursPreferences()`, `updateQuietHoursPreferences()` |
-| Digest preferences | `getDigestPreferences()`, `updateDigestPreferences()` |
-| Agent handoff | `getRoomHandoff()`, `requestRoomHandoff()`, `resolveRoomHandoff()` |
-| Agent queue | `getAgentQueue()`, `claimAgentTask()`, `resolveAgentTask()` |
-| Feature flags | `getFeatureFlags()` — backoff applied on room session connect |
-| Public host / embed | `getPublicHostConfig()`, `getPublicEmbedConfig()` |
-
-See [Production setup](/docs/operations/production-setup) for deploy steps.
-
-## Pusher Channels parity
-
-FluxyChat maps [Pusher Channels](https://pusher.com/docs/channels) features to rooms plus JWT. Full matrix: [Pusher Channels parity](/docs/reference/pusher-channels-parity).
-
-| Feature | SDK API |
-|---------|---------|
-| Presence / subscription count | WS events: `subscription_succeeded`, `member_joined`, `member_left`, `subscription_count` |
-| Cache channel | `connect(roomId, \{ cache: true \})` |
-| E2E encrypted room | `getRoomE2eKey(roomId)` + encrypted sends |
-| User channel | `signIn(\{ userId, roles, ttlSeconds \})`, `connectUser()`, `triggerUserEvent()`, `useUserChannel()` |
-| Multi-room HTTP trigger | `triggerEvents(\{ roomIds, name, data, excludeSocketId \})` |
-| Exclude sender | `excludeSocketId` on trigger (no `connection.socketId` in the SDK) |
-| Connection state | `connectionState`, `state_change` event |
-| Global binding | `connection.onAnyEvent()` / `connection.offAnyEvent()`, `useChat(\{ onAnyEvent \})` |
-| Watchlist | `listWatchlist()`, `addWatchlistTarget()`, `removeWatchlistTarget()` |
-| Terminate connections | `terminateUserConnections(userId)` |
-| Public room | Room `type: "public"` — any project member may connect (JWT still required) |
+`FluxyChatClient.searchMessages(query, options?)` searches room history over REST. The query is a positional string — there is no `{ q }` object form. `options.mode` is `"keyword"` (default), `"semantic"`, or `"hybrid"`; semantic modes require semantic search enabled for your tenant (see [Search](/docs/core/search)).
 
 ```ts
-// signIn() mints a member JWT using the apiKey configured on the client
-const signed = await client.signIn({ userId: "alice", roles: ["member"], ttlSeconds: 3600 });
-// For React: prefer the `useUserChannel` hook  it wraps the WS lifecycle.
-// For non-React: use `client.connectUser()` directly (returns a raw WebSocket).
-const userWs = client.connectUser(signed.userId);
-userWs.onmessage = (event) => console.log("user-channel:", event.data);
-
-await client.triggerEvents({
-  roomIds: ["lobby", "scores"],
-  name: "leaderboard",
-  data: { top: 3 },
+const { results } = await client.searchMessages("deployment rollback", {
+  roomId: "engineering",
+  limit: 20,
+  mode: "keyword",
 });
-
-// onAnyEvent lives on the room connection, not the client
-const conn = client.connectRoom("lobby");
-conn.onAnyEvent((type, payload) => {
-  if (type.startsWith("client-")) return;
-});
-// Verified against @fluxy-chat/sdk@0.4.2  2026-06-26
+for (const hit of results) console.log(hit.snippet, hit.roomId, hit.createdAt);
 ```
 
-```tsx
-import { useUserChannel } from "@fluxy-chat/sdk";
+## LLM middleware composition
 
-function Inbox({ userId }: { userId: string }) {
-  const { events, connectionState } = useUserChannel({ userId });
-  // …
+Build middleware with `createLLMMiddleware({ name, transformParams?, wrapGenerate?, wrapStream? })` and compose them with the variadic `composeMiddlewares(...)` — pass middlewares as separate arguments, not an array:
+
+```ts
+import { composeMiddlewares, createLLMMiddleware } from "@fluxy-chat/sdk";
+
+const mw = composeMiddlewares(
+  createLLMMiddleware({
+    name: "log-params",
+    transformParams: (params) => {
+      console.log("model call", params.model);
+      return params;
+    },
+  }),
+  createLLMMiddleware({
+    name: "add-note",
+    transformParams: (params) => ({
+      ...params,
+      messages: [...params.messages, { role: "system", content: "Be concise." }],
+    }),
+  }),
+);
+```
+
+The composed middleware runs `transformParams` in order and chains `wrapGenerate` / `wrapStream` around your model's call.
+
+## Workflow agent
+
+`WorkflowAgent` is an interface. Create an instance with the `createWorkflowAgent({ store, executeStep })` factory, persist state through a `WorkflowStore` (an in-memory store is exported for tests and local runs), and call `execute(definition, input?)`:
+
+```ts
+import { createMemoryWorkflowStore, createWorkflowAgent } from "@fluxy-chat/sdk";
+
+const agent = createWorkflowAgent({
+  store: createMemoryWorkflowStore(),
+  executeStep: async (step) => {
+    // Run one step: an llm_call, tool_call, human_approval, wait, condition, or parallel step.
+    return `${step.id}-result`;
+  },
+});
+
+const state = await agent.execute(
+  {
+    id: "run-1",
+    name: "research",
+    steps: [
+      { id: "collect", name: "Collect", type: "tool_call", config: {}, status: "pending" },
+      { id: "summarize", name: "Summarize", type: "llm_call", config: {}, dependsOn: ["collect"], status: "pending" },
+    ],
+  },
+  { input: "topic" },
+);
+// state.status: "completed" | "failed" | …
+```
+
+Use `onStepComplete` / `onWorkflowComplete` callbacks in the options object to observe progress. There is no `new WorkflowAgent(...)` constructor and no `agentId`/`model`/`tools` constructor options.
+
+## Streaming markdown (React)
+
+`StreamingMarkdownRenderer` is a TypeScript interface, not a constructor exported from `@fluxy-chat/sdk` — do not write `new StreamingMarkdownRenderer()`. In React, use the exported `useStreamingMarkdown()` hook, which wraps a renderer internally:
+
+```tsx
+import { useStreamingMarkdown } from "@fluxy-chat/sdk";
+
+function StreamedReply() {
+  const { renderedMarkdown, pushChunk, finish } = useStreamingMarkdown();
+
+  return (
+    <div>
+      <pre>{renderedMarkdown}</pre>
+      <button type="button" onClick={() => pushChunk("**bold** and `code`")}>
+        Push chunk
+      </button>
+      <button type="button" onClick={() => finish()}>
+        Finish
+      </button>
+    </div>
+  );
 }
 ```
 
-### P10 — Sendbird / Sent / remaining Pusher
-
-See [docs/competitive-parity-p10.md](https://github.com/AlessandroFare/fluxychat/blob/main/docs/competitive-parity-p10).
-
-| Feature | SDK API |
-|---------|---------|
-| Live channel stats | `getRoomLive(roomId)` |
-| Pin message | `pinMessage(roomId, messageId \| null)` |
-| Terminate one socket | `terminateRoomConnection(roomId, socketId)` |
-| Poll message | `createPoll()`, `votePoll()`, `getPoll()` — WS `poll_updated` |
-| Block user (global) | `blockUser()`, `unblockUser()`, `listBlocks()` |
-| Guest open channel | `FluxyChatClient.joinPublicRoomAsGuest(baseUrl, roomId)` |
-| Pusher channel auth | `authorizeChannel(socketId, roomIdOrChannel)` |
-| Message translation | `translateMessage(messageId, targetLang, sourceLang?)` |
-| Delivery receipts | `markMessageDelivered()`, `getMessageDeliveries()` — WS `delivery_updated` |
-| FCM push devices | `registerPushDevice()`, `unregisterPushDevice()`, `listPushDevices()` |
-| Sent contact sync | `syncSentContact(e164, userId?)` |
-| SMS OTP login | `FluxyChatClient.requestSmsOtp()` / `verifySmsOtp()` (API key) |
-| Supergroup shards | `PATCH /rooms/:id` `\{ shardCount: 4 \}` — see `docs/supergroup-room-sharding.md` |
-
-```ts
-const guest = await FluxyChatClient.joinPublicRoomAsGuest(workerUrl, "lobby");
-const guestClient = new FluxyChatClient({
-  baseUrl: workerUrl,
-  userId: guest.userId,
-  token: guest.token,
-});
-const channelAuth = await client.authorizeChannel(socketId, "private-room-lobby");
-await client.translateMessage(messageId, "it");
-await client.markMessageDelivered(messageId);
-await client.registerPushDevice("fcm", fcmToken);
-```
-
-## Architecture features
-
-FluxyChat includes a full-stack adapter system, streaming markdown renderer, card builder, and AI tool presets — all designed for multi-platform chat deployments.
-
-| Feature | What it does |
-|---------|-------------|
-| **Multi-platform adapters** | `Adapter` interface plus Bridges you wire (Slack, Discord, Telegram, WhatsApp, Teams). Not a finished 14-channel helpdesk. |
-| **Streaming markdown** | Real-time markdown rendering with table buffering, code fence tracking, and inline marker healing for partial bold/strikethrough/backtick sequences |
-| **Card builder** | Composable card elements (Text, Button, Image, Divider, Table, Fields) with renderers for fallback text, Markdown, Slack Block Kit, and Teams Adaptive Cards |
-| **AI tool presets** | Pre-configured tool groups (reader, messenger, moderator) with per-tool approval gates for enterprise governance |
-| **Tool overrides** | Customize tool descriptions, titles, and approval requirements per agent profile without duplicating tool code |
-| **Message format** | Canonical mdast AST format for messages, with serialization/deserialization and typed stream chunks (markdown_text, task_update, plan_update) |
-| **SentMessage factory** | Post methods return objects with `.edit()`, `.delete()`, `.addReaction()`, `.removeReaction()` for cleaner message lifecycle management |
-
-```ts
-// Multi-platform adapter example
-import { getAdapter, dispatchThreadEvent, dispatchMessageEvent } from "@fluxy-chat/sdk";
-
-const adapter = getAdapter("web");
-const threadId = adapter.encodeThreadId({ userId, roomId }); // "web:{userId}:{roomId}"
-
-// Streaming markdown
-import { StreamingMarkdownRenderer } from "@fluxy-chat/sdk";
-const renderer = new StreamingMarkdownRenderer();
-renderer.push("**bold** and `code`");
-const html = renderer.getHtml(); // renders incrementally
-
-// Card builder
-import { Card, Text, Button, cardToMarkdown } from "@fluxy-chat/sdk";
-const card = Card(Text("Hello"), Button("Click me", "https://example.com"));
-const markdown = cardToMarkdown(card);
-```
-
-## AI-native architecture
-
-Adopted from the [Vercel Chat SDK](https://chat-sdk.dev) and [AI SDK](https://sdk.vercel.ai) architecture.
-
-### Adapters, streaming, and cards
-
-| Feature | SDK export |
-|---------|------------|
-| Multi-platform adapters | `getAdapter(slug)`, `listAdapters()`, `BaseAdapter` |
-| WebAdapter | Registered by default in worker |
-| FormatConverter | `toAst(text)`, `fromAst(ast)`, `renderPostable(message)` |
-| StreamingMarkdownRenderer | `new StreamingMarkdownRenderer()` — `.push()`, `.getHtml()`, `.finish()` |
-| Card builder (function API) | `Card`, `Section`, `Text`, `Button`, `LinkButton`, `Actions`, `Image`, `Divider`, `Field`, `Fields`, `Table`, `CardLink` |
-| Card builder (JSX) | `/** @jsxImportSource @fluxy-chat/sdk */` — custom JSX runtime, no React needed |
-| Card rendering | `cardToMarkdown(card)`, `cardToFallbackText(card)` |
-| AI tool presets | `getToolPreset("reader" \| "messenger" \| "moderator")` |
-| Tool overrides | `applyToolOverrides(tools, overrides)` |
-| Concurrency strategies | `drop`, `queue`, `debounce`, `burst`, `concurrent` |
-| Message format | mdast AST canonical format, `StreamChunk` union type |
-| Serialization | `toJSON()` / `fromJSON()` with `_type` discriminator |
-| SentMessage factory | `.edit()`, `.delete()`, `.addReaction()`, `.removeReaction()` |
-| Transcripts API | `append()`, `list()`, `count()`, `delete()` |
-| Custom emoji | `createEmoji()`, `getEmoji()` with platform-specific maps |
-| Callback URLs | Encode callback tokens in button values for server-side routing |
-| Errors | `ChatError`, `RateLimitError`, `LockError`, `NotImplementedError` |
-| Logger | `ConsoleLogger` with child loggers and log levels |
-| Thread state | Per-thread key-value with TTL |
-| Mock adapter | `MockAdapter` for testing |
-
-### AI SDK core features
-
-| Feature | SDK export |
-|---------|------------|
-| Stream resumption | `getActiveStreams` / `resumeStream` (KV snapshot). Not Think fiber resume. |
-| Human-in-the-loop approval | `needsApproval` flag, approval workflow UI cards |
-| MCP client | `createMcpClient(\{ transport, url \})` — `.listTools()`, `.listResources()`, `.readResource()` |
-| MCP tool conversion | `convertMcpTools(mcpTools)` → FluxyChat tool definitions |
-| LLM middleware | `wrapLanguageModel()`, `transformParams()`, `wrapGenerate()`, `wrapStream()` |
-| Middleware composition | `composeMiddleware([mw1, mw2, ...])` |
-| DevTools web UI | Visual inspector for LLM calls, tool calls, token usage |
-| OpenTelemetry | GenAI semantic conventions, `@ai-sdk/otel` compatible |
-| Per-step performance | Model output timing, streaming speed, tool execution time |
-| WorkflowAgent | `new WorkflowAgent(\{ agentId, model, tools \})` — `.step()`, `.run()` |
-| Typed runtime context | `defineContext(schema)` for type-safe cross-step data |
-| Sandbox sessions | `SandboxSession` for isolated code execution |
-| Realtime voice | Stage signaling (`joinVoiceStage`) + async clips. Media plane is LiveKit. |
-| Scoped tool context | Per-tool secret/config isolation via `contextSchema` |
-
-### AI SDK medium features
-
-| Feature | SDK export |
-|---------|------------|
-| Tool call streaming | `onInputStart` / `onInputDelta` / `onInputAvailable` callbacks |
-| Multi-step loop control | `maxSteps`, `stopWhen`, `isStepCount`, `hasToolCall`, `isLoopFinished` |
-| Provider-defined tools | Provider supplies schema, developer provides `execute` |
-| Provider-executed tools | Server-side tools (web search, code execution) |
-| Room connection fallback | `FluxyChatTransport`: `websocket` \| `sse` \| `polling`. |
-| AI SDK `useChat` transport | `FluxyRoomChatTransport` (`@fluxy-chat/sdk/ai-sdk`). Client ctor is `baseUrl` + `userId`, not `workerUrl`. |
-| Typed UIMessage | Generic type parameter for end-to-end type safety |
-| Data parts | Stream arbitrary typed data alongside text |
-| extractReasoningMiddleware | `extractReasoningMiddleware()` |
-| RAG middleware | `createRagMiddleware(\{ retrieve \})` |
-| Provider-level middleware | `wrapProvider(provider, [middleware])` |
-| Image generation | `generateImage()` API |
-| Speech generation | `generateSpeech()` (TTS) |
-| useObject hook | `useObject()` — stream structured JSON from LLM |
-| Structured output | `generateObject()`, `streamObject()` with Zod schemas |
-| MCP Apps | Sandboxed iframe rendering of tool UIs |
-| Slash commands | Cross-platform `/command` handling |
-
-### AI SDK advanced features
-
-| Feature | SDK export |
-|---------|------------|
-| experimental_throttle | Configurable render throttle for streaming |
-| smoothStream | Flicker-free text streaming |
-| Ephemeral messages | User-only visible with DM fallback |
-| Cosine similarity | `cosineSimilarity(a, b)` utility |
-| Strict tool calling | `strict: true` schema enforcement |
-| sendAutomaticallyWhen | Auto-submit when all tool results available |
-| Sensitive context controls | Prevent secrets in telemetry |
-
-Guides with examples: [`docs/guides/`](https://github.com/AlessandroFare/fluxychat/blob/main/docs/guides/)
+For a Pusher Channels feature mapping, see [Pusher Channels parity](/docs/reference/pusher-channels-parity) in the reference section.
 
 ## Product links
 

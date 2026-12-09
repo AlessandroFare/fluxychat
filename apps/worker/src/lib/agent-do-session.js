@@ -1,6 +1,8 @@
 import { AGENT_RPC_METHODS, ROOM_RPC_METHODS, callDurableRpc } from "./do-rpc.js";
 
 export const AGENT_DO_TURNS_KEY = "agent-do:turns:v1";
+export const AGENT_DO_TURN_PREFIX = "agent-do:turn:v2:";
+export const AGENT_DO_TURN_SEQ_KEY = "agent-do:turn-seq:v2";
 export const AGENT_DO_META_KEY = "agent-do:meta:v1";
 export const MAX_COPILOT_TURNS = 200;
 
@@ -93,18 +95,63 @@ export function serializeCopilotState({ meta, turns }) {
 
 export async function loadCopilotState(storage) {
   if (!storage?.get) return { meta: {}, turns: [] };
-  const [meta, turns] = await Promise.all([
-    storage.get(AGENT_DO_META_KEY),
-    storage.get(AGENT_DO_TURNS_KEY),
-  ]);
+  const meta = await storage.get(AGENT_DO_META_KEY);
+  let turns = [];
+  // Turns are stored one key per turn (append-only); the legacy v1 blob is
+  // read only when no per-turn keys exist yet.
+  if (typeof storage.list === "function") {
+    const stored = await storage.list({ prefix: AGENT_DO_TURN_PREFIX });
+    if (stored?.size) {
+      turns = [...stored.entries()]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([, turn]) => turn)
+        .filter(Boolean);
+    }
+  }
+  if (!turns.length) {
+    const legacy = await storage.get(AGENT_DO_TURNS_KEY);
+    if (Array.isArray(legacy)) turns = legacy;
+  }
   return {
     meta: meta && typeof meta === "object" ? meta : {},
-    turns: Array.isArray(turns) ? turns : [],
+    turns,
   };
 }
 
 export async function saveCopilotState(storage, { meta, turns }) {
   if (!storage?.put) return;
   await storage.put(AGENT_DO_META_KEY, meta || {});
-  await storage.put(AGENT_DO_TURNS_KEY, Array.isArray(turns) ? turns : []);
+  const list = Array.isArray(turns) ? turns : [];
+  if (typeof storage.list !== "function") {
+    // Test doubles / minimal storage: keep the v1 blob behavior.
+    await storage.put(AGENT_DO_TURNS_KEY, list);
+    return;
+  }
+
+  // Diff against what is stored: append only new turns, drop pruned ones.
+  const stored = (await storage.list({ prefix: AGENT_DO_TURN_PREFIX })) || new Map();
+  const storedIds = new Set();
+  const keyById = new Map();
+  for (const [key, turn] of stored) {
+    if (!turn?.id) continue;
+    storedIds.add(turn.id);
+    keyById.set(turn.id, key);
+  }
+  let seq = Number(await storage.get(AGENT_DO_TURN_SEQ_KEY)) || 0;
+  let advanced = false;
+  for (const turn of list) {
+    if (!turn?.id || storedIds.has(turn.id)) continue;
+    seq += 1;
+    await storage.put(`${AGENT_DO_TURN_PREFIX}${String(seq).padStart(8, "0")}`, turn);
+    storedIds.add(turn.id);
+    advanced = true;
+  }
+  const currentIds = new Set(list.map((turn) => turn?.id).filter(Boolean));
+  if (typeof storage.delete === "function") {
+    for (const [id, key] of keyById) {
+      if (!currentIds.has(id)) await storage.delete(key);
+    }
+    await storage.delete(AGENT_DO_TURNS_KEY);
+  }
+  if (advanced) await storage.put(AGENT_DO_TURN_SEQ_KEY, seq);
 }

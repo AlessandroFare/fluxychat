@@ -27,11 +27,11 @@ export function useUserChannel({ client, userId, enabled = true, onEvent }: UseU
 
   React.useEffect(() => {
     if (!enabled || !client?.isAuthenticated()) { setConnected(false); return; }
-    client.connectUser(userId);
+    const socket = client.connectUser(userId);
     const checkInterval = setInterval(() => {
       setConnected(true);
     }, 1000);
-    return () => { clearInterval(checkInterval); client.disconnectUser(); };
+    return () => { clearInterval(checkInterval); socket.close(); };
   }, [client, userId, enabled]);
 
   return { connected, socketId, connectionCount, lastEvent };

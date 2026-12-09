@@ -1,23 +1,48 @@
 ---
 title: "Presence knock template"
-description: "Aldaba-style: knock on who is online before escalating (PH-121)."
+description: "Start a presence escalation on a room, let the cron tick nudge the next online person in the chain, and resolve it when someone picks up."
 ---
 
 # Presence knock template
 
-Agent waits for tier-1 human; cron nudges the next **online** person in the chain.
+An agent waits for a tier-1 human. If nobody picks up, a presence watch nudges the next **online** person in the chain instead of shouting into an empty room.
 
-```http
-POST /rooms/support/presence-escalation
+Prerequisites: a member JWT with access to the room for start/resolve; a role allowed to manage escalation rules for the manual tick endpoint.
+
+## Start the watch
+
+```bash
+curl -X POST "$WORKER_URL/rooms/support/presence-escalation" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "escalationChain": ["on_call_l1", "on_call_l2", "duty_manager"],
+    "awaitingUserId": "customer-42",
+    "nudgeIntervalSeconds": 180
+  }'
 ```
 
-```json
-{
-  "escalationChain": ["on_call_l1", "on_call_l2", "duty_manager"],
-  "nudgeIntervalSeconds": 180
-}
+Body: `escalationChain` (or `chain`) — ordered user ids to nudge; `awaitingUserId` — who the room is waiting on; `nudgeIntervalSeconds` — delay between nudges. Success returns `201 { "watch": … }`. Starting a second watch on the same room returns `409 { "error": "escalation_already_active", "watch": … }`.
+
+## Check and resolve
+
+```bash
+# Active watch for the room (401 without JWT, 403 without room access)
+curl "$WORKER_URL/rooms/support/presence-escalation" -H "Authorization: Bearer $MEMBER_JWT"
+
+# Someone picked up: close the watch
+curl -X POST "$WORKER_URL/rooms/support/presence-escalation/resolve" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{ "reason": "picked_up_by_l2" }'
 ```
 
-When `on_call_l1` is offline but `on_call_l2` is in the room WebSocket presence set, the nudge targets L2.
+Resolve returns `404` when no watch is active for the room.
 
-See [Presence-aware escalation](/docs/guides/presence-escalation).
+## Ticks
+
+The scheduled tick does the nudging in production. For manual testing, `POST /presence-escalation/tick` runs one tick for your project; it requires a role that can manage escalation rules and returns `403` otherwise.
+
+When `on_call_l1` is offline but `on_call_l2` is in the room WebSocket presence set, the nudge targets L2. Presence is the live socket set, not the member list.
+
+See [Presence-aware escalation](/docs/guides/presence-escalation) and [Agent queue](/docs/guides/ai-agents/agent-queue) for the operator-queue side of handoff.

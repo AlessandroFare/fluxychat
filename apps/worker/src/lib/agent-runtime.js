@@ -79,6 +79,12 @@ import {
 } from "./agent-vision.js";
 import { persistArt50OnAgentMessage } from "./art-50-mark.js";
 import { getProjectEuAiActSettings } from "./eu-ai-act-compliance.js";
+import {
+  APPROVAL_RESPONSE_SCHEMA,
+  createAgUiInterruptStore,
+  interruptRowToAgUi,
+  mergeClientTools,
+} from "./ag-ui-interrupts.js";
 
 function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -828,10 +834,27 @@ export async function invokeMentionedAgents(
   }
 }
 
-export async function executeAgentRun(env, { agentRow, projectId, roomId, userMessage, userId, invokerRoles, traceId, streamHooks, parentRunId = null, parentToolCallId = null, nestDepth = 0, skipRoomAnnounce = false, attachments = [] }) {
+export async function executeAgentRun(env, { agentRow, projectId, roomId, userMessage, userId, invokerRoles, traceId, streamHooks, parentRunId = null, parentToolCallId = null, nestDepth = 0, skipRoomAnnounce = false, attachments = [], runId: requestedRunId = null, agUi = null }) {
   // Wall clock: loop-control compares this against Date.now() for maxTimeMs.
   const startTime = Date.now();
-  const runId = crypto.randomUUID();
+  const runId =
+    typeof requestedRunId === "string" && requestedRunId.trim()
+      ? requestedRunId.trim().slice(0, 128)
+      : crypto.randomUUID();
+  // AG-UI surface (Phase 2): client tools, resume entries and interrupt mode.
+  // Null for every WebSocket-driven run, so the primary protocol is unchanged.
+  const agUiContext = agUi && typeof agUi === "object" ? agUi : null;
+  const agUiThreadId = String(agUiContext?.threadId || roomId);
+  const interruptOnApproval = agUiContext?.interruptOnApproval === true;
+  const resumeInterrupts = Array.isArray(agUiContext?.resumeInterrupts)
+    ? agUiContext.resumeInterrupts
+    : [];
+  const clientToolsInput = Array.isArray(agUiContext?.clientTools) ? agUiContext.clientTools : [];
+  const extraMessages = Array.isArray(agUiContext?.extraMessages) ? agUiContext.extraMessages : [];
+  const agUiInterruptStore = agUiContext ? createAgUiInterruptStore(env) : null;
+  const interrupts = [];
+  // Attribute live text frames to this run (AG-UI tap filters by runId).
+  streamHooks?.setRunId?.(runId);
   // Automatic resume (0264): a previous run in this room left `running` with
   // a durable partial (disconnect/hibernation) continues from that partial
   // on this invoke. Nested runs never resume a parent.
@@ -1043,6 +1066,10 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
   if ((demoRoomId && roomId === demoRoomId) || assistantHandle === "assistant") {
     tools = withRefundOrderTool(tools);
   }
+  // AG-UI client tools: the caller owns execution, the model only sees the
+  // schema. A client tool never shadows a server tool of the same name.
+  const { tools: mergedTools, clientToolNames } = mergeClientTools(tools, clientToolsInput);
+  tools = mergedTools.length ? mergedTools : null;
   // Audit S-35: agent-level tool allow-list. NULL means "not set" (legacy
   // behaviour: trust the declared schema); an empty array means "deny all";
   // a non-empty array means "allow exactly these names". The list is
@@ -1053,6 +1080,12 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
   const toolAllowSet = Array.isArray(allowedToolsParsed)
     ? new Set(allowedToolsParsed.filter((n) => typeof n === "string"))
     : null;
+  // Client tools execute on the client, not the server: they are not subject
+  // to the server tool allow-list (the caller supplied them for this run).
+  const effectiveAllowSet =
+    toolAllowSet && clientToolNames.size
+      ? new Set([...toolAllowSet, ...clientToolNames])
+      : toolAllowSet;
 
   // Audit A-5: global env-driven allow-list. When the env var is set
   // (including to empty string), it is the highest-priority gate.
@@ -1161,10 +1194,94 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       allowedHosts: parseMarkdownHostAllowlist(env),
     });
 
+  // One execution path for tool calls from the loop and from an AG-UI resume:
+  // the project's AI action policy is enforced either way, so an approved
+  // interrupt can never become a policy bypass.
+  const executeRegisteredTool = async (toolCall, input) => {
+    const policyDecision = await enforceToolPolicy(env, {
+      projectId,
+      toolName: toolCall.name,
+      userRoles: invokerRoles,
+      agentId: agentRow.id,
+      userId,
+      roomId,
+    }).catch((err) => {
+      logError("agent.tool_policy_check_failed", err, { runId, toolName: toolCall.name });
+      return { allowed: false, reason: "policy_check_failed", requireApproval: false };
+    });
+    if (!policyDecision.allowed) {
+      return { success: false, error: `policy_${policyDecision.reason}` };
+    }
+    if (isNestedAgentToolName(toolCall.name)) {
+      return runNestedAgentTool({
+        executeAgentRun,
+        env,
+        projectId,
+        roomId,
+        userId,
+        // Audit F-57: carry the invoker roles into the nested run.
+        invokerRoles,
+        traceId,
+        parentAgentRow: agentRow,
+        parentRunId: runId,
+        nestDepth: Math.max(0, Number(nestDepth) || 0),
+        toolCall,
+      });
+    }
+    if (toolCall.name === "refund_order") {
+      return (await import("./demo-refund-tool.js")).executeDemoRefundOrder(input);
+    }
+    if (toolExecuteUrl) {
+      return executeToolCall(env, toolExecuteUrl, toolCall, projectId, runId, traceId);
+    }
+    return { success: false, error: "tool_execute_url_missing" };
+  };
+
+  // Persist one AG-UI interrupt (client tool or HITL approval). Returns null
+  // when the store is unavailable: the caller then keeps the old behaviour
+  // instead of promising a resume it cannot serve.
+  const requestAgUiInterrupt = async ({ kind, toolCall, input, approvalRequestId = null, expiresAt = null }) => {
+    if (!agUiInterruptStore) return null;
+    try {
+      const row = await agUiInterruptStore.create({
+        projectId,
+        roomId,
+        threadId: agUiThreadId,
+        runId,
+        agentId: agentRow.id,
+        toolCallId: toolCall.id,
+        toolName: toolCall.name,
+        toolInput: input,
+        kind,
+        approvalRequestId,
+        responseSchema: kind === "approval" ? APPROVAL_RESPONSE_SCHEMA : null,
+        expiresAt,
+      });
+      const event = interruptRowToAgUi(row);
+      if (event) interrupts.push(event);
+      return row;
+    } catch (err) {
+      logError("agent.ag_ui_interrupt_persist_failed", err, {
+        projectId,
+        runId,
+        toolName: toolCall.name,
+      });
+      return null;
+    }
+  };
+
   // P22-F6: Track multi-step agent run with plan
   const agentPlan = createPlan(`Agent run: ${agentRow.name}`);
   const planTask = addTask(agentPlan, "Execute agent run");
   updateTaskStatus(agentPlan, planTask.id, "in_progress");
+  // AG-UI projects the plan as ACTIVITY; additive frame, WS clients ignore it.
+  void announce({
+    type: "agent_plan",
+    runId,
+    agentId: agentRow.id,
+    plan: agentPlan.getPostData(),
+    progress: getPlanProgress(agentPlan),
+  }).catch(() => {});
 
   try {
     const contextRows = await env.DB.prepare(
@@ -1283,6 +1400,110 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       role: "user",
       content: userContentWithImages(compactResearchUserMessage(userMessage), promptImages),
     });
+
+    if (resumeInterrupts.length) {
+      // AG-UI resume: rebuild the assistant tool-call turn the interrupted run
+      // left open, then answer each interrupt. Client tools take the client's
+      // ToolMessage; approval interrupts re-read the HITL row and re-run the
+      // same policy gate before the approved tool executes.
+      const extraByToolCall = new Map();
+      for (const extra of extraMessages) {
+        const toolCallId = String(extra?.toolCallId || "");
+        if (!toolCallId || extraByToolCall.has(toolCallId)) continue;
+        extraByToolCall.set(
+          toolCallId,
+          typeof extra.content === "string"
+            ? extra.content
+            : JSON.stringify(extra.content ?? null),
+        );
+      }
+      const pendingCalls = resumeInterrupts
+        .map((entry) => ({
+          id: String(entry.toolCallId || ""),
+          name: String(entry.toolName || "tool"),
+          arguments: JSON.stringify(entry.toolInput ?? {}),
+        }))
+        .filter((call) => call.id);
+      if (isAnthropicConnection(connection)) {
+        messages.push({
+          role: "assistant",
+          content: pendingCalls.map((call) => ({
+            type: "tool_use",
+            id: call.id,
+            name: call.name,
+            input: safeJsonParse(call.arguments, {}),
+          })),
+        });
+      } else {
+        messages.push({
+          role: "assistant",
+          content: "",
+          tool_calls: pendingCalls.map((call) => ({
+            id: call.id,
+            type: "function",
+            function: { name: call.name, arguments: call.arguments },
+          })),
+        });
+      }
+      for (const entry of resumeInterrupts) {
+        const toolCall = {
+          id: String(entry.toolCallId || ""),
+          name: String(entry.toolName || "tool"),
+          arguments: JSON.stringify(entry.toolInput ?? {}),
+        };
+        if (!toolCall.id) continue;
+        let toolResult;
+        if (entry.status === "cancelled") {
+          toolResult = { success: false, error: "cancelled_by_client" };
+        } else if (entry.clientOwned) {
+          const content = extraByToolCall.has(toolCall.id)
+            ? extraByToolCall.get(toolCall.id)
+            : JSON.stringify(entry.payload ?? null);
+          toolResult = { success: true, result: content };
+        } else {
+          const hitl =
+            entry.approvalRequestId && d1ApprovalStore
+              ? await d1ApprovalStore.get(entry.approvalRequestId).catch(() => null)
+              : null;
+          if (!hitl || hitl.status !== "approved") {
+            toolResult = { success: false, error: `approval_${hitl?.status || "missing"}` };
+          } else {
+            toolResult = await executeRegisteredTool(toolCall, entry.toolInput ?? {});
+          }
+        }
+        await announce({
+          type: toolResult.success ? "tool_result" : "tool_error",
+          runId,
+          agentId: agentRow.id,
+          toolCallId: toolCall.id,
+          name: toolCall.name,
+          result: toolResult.success ? toolResult.result : undefined,
+          error: toolResult.success ? undefined : toolResult.error || "tool_failed",
+        });
+        if (entry.clientOwned && toolResult.success) {
+          // The client's output is already a string: do not JSON-encode it twice.
+          const content = String(toolResult.result ?? "");
+          messages.push(
+            isAnthropicConnection(connection)
+              ? {
+                  role: "user",
+                  content: [{ type: "tool_result", tool_use_id: toolCall.id, content }],
+                }
+              : { role: "tool", tool_call_id: toolCall.id, content },
+          );
+        } else {
+          messages.push(buildToolResultMessage(connection, toolCall, toolResult));
+        }
+        allToolCalls.push({
+          id: toolCall.id,
+          name: toolCall.name,
+          arguments: toolCall.arguments,
+          success: toolResult.success,
+          result: toolResult.success ? toolResult.result : undefined,
+          error: toolResult.success ? undefined : toolResult.error,
+        });
+      }
+    }
 
     const {
       fetchConsumedWarmupFromRoomDo,
@@ -1571,7 +1792,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
           throw primaryErr;
         }
       }
-      const extracted = extractLlmResponse(connection, response, tools, runId, toolAllowSet, envAllowList);
+      const extracted = extractLlmResponse(connection, response, tools, runId, effectiveAllowSet, envAllowList);
       const llmUsage = tokenUsageFromLlmResponse(response, isAnthropicConnection(connection));
       emitGenAiChatSpan(env, {
         projectId,
@@ -1617,7 +1838,8 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       if (!hasToolCalls || shouldStop) break;
 
       const nestedCalls = extracted.toolCalls.filter((tc) => isNestedAgentToolName(tc.name));
-      if (!toolExecuteUrl && !nestedCalls.length) break;
+      const clientCalls = extracted.toolCalls.filter((tc) => clientToolNames.has(tc.name));
+      if (!toolExecuteUrl && !nestedCalls.length && !clientCalls.length) break;
 
       if (isAnthropicConnection(connection)) {
         const assistantContent = [];
@@ -1643,6 +1865,34 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       for (const tc of extracted.toolCalls) {
         let input = {};
         try { input = JSON.parse(tc.arguments); } catch { input = {}; }
+        // AG-UI client tool: the caller executes it. Announce the call, persist
+        // the interrupt and stop the run; the result comes back on resume.
+        if (clientToolNames.has(tc.name)) {
+          await announce({
+            type: "tool_call",
+            runId,
+            agentId: agentRow.id,
+            toolCallId: tc.id,
+            name: tc.name,
+            arguments: tc.arguments,
+          });
+          allToolCalls.push({
+            id: tc.id,
+            name: tc.name,
+            arguments: tc.arguments,
+            success: false,
+            error: "client_tool_interrupt",
+          });
+          const row = await requestAgUiInterrupt({ kind: "client_tool", toolCall: tc, input });
+          if (row) break;
+          messages.push(
+            buildToolResultMessage(connection, tc, {
+              success: false,
+              error: "interrupt_store_unavailable",
+            }),
+          );
+          continue;
+        }
         if (String(tc.name).toLowerCase() === "askhuman") {
           const { askHumanTool } = await import("./agent-inbox.js");
           const asked = askHumanTool(input);
@@ -1810,6 +2060,26 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
               approvalChainSnapshot: chainSnapshot,
             });
             agentLog.info("agent_run_approval_required", { projectId, agentId: agentRow.id, runId, toolName: tc.name, requestId: request.id });
+            // AG-UI: the approval becomes an interrupt of this run instead of
+            // a failed tool result. The HITL row stays the decision gate.
+            if (interruptOnApproval) {
+              await announce({
+                type: "tool_call",
+                runId,
+                agentId: agentRow.id,
+                toolCallId: tc.id,
+                name: tc.name,
+                arguments: tc.arguments,
+              });
+              const row = await requestAgUiInterrupt({
+                kind: "approval",
+                toolCall: tc,
+                input,
+                approvalRequestId: request.id,
+                expiresAt: request.expiresAt ?? null,
+              });
+              if (row) break;
+            }
             allToolCalls.push({
               id: tc.id,
               name: tc.name,
@@ -1852,40 +2122,7 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
         }
         agentLog.info("agent_lifecycle_onToolExecutionStart", { runId, toolName: tc.name, toolCallId: tc.id });
         const toolStarted = Date.now();
-        // Audit F-65: apply the project's AI action policies before the tool runs.
-        const policyDecision = await enforceToolPolicy(env, {
-          projectId,
-          toolName: tc.name,
-          userRoles: invokerRoles,
-          agentId: agentRow.id,
-          userId,
-          roomId,
-        }).catch((err) => {
-          logError("agent.tool_policy_check_failed", err, { runId, toolName: tc.name });
-          return { allowed: false, reason: "policy_check_failed", requireApproval: false };
-        });
-        const toolResult = !policyDecision.allowed
-          ? { success: false, error: `policy_${policyDecision.reason}` }
-          : isNestedAgentToolName(tc.name)
-          ? await runNestedAgentTool({
-              executeAgentRun,
-              env,
-              projectId,
-              roomId,
-              userId,
-              // Audit F-57: carry the invoker roles into the nested run.
-              invokerRoles,
-              traceId,
-              parentAgentRow: agentRow,
-              parentRunId: runId,
-              nestDepth: Math.max(0, Number(nestDepth) || 0),
-              toolCall: tc,
-            })
-          : tc.name === "refund_order"
-            ? (await import("./demo-refund-tool.js")).executeDemoRefundOrder(input)
-            : toolExecuteUrl
-            ? await executeToolCall(env, toolExecuteUrl, tc, projectId, runId, traceId)
-            : { success: false, error: "tool_execute_url_missing" };
+        const toolResult = await executeRegisteredTool(tc, input);
         agentLog.info("agent_lifecycle_onToolExecutionEnd", {
           runId,
           toolName: tc.name,
@@ -1925,6 +2162,59 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
         twoKeyTurn.readUntrusted = true;
         if (!toolResult.success) break;
       }
+      if (interrupts.length) break;
+    }
+
+    if (interrupts.length) {
+      const latencyMs = Math.round(performance.now() - startTime);
+      await announce({
+        type: "agentRun",
+        run: {
+          id: runId,
+          status: "interrupted",
+          latency_ms: latencyMs,
+          input_tokens: totalInputTokens,
+          output_tokens: totalOutputTokens,
+          estimated_cost: 0,
+          room_id: roomId,
+          tool_calls: allToolCalls,
+          iterations,
+          error: null,
+          interrupts,
+          created_at: new Date().toISOString(),
+        },
+      });
+      await finalizeAgentRunRecord(env, {
+        runId,
+        status: "interrupted",
+        content: lastContent,
+        error: null,
+      });
+      emitGenAiInvokeAgentSpan(env, {
+        projectId,
+        roomId,
+        agentId: agentRow.id,
+        agentName: agentRow.name || agentRow.handle || agentRow.id,
+        model: connection.model,
+        runId,
+        ok: true,
+        startedAtMs: Date.now() - latencyMs,
+        endedAtMs: Date.now(),
+      });
+      return {
+        runId,
+        status: "interrupted",
+        content: lastContent,
+        latencyMs,
+        inputTokens: totalInputTokens,
+        outputTokens: totalOutputTokens,
+        estimatedCost: 0,
+        toolCalls: allToolCalls,
+        contextFetched,
+        iterations,
+        interrupts,
+        error: null,
+      };
     }
 
     const latencyMs = Math.round(performance.now() - startTime);
@@ -1973,6 +2263,13 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
     updateTaskStatus(agentPlan, planTask.id, "complete", {
       output: `Completed in ${latencyMs}ms, ${allToolCalls.length} tool calls`,
     });
+    void announce({
+      type: "agent_plan",
+      runId,
+      agentId: agentRow.id,
+      plan: agentPlan.getPostData(),
+      progress: getPlanProgress(agentPlan),
+    }).catch(() => {});
     agentLog.info("agent_run_completed", {
       projectId,
       agentId: agentRow.id,

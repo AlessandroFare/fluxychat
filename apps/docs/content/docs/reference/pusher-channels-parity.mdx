@@ -14,7 +14,7 @@ FluxyChat maps [Pusher Channels](https://pusher.com/docs/channels) concepts onto
 | Private channel | Room `type: "group"` or `dm` plus membership |
 | Presence channel | WS presence events on any room |
 | Cache channel | `cache=1` on WS plus DO snapshot |
-| Encrypted channel | `e2eEnabled` on room plus SDK AES-GCM |
+| Encrypted channel | Room envelope encryption (`e2eEnabled` + SDK AES-GCM, server-distributed key) — not equivalent, see below |
 | User channel | `UserDurableObject` plus `/ws/user/:userId` |
 | `socket_id` | `socketId` on subscribe; `excludeSocketId` on publish |
 | HTTP trigger | `POST /events` (multi-room) |
@@ -57,22 +57,24 @@ Clients may send `client-*` event names over WS (rate-limited). Server broadcast
 - Connect with `cache=1` query param to receive the last cached server event immediately
 - Room DO stores a small snapshot; `cache_miss` webhook when cache is empty on subscribe
 
-## Encrypted channels (E2E)
+## Room envelope encryption (not Pusher-style E2EE)
+
+This is not equivalent to Pusher encrypted channels and it is not classic end-to-end encryption. The room key is distributed by the server and wrapped at rest, so the operator can decrypt. Read [room content keys](/docs/guides/security/room-content-keys) before you promise anything to buyers.
 
 1. Owner or admin: `PATCH /rooms/:id` with `{ "e2eEnabled": true }`
 2. Members: `GET /rooms/:id/e2e-key` returns `{ e2eKey }` (server-wrapped at rest)
-3. SDK: `getRoomE2eKey(roomId)` and encrypted message envelopes (`room-e2e.ts`)
+3. SDK: `getRoomE2eKey(roomId)` and encrypted message envelopes (`room-e2e.ts`, `encryptRoomContent` / `decryptRoomContent`)
 
-TLS still applies; E2E protects payload at the application layer.
+TLS still applies, and envelopes keep raw plaintext out of D1/R2 blobs. That is the whole claim.
 
-| Aspect | Pusher encrypted channels | FluxyChat room E2E |
-|--------|---------------------------|---------------------|
+| Aspect | Pusher encrypted channels | FluxyChat room envelope |
+|--------|---------------------------|-------------------------|
 | Key distribution | Client derives shared secret; Pusher never sees plaintext | Room key via `GET /rooms/:id/e2e-key` (JWT member); key wrapped at rest in D1 |
-| Server visibility | Pusher routes ciphertext only | Worker and DO store ciphertext envelopes |
+| Server visibility | Pusher routes ciphertext only | Worker and DO store ciphertext envelopes, but the key is server-wrapped: an operator with Worker secrets can decrypt, and `invokeAgent` runs on plaintext for that turn |
 | Channel auth | `POST /auth` returns signed subscription | `POST /auth/channel` plus member JWT; optional `presenceInfo` |
 | Rotation | App-managed master secret | Re-enable E2E on room or rotate via admin `PATCH /rooms/:id` |
 
-Manual E2E checklist:
+Manual envelope checklist:
 
 1. Enable E2E on a private room; two members fetch key and exchange encrypted messages. A third member without key sees opaque payload in REST and WS.
 2. Disable E2E: new messages are plaintext on the wire (TLS only).

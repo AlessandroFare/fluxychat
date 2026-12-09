@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  FLUXY_USE_CHAT_PARITY_ACTIONS,
+  FLUXY_USE_CHAT_PARITY_STATE_KEYS,
+} from "@fluxy-chat/sdk";
 import { useChat } from "./index";
 
 describe("@fluxy-chat/vue README exports", () => {
@@ -17,5 +21,18 @@ describe("@fluxy-chat/vue README exports", () => {
     expect(typeof chat.loadHistory).toBe("function");
     expect(typeof chat.loadMore).toBe("function");
     expect(chat.store).toBeDefined();
+  });
+
+  it("exposes the full core-parity action surface (shared-core plan §4 rows 1-8)", async () => {
+    const chat = useChat({ roomId: "parity-room" });
+    for (const action of FLUXY_USE_CHAT_PARITY_ACTIONS) {
+      expect(typeof chat[action], action).toBe("function");
+    }
+    for (const key of FLUXY_USE_CHAT_PARITY_STATE_KEYS) {
+      expect(Array.isArray(chat[key].value), key).toBe(true);
+    }
+    // loadMore contract: Promise<boolean>, not void.
+    await expect(chat.loadMore()).resolves.toBe(false);
+    await expect(chat.loadHistory()).resolves.toBeUndefined();
   });
 });

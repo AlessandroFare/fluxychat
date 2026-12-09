@@ -1,6 +1,6 @@
 {
   "name": "@fluxy-chat/react",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "React hooks and providers for FluxyChat — useChat, useThread, useInbox, FluxyRealtimeProvider",
   "homepage": "https://github.com/AlessandroFare/fluxychat/tree/main/packages/react#readme",
   "bugs": {
@@ -52,14 +52,18 @@
   },
   "peerDependencies": {
     "react": ">=18",
-    "@fluxy-chat/sdk": "^0.7.0"
+    "zustand": "^5.0.0",
+    "@fluxy-chat/sdk": "^0.8.0"
   },
   "dependencies": {
     "@fluxy-chat/sdk": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "^19.2.14",
+    "@testing-library/react": "^16.3.2",
+    "jsdom": "^29.1.0",
     "react": "^19.2.0",
+    "react-dom": "^19.2.0",
     "typescript": "^5",
     "vite": "^8.0.16",
     "vitest": "^4.1.11"

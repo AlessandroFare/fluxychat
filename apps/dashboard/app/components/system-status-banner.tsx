@@ -22,6 +22,7 @@ export function SystemStatusBanner() {
   useEffect(() => {
     const token = adminJwt.trim();
     if (!token || !isConsoleRoute(pathname)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setOpenAlerts(0);
       return;
     }
@@ -51,7 +52,7 @@ export function SystemStatusBanner() {
   return (
     <div
       role="status"
-      className="border-b border-red-200 bg-red-50 px-4 py-2 text-center text-sm text-red-950"
+      className="border-b border-red-200 bg-red-50 px-4 py-2 text-center text-sm text-red-950 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-100"
     >
       <span>
         {openAlerts} open operational alert{openAlerts === 1 ? "" : "s"} for this project.
@@ -61,7 +62,7 @@ export function SystemStatusBanner() {
       </Link>{" "}
       <button
         type="button"
-        className="underline underline-offset-2 hover:text-red-900"
+        className="underline underline-offset-2 hover:text-red-900 dark:hover:text-red-200"
         onClick={() => setDismissed(true)}
       >
         Dismiss

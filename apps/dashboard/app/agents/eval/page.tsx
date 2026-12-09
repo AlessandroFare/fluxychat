@@ -56,6 +56,7 @@ export default function AgentEvalPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 

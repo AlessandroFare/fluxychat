@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 import { useTheme } from "@/app/components/theme-provider";
 
 const GradientWaves = dynamic(
@@ -11,6 +12,29 @@ const GradientWaves = dynamic(
 export function DemoWavesBackground() {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  const overlayClass = isDark
+    ? "absolute inset-0 bg-[#101210]/55"
+    : "absolute inset-0 bg-[#e8e8e4]/55";
+
+  if (reducedMotion) {
+    // No continuous animation for reduced-motion visitors: just the static tint.
+    return (
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <div className={isDark ? "absolute inset-0 bg-[#101210]" : "absolute inset-0 bg-[#e8e8e4]"} />
+        <div className={overlayClass} />
+      </div>
+    );
+  }
 
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
@@ -28,13 +52,7 @@ export function DemoWavesBackground() {
         mouseInteraction
         detail="medium"
       />
-      <div
-        className={
-          isDark
-            ? "absolute inset-0 bg-[#101210]/55"
-            : "absolute inset-0 bg-[#e8e8e4]/55"
-        }
-      />
+      <div className={overlayClass} />
     </div>
   );
 }

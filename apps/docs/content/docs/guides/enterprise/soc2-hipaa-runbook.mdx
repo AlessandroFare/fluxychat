@@ -1,9 +1,11 @@
 ---
 title: SOC 2 and HIPAA runbook
-description: Operate FluxyChat controls, export auditor evidence, and track HIPAA BAAs without a paid compliance SaaS.
+description: Operate FluxyChat SOC 2 controls and evidence exports. Checklists are not attestations. No BAA.
 ---
 
-Use this runbook for build-first compliance: product controls and exports in FluxyChat. A signed SOC 2 Type 2 report from an audit firm stays deferred until you have revenue and an auditor budget.
+> **Checklists are not attestations. No BAA. We do not sell healthcare.**
+
+Use this runbook for build-first compliance: product controls and exports in FluxyChat. A signed SOC 2 Type 2 report from an audit firm stays deferred until you have revenue and an auditor budget. The HIPAA section below is a register and template workflow for records **you** keep with **your** customers and counsel. It is not FluxyChat offering you a BAA, and nothing here makes a deployment HIPAA-compliant. See [Status and limits](/docs/learn/status-and-limits).
 
 ## Roles
 
@@ -40,7 +42,9 @@ curl "$WORKER_URL/api/hipaa/dashboard" -H "Authorization: Bearer $ADMIN_JWT"
 
 See [DLP and audit export](/docs/guides/enterprise/dlp-audit-export) for scan and audit endpoints.
 
-## HIPAA BAA workflow
+## HIPAA BAA register workflow
+
+These steps track BAAs in a register you maintain. FluxyChat signs no BAA from this workflow.
 
 1. Download the **BAA template** from dashboard **Settings → HIPAA** (markdown — **not legal advice**).
 2. Legal review and countersign with your customer.

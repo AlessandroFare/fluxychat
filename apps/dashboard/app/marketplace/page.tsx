@@ -7,6 +7,7 @@ import {
   Bot, Sparkles, MessageSquare, Shield, BookOpen, Code, Boxes,
   Loader2, X, AlertCircle, ChevronDown,
 } from "lucide-react";
+import Link from "next/link";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { Panel } from "~/components/ui/Panel";
@@ -136,6 +137,7 @@ function AppMarketplaceTab() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 
@@ -305,6 +307,7 @@ function AgentTemplateGallery() {
   }, [category, search, sort, token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void fetchData();
   }, [fetchData]);
 
@@ -820,12 +823,12 @@ function ProviderMarketplaceTab() {
         <p className="mt-2 text-sm text-muted-foreground">
           Provider keys belong on the Worker, not in this tab. Store them under Agents → LLM keys.
         </p>
-        <a
+        <Link
           href="/agents/llm-keys"
           className="mt-3 inline-flex text-sm font-medium text-brand underline underline-offset-2"
         >
           Open LLM keys
-        </a>
+        </Link>
       </Panel>
       <Panel className="p-4">
         <h3 className="text-sm font-semibold">Catalog</h3>
@@ -875,6 +878,7 @@ function McpAppsMarketplaceTab() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadAll();
   }, [loadAll]);
 

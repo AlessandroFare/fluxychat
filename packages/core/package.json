@@ -1,0 +1,405 @@
+{
+  "name": "@fluxy-chat/core",
+  "version": "0.1.0",
+  "description": "Framework-agnostic core primitives shared by @fluxy-chat/sdk and @fluxy-chat/react-native-sdk",
+  "license": "MIT",
+  "author": "Fluxychat",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlessandroFare/fluxychat.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/AlessandroFare/fluxychat/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/AlessandroFare/fluxychat/issues"
+  },
+  "keywords": [
+    "chat",
+    "realtime",
+    "fluxychat",
+    "core"
+  ],
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./errors": {
+      "types": "./dist/errors.d.ts",
+      "import": "./dist/errors.js",
+      "default": "./dist/errors.js"
+    },
+    "./connection-state": {
+      "types": "./dist/connection-state.d.ts",
+      "import": "./dist/connection-state.js",
+      "default": "./dist/connection-state.js"
+    },
+    "./jwt-utils": {
+      "types": "./dist/jwt-utils.d.ts",
+      "import": "./dist/jwt-utils.js",
+      "default": "./dist/jwt-utils.js"
+    },
+    "./url-utils": {
+      "types": "./dist/url-utils.d.ts",
+      "import": "./dist/url-utils.js",
+      "default": "./dist/url-utils.js"
+    },
+    "./message-history": {
+      "types": "./dist/message-history.d.ts",
+      "import": "./dist/message-history.js",
+      "default": "./dist/message-history.js"
+    },
+    "./message-delivery": {
+      "types": "./dist/message-delivery.d.ts",
+      "import": "./dist/message-delivery.js",
+      "default": "./dist/message-delivery.js"
+    },
+    "./message-template": {
+      "types": "./dist/message-template.d.ts",
+      "import": "./dist/message-template.js",
+      "default": "./dist/message-template.js"
+    },
+    "./room-rest": {
+      "types": "./dist/room-rest.d.ts",
+      "import": "./dist/room-rest.js",
+      "default": "./dist/room-rest.js"
+    },
+    "./agent-outbound": {
+      "types": "./dist/agent-outbound.d.ts",
+      "import": "./dist/agent-outbound.js",
+      "default": "./dist/agent-outbound.js"
+    },
+    "./room-e2e": {
+      "types": "./dist/room-e2e.d.ts",
+      "import": "./dist/room-e2e.js",
+      "default": "./dist/room-e2e.js"
+    },
+    "./streaming-edit-batcher": {
+      "types": "./dist/streaming-edit-batcher.d.ts",
+      "import": "./dist/streaming-edit-batcher.js",
+      "default": "./dist/streaming-edit-batcher.js"
+    },
+    "./outbox": {
+      "types": "./dist/outbox.d.ts",
+      "import": "./dist/outbox.js",
+      "default": "./dist/outbox.js"
+    },
+    "./message-stream": {
+      "types": "./dist/message-stream.d.ts",
+      "import": "./dist/message-stream.js",
+      "default": "./dist/message-stream.js"
+    },
+    "./ws-inbound": {
+      "types": "./dist/ws-inbound.d.ts",
+      "import": "./dist/ws-inbound.js",
+      "default": "./dist/ws-inbound.js"
+    },
+    "./capability-realtime": {
+      "types": "./dist/capability-realtime.d.ts",
+      "import": "./dist/capability-realtime.js",
+      "default": "./dist/capability-realtime.js"
+    },
+    "./server-realtime": {
+      "types": "./dist/server-realtime.d.ts",
+      "import": "./dist/server-realtime.js",
+      "default": "./dist/server-realtime.js"
+    },
+    "./presence-patch": {
+      "types": "./dist/presence-patch.d.ts",
+      "import": "./dist/presence-patch.js",
+      "default": "./dist/presence-patch.js"
+    },
+    "./live-cursors": {
+      "types": "./dist/live-cursors.d.ts",
+      "import": "./dist/live-cursors.js",
+      "default": "./dist/live-cursors.js"
+    },
+    "./occupancy": {
+      "types": "./dist/occupancy.d.ts",
+      "import": "./dist/occupancy.js",
+      "default": "./dist/occupancy.js"
+    },
+    "./seq-resume": {
+      "types": "./dist/seq-resume.d.ts",
+      "import": "./dist/seq-resume.js",
+      "default": "./dist/seq-resume.js"
+    },
+    "./resume-gap": {
+      "types": "./dist/resume-gap.d.ts",
+      "import": "./dist/resume-gap.js",
+      "default": "./dist/resume-gap.js"
+    },
+    "./presence-avatars": {
+      "types": "./dist/presence-avatars.d.ts",
+      "import": "./dist/presence-avatars.js",
+      "default": "./dist/presence-avatars.js"
+    },
+    "./vertical-platform": {
+      "types": "./dist/vertical-platform.d.ts",
+      "import": "./dist/vertical-platform.js",
+      "default": "./dist/vertical-platform.js"
+    },
+    "./room-connection": {
+      "types": "./dist/room-connection.d.ts",
+      "import": "./dist/room-connection.js",
+      "default": "./dist/room-connection.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js",
+      "default": "./dist/client.js"
+    },
+    "./client-credentials": {
+      "types": "./dist/client-credentials.d.ts",
+      "import": "./dist/client-credentials.js",
+      "default": "./dist/client-credentials.js"
+    },
+    "./client-connection": {
+      "types": "./dist/client-connection.d.ts",
+      "import": "./dist/client-connection.js",
+      "default": "./dist/client-connection.js"
+    },
+    "./fluxy-room": {
+      "types": "./dist/fluxy-room.d.ts",
+      "import": "./dist/fluxy-room.js",
+      "default": "./dist/fluxy-room.js"
+    },
+    "./fluxy-subscription": {
+      "types": "./dist/fluxy-subscription.d.ts",
+      "import": "./dist/fluxy-subscription.js",
+      "default": "./dist/fluxy-subscription.js"
+    },
+    "./room-locks": {
+      "types": "./dist/room-locks.d.ts",
+      "import": "./dist/room-locks.js",
+      "default": "./dist/room-locks.js"
+    },
+    "./room-typing": {
+      "types": "./dist/room-typing.d.ts",
+      "import": "./dist/room-typing.js",
+      "default": "./dist/room-typing.js"
+    },
+    "./room-reactions": {
+      "types": "./dist/room-reactions.d.ts",
+      "import": "./dist/room-reactions.js",
+      "default": "./dist/room-reactions.js"
+    },
+    "./room-presence": {
+      "types": "./dist/room-presence.d.ts",
+      "import": "./dist/room-presence.js",
+      "default": "./dist/room-presence.js"
+    },
+    "./room-members": {
+      "types": "./dist/room-members.d.ts",
+      "import": "./dist/room-members.js",
+      "default": "./dist/room-members.js"
+    },
+    "./room-locations": {
+      "types": "./dist/room-locations.d.ts",
+      "import": "./dist/room-locations.js",
+      "default": "./dist/room-locations.js"
+    },
+    "./room-messages": {
+      "types": "./dist/room-messages.d.ts",
+      "import": "./dist/room-messages.js",
+      "default": "./dist/room-messages.js"
+    },
+    "./room-objects": {
+      "types": "./dist/room-objects.d.ts",
+      "import": "./dist/room-objects.js",
+      "default": "./dist/room-objects.js"
+    },
+    "./room-cursors": {
+      "types": "./dist/room-cursors.d.ts",
+      "import": "./dist/room-cursors.js",
+      "default": "./dist/room-cursors.js"
+    },
+    "./room-status": {
+      "types": "./dist/room-status.d.ts",
+      "import": "./dist/room-status.js",
+      "default": "./dist/room-status.js"
+    },
+    "./room-options": {
+      "types": "./dist/room-options.d.ts",
+      "import": "./dist/room-options.js",
+      "default": "./dist/room-options.js"
+    },
+    "./paginated-messages": {
+      "types": "./dist/paginated-messages.d.ts",
+      "import": "./dist/paginated-messages.js",
+      "default": "./dist/paginated-messages.js"
+    },
+    "./history-bound": {
+      "types": "./dist/history-bound.d.ts",
+      "import": "./dist/history-bound.js",
+      "default": "./dist/history-bound.js"
+    },
+    "./inbox-filter": {
+      "types": "./dist/inbox-filter.d.ts",
+      "import": "./dist/inbox-filter.js",
+      "default": "./dist/inbox-filter.js"
+    },
+    "./inbox-items": {
+      "types": "./dist/inbox-items.d.ts",
+      "import": "./dist/inbox-items.js",
+      "default": "./dist/inbox-items.js"
+    },
+    "./message-with": {
+      "types": "./dist/message-with.d.ts",
+      "import": "./dist/message-with.js",
+      "default": "./dist/message-with.js"
+    },
+    "./reaction-summary": {
+      "types": "./dist/reaction-summary.d.ts",
+      "import": "./dist/reaction-summary.js",
+      "default": "./dist/reaction-summary.js"
+    },
+    "./logger": {
+      "types": "./dist/logger.d.ts",
+      "import": "./dist/logger.js",
+      "default": "./dist/logger.js"
+    },
+    "./structured-errors": {
+      "types": "./dist/structured-errors.d.ts",
+      "import": "./dist/structured-errors.js",
+      "default": "./dist/structured-errors.js"
+    },
+    "./chat-threads": {
+      "types": "./dist/chat-threads.d.ts",
+      "import": "./dist/chat-threads.js",
+      "default": "./dist/chat-threads.js"
+    },
+    "./comment-threads": {
+      "types": "./dist/comment-threads.d.ts",
+      "import": "./dist/comment-threads.js",
+      "default": "./dist/comment-threads.js"
+    },
+    "./room-feeds": {
+      "types": "./dist/room-feeds.d.ts",
+      "import": "./dist/room-feeds.js",
+      "default": "./dist/room-feeds.js"
+    },
+    "./version": {
+      "types": "./dist/version.d.ts",
+      "import": "./dist/version.js",
+      "default": "./dist/version.js"
+    },
+    "./agent-debate": {
+      "types": "./dist/agent-debate.d.ts",
+      "import": "./dist/agent-debate.js",
+      "default": "./dist/agent-debate.js"
+    },
+    "./cards": {
+      "types": "./dist/cards.d.ts",
+      "import": "./dist/cards.js",
+      "default": "./dist/cards.js"
+    },
+    "./voice-stage": {
+      "types": "./dist/voice-stage.d.ts",
+      "import": "./dist/voice-stage.js",
+      "default": "./dist/voice-stage.js"
+    },
+    "./messages-to-ai": {
+      "types": "./dist/messages-to-ai.d.ts",
+      "import": "./dist/messages-to-ai.js",
+      "default": "./dist/messages-to-ai.js"
+    },
+    "./platform": {
+      "types": "./dist/platform.d.ts",
+      "import": "./dist/platform.js",
+      "default": "./dist/platform.js"
+    },
+    "./room-store": {
+      "types": "./dist/room-store.d.ts",
+      "import": "./dist/room-store.js",
+      "default": "./dist/room-store.js"
+    },
+    "./room-session": {
+      "types": "./dist/room-session.d.ts",
+      "import": "./dist/room-session.js",
+      "default": "./dist/room-session.js"
+    },
+    "./room-session-handle": {
+      "types": "./dist/room-session-handle.d.ts",
+      "import": "./dist/room-session-handle.js",
+      "default": "./dist/room-session-handle.js"
+    },
+    "./room-store-registry": {
+      "types": "./dist/room-store-registry.d.ts",
+      "import": "./dist/room-store-registry.js",
+      "default": "./dist/room-store-registry.js"
+    },
+    "./session-scope": {
+      "types": "./dist/session-scope.d.ts",
+      "import": "./dist/session-scope.js",
+      "default": "./dist/session-scope.js"
+    },
+    "./session-token-refresh": {
+      "types": "./dist/session-token-refresh.d.ts",
+      "import": "./dist/session-token-refresh.js",
+      "default": "./dist/session-token-refresh.js"
+    },
+    "./concurrency": {
+      "types": "./dist/concurrency.d.ts",
+      "import": "./dist/concurrency.js",
+      "default": "./dist/concurrency.js"
+    },
+    "./offline-sync": {
+      "types": "./dist/offline-sync.d.ts",
+      "import": "./dist/offline-sync.js",
+      "default": "./dist/offline-sync.js"
+    },
+    "./offline-event-log": {
+      "types": "./dist/offline-event-log.d.ts",
+      "import": "./dist/offline-event-log.js",
+      "default": "./dist/offline-event-log.js"
+    },
+    "./message-crdt-yjs": {
+      "types": "./dist/message-crdt-yjs.d.ts",
+      "import": "./dist/message-crdt-yjs.js",
+      "default": "./dist/message-crdt-yjs.js"
+    },
+    "./stream-offset": {
+      "types": "./dist/stream-offset.d.ts",
+      "import": "./dist/stream-offset.js",
+      "default": "./dist/stream-offset.js"
+    },
+    "./client-event-guard": {
+      "types": "./dist/client-event-guard.d.ts",
+      "import": "./dist/client-event-guard.js",
+      "default": "./dist/client-event-guard.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prebuild": "pnpm --filter @fluxy-chat/protocol build",
+    "build": "pnpm exec tsc -p tsconfig.json && node ../../scripts/fix-esm-extensions.mjs dist",
+    "prepublishOnly": "pnpm run build && node ../../scripts/verify-publish-manifest.mjs",
+    "dev": "tsc -w -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "pnpm exec vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "typescript": "^5",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@fluxy-chat/protocol": "workspace:*",
+    "yjs": "^13.6.31",
+    "zustand": "^5.0.14"
+  }
+}

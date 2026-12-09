@@ -38,6 +38,7 @@ export async function roomStreamOp(env, roomId, body) {
 
 export function createAgentStreamHooks(env, { projectId, roomId, userId, parentId = null }) {
   let messageId = null;
+  let runId = null;
   let lastPushMs = 0;
 
   return {
@@ -47,6 +48,9 @@ export function createAgentStreamHooks(env, { projectId, roomId, userId, parentI
     clearMessageId() {
       messageId = null;
     },
+    setRunId(nextRunId) {
+      runId = typeof nextRunId === "string" && nextRunId.trim() ? nextRunId.trim() : null;
+    },
     async onStart(content) {
       const res = await roomStreamOp(env, roomId, {
         projectId,
@@ -54,6 +58,7 @@ export function createAgentStreamHooks(env, { projectId, roomId, userId, parentI
         op: "start",
         content: content || "",
         parentId,
+        ...(runId ? { runId } : {}),
       });
       if (!res.ok) {
         throw new Error(res.error || "stream_start_failed");
@@ -75,6 +80,7 @@ export function createAgentStreamHooks(env, { projectId, roomId, userId, parentI
         messageId,
         content: fullContent,
         chunk,
+        ...(runId ? { runId } : {}),
       }).then((res) => throwIfStopped(res, messageId));
     },
     async onEnd(fullContent) {
@@ -91,6 +97,7 @@ export function createAgentStreamHooks(env, { projectId, roomId, userId, parentI
         op: "end",
         messageId,
         content: fullContent,
+        ...(runId ? { runId } : {}),
       });
       if (!res.ok) {
         throwIfStopped(res, messageId);

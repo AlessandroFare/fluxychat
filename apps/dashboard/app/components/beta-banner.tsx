@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { fetchWorkerJson } from "@/lib/worker-fetch";
 import { PRODUCT_BETA_BANNER, PRODUCT_GITHUB_ISSUES } from "@/lib/product-facts";
@@ -19,8 +18,6 @@ interface HealthPayload {
 }
 
 export function BetaBanner() {
-  const pathname = usePathname();
-  const landing = pathname === "/";
   const [workerPaymentsDisabled, setWorkerPaymentsDisabled] = useState(false);
   const [workerUnreachable, setWorkerUnreachable] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -64,7 +61,7 @@ export function BetaBanner() {
       // become a landmark inside the root layout's <main> (axe
       // `region` rule would flag it as content not in a landmark).
       role="status"
-      className={`${styles.chrome} ${landing ? "" : styles.themeable} ${styles.betaBanner} ${cSans.variable} ${cMono.variable}`}
+      className={`${styles.chrome} ${styles.themeable} ${styles.betaBanner} ${cSans.variable} ${cMono.variable}`}
     >
       <span>{message}</span>{" "}
       {message === PRODUCT_BETA_BANNER ? (

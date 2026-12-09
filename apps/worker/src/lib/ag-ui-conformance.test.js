@@ -1,0 +1,187 @@
+/**
+ * AG-UI conformance: every event the mapper produces is fed into the official
+ * `@ag-ui/core` zod schemas (the reference parser), plus the ordering rules of
+ * the spec that the schema alone cannot express. `@ag-ui/core` is a
+ * devDependency: it is the standard we implement, not runtime code.
+ */
+import { describe, expect, it } from "vitest";
+import { EventSchema, InterruptSchema, RunAgentInputSchema } from "@ag-ui/core/schemas";
+import {
+  agentRunToAgUiEvents,
+  createAgUiRoomMapper,
+  encodeAgUiSse,
+} from "./ag-ui-room.js";
+
+const TERMINAL = new Set(["RUN_FINISHED", "RUN_ERROR"]);
+
+function schemaErrors(events) {
+  const errors = [];
+  for (const event of events) {
+    const parsed = EventSchema.safeParse(event);
+    if (!parsed.success) {
+      errors.push(
+        `${event.type}: ${parsed.error.issues
+          .map((issue) => `${issue.path.join(".")} ${issue.message}`)
+          .join("; ")}`,
+      );
+    }
+  }
+  return errors;
+}
+
+/**
+ * Ordering rules from the AG-UI events spec:
+ * RUN_STARTED first and once, a terminal event last and at most one,
+ * text/tool sub-events only against an open message / started call.
+ */
+function sequenceErrors(events) {
+  const errors = [];
+  if (!events.length) return ["empty stream"];
+  if (events[0].type !== "RUN_STARTED") errors.push("first event is not RUN_STARTED");
+  const openText = new Set();
+  const startedTools = new Set();
+  events.forEach((event, index) => {
+    if (TERMINAL.has(event.type) && index !== events.length - 1) {
+      errors.push(`${event.type} is not the last event`);
+    }
+    if (event.type === "RUN_STARTED" && index !== 0) errors.push("RUN_STARTED repeated");
+    if (event.type === "TEXT_MESSAGE_START") {
+      if (openText.has(event.messageId)) errors.push(`TEXT_MESSAGE_START repeated: ${event.messageId}`);
+      openText.add(event.messageId);
+    }
+    if (event.type === "TEXT_MESSAGE_CONTENT" || event.type === "TEXT_MESSAGE_END") {
+      if (!openText.has(event.messageId)) errors.push(`${event.type} for closed message ${event.messageId}`);
+      if (event.type === "TEXT_MESSAGE_END") openText.delete(event.messageId);
+    }
+    if (event.type === "TOOL_CALL_START") {
+      if (startedTools.has(event.toolCallId)) errors.push(`TOOL_CALL_START repeated: ${event.toolCallId}`);
+      startedTools.add(event.toolCallId);
+    }
+    if (
+      (event.type === "TOOL_CALL_ARGS" || event.type === "TOOL_CALL_END") &&
+      !startedTools.has(event.toolCallId)
+    ) {
+      errors.push(`${event.type} for unstarted call ${event.toolCallId}`);
+    }
+    // TOOL_CALL_RESULT may legitimately arrive without a local START: a resume
+    // answers a call the client already knows from the interrupted run.
+  });
+  if (!TERMINAL.has(events.at(-1).type)) errors.push("stream does not end with RUN_FINISHED/RUN_ERROR");
+  return errors;
+}
+
+function expectConformant(events) {
+  expect(schemaErrors(events)).toEqual([]);
+  expect(sequenceErrors(events)).toEqual([]);
+  return events;
+}
+
+describe("AG-UI conformance (@ag-ui/core)", () => {
+  it("replays a completed run as schema-valid, ordered events", () => {
+    expectConformant(
+      agentRunToAgUiEvents({
+        id: "run_1",
+        agentId: "bot_1",
+        roomId: "room_1",
+        status: "completed",
+        latencyMs: 12,
+        estimatedCost: 0.01,
+        partialContent: "Hello",
+        toolCalls: [{ id: "c1", name: "search", arguments: { q: "sku" }, result: { hits: 1 } }],
+      }),
+    );
+  });
+
+  it("ends a failed run with RUN_ERROR", () => {
+    const events = expectConformant(
+      agentRunToAgUiEvents({ id: "run_2", roomId: "room_1", status: "failed", error: "model_timeout" }),
+    );
+    expect(events.at(-1)).toMatchObject({ type: "RUN_ERROR", message: "model_timeout" });
+  });
+
+  it("finishes an interrupted run with schema-valid interrupts", () => {
+    const interrupts = [
+      {
+        id: "int_1",
+        reason: "tool_call",
+        message: 'Tool "refund" requires human approval',
+        toolCallId: "c1",
+        responseSchema: { type: "object", properties: { decision: { type: "string" } } },
+        metadata: { kind: "approval", runId: "run_3" },
+      },
+    ];
+    for (const interrupt of interrupts) expect(InterruptSchema.safeParse(interrupt).success).toBe(true);
+    const events = expectConformant(
+      agentRunToAgUiEvents({ id: "run_3", roomId: "room_1", status: "interrupted" }, { interrupts }),
+    );
+    expect(events.at(-1)).toMatchObject({
+      type: "RUN_FINISHED",
+      outcome: { type: "interrupt", interrupts },
+    });
+  });
+
+  it("maps a live room sequence to schema-valid, ordered events", () => {
+    const mapper = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const frames = [
+      { type: "history", messages: [{ id: 1, user_id: "u1", content: "hi" }, { id: 2, user_id: "bot_1", content: "hello" }] },
+      { type: "derived", state: { turn: "ada", score: 1 } },
+      { type: "derived", state: { turn: "ada", score: 2 } },
+      { type: "extension_snapshot", id: "game", ext: { score: 3 } },
+      { type: "a2ui_surface", catalogVersion: "0.9", components: [{ type: "Card" }], actions: [] },
+      { type: "agent_plan", runId: "run_1", agentId: "bot_1", plan: { title: "Agent run", tasks: [{ id: "t1", title: "Execute", status: "in_progress" }] }, progress: { total: 1, complete: 0, inProgress: 1, pending: 0, errors: 0 } },
+      { type: "message", id: 7, userId: "bot_1", content: "", streaming: true, runId: "run_1" },
+      { type: "edit", id: 7, userId: "bot_1", content: "Hel", streaming: true, runId: "run_1" },
+      { type: "edit", id: 7, userId: "bot_1", content: "Hello", streaming: false, runId: "run_1" },
+      { type: "tool_call", runId: "run_1", agentId: "bot_1", toolCallId: "c9", name: "search", arguments: { q: "x" } },
+      { type: "tool_result", runId: "run_1", agentId: "bot_1", toolCallId: "c9", result: { hits: 1 } },
+      { type: "approval_requested", runId: "run_1", agentId: "bot_1", approvalRequestId: "a1", toolCallId: "c9", toolName: "refund", arguments: "{}", currentApproverId: "u2" },
+      { type: "agentRun", run: { id: "run_1", status: "completed", latency_ms: 5, estimated_cost: 0.02 } },
+    ];
+    const events = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1" },
+      ...frames.flatMap((frame) => mapper.map(frame)),
+    ];
+    expectConformant(events);
+  });
+
+  it("keeps message ids unique when a room message is edited after its stream ended", () => {
+    const mapper = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const events = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1" },
+      { type: "message", id: 7, userId: "bot_1", content: "", streaming: true, runId: "run_1" },
+      { type: "edit", id: 7, userId: "bot_1", content: "Hello", streaming: false, runId: "run_1" },
+      { type: "edit", id: 7, userId: "bot_1", content: "Hello world", streaming: false, runId: "run_1" },
+      { type: "agentRun", run: { id: "run_1", status: "completed" } },
+    ].flatMap((frame, index) =>
+      index === 0 ? [frame] : mapper.map(frame),
+    );
+    expectConformant(events);
+    const contents = events.filter((event) => event.type === "TEXT_MESSAGE_CONTENT");
+    expect(contents.map((event) => event.delta).join("")).toBe("Hello world");
+  });
+
+  it("encodes SSE frames the reference parser can read, without [DONE]", () => {
+    const events = agentRunToAgUiEvents({ id: "run_1", roomId: "room_1", status: "completed" });
+    const sse = encodeAgUiSse(events);
+    expect(sse).not.toContain("[DONE]");
+    const frames = sse.split("\n\n").filter(Boolean);
+    expect(frames.length).toBe(events.length);
+    for (const frame of frames) {
+      expect(frame.startsWith("data: ")).toBe(true);
+      expect(() => JSON.parse(frame.slice("data: ".length))).not.toThrow();
+    }
+  });
+
+  it("accepts the canonical RunAgentInput shape (as sent by @ag-ui/client)", () => {
+    const input = {
+      threadId: "room_1",
+      runId: "run_1",
+      messages: [{ id: "m1", role: "user", content: "hi" }],
+      tools: [],
+      context: [],
+      state: {},
+      forwardedProps: { agentId: "bot_1" },
+    };
+    expect(RunAgentInputSchema.safeParse(input).success).toBe(true);
+  });
+});

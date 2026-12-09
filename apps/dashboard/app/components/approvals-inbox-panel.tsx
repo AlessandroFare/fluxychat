@@ -52,6 +52,7 @@ export function ApprovalsInboxPanel({ memberJwt }: ApprovalsInboxPanelProps) {
   }, [memberJwt]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
     const t = setInterval(() => void load(), 15_000);
     return () => clearInterval(t);

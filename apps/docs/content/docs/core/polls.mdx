@@ -3,25 +3,60 @@ title: Polls
 description: First-class room polls including anonymous ballots.
 ---
 
-Polls are stored on the room timeline (`createPoll` / `votePoll` on `@fluxy-chat/sdk`) and also as structured `/polls` records (`isAnonymous`, quorum via close).
+Polls exist in two forms: a chat-message poll on the room timeline (`createPoll` / `votePoll` on `@fluxy-chat/sdk`), and structured `/polls` records with anonymous ballots. Both paths require a member JWT.
 
 ## Chat-message poll (timeline)
 
-```tsx
-const { messages } = useChat({ roomId, client });
-await client.createPoll(roomId, {
+Prerequisite: an authenticated client (member JWT).
+
+```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+
+const { message } = await client.createPoll("lobby", {
   question: "Ship Friday?",
   options: ["Yes", "No"],
   allowMultiple: false,
 });
-await client.votePoll(messageId, 0);
+// message.id is the poll message id on the timeline
+
+await client.votePoll(message.id, 0); // optionIndex 0 = "Yes"
+const poll = await client.getPoll(message.id);
+// poll — current poll state, including per-option counts
 ```
+
+Expected output: the poll appears as a normal chat line in the room; `votePoll` returns `{ ok: true, poll }` with updated counts, and other members receive a `poll_updated` event.
+
+In React, render the timeline with `useChat({ roomId })` under `FluxyRealtimeProvider` and call these client methods from your poll component (pass the explicit `client` there, or get it from the provider).
 
 ## Anonymous ballot (`/polls`)
 
-`POST /polls` with `isAnonymous: true` stores votes without exposing voter ids in results. Use this for social-deduction and evaluator-only scoring. Close with `POST /polls/:id/close`.
+`POST /polls` stores votes without exposing voter ids in results. Use this for social-deduction and evaluator-only scoring. The body requires `title`, `roomId`, and `options`:
 
-Typed polls (`pollType: "typed"`) start with no options. `voteTypedPoll` / `{ answer }` creates or reuses an option (BBB `pollSubmitUserTypedVote`).
+```ts
+const res = await fetch(`${workerUrl}/polls`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${memberJwt}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    roomId: "lobby",
+    title: "Ship Friday?",
+    options: ["Yes", "No"],
+    isAnonymous: true,
+    // pollType: "typed",     // optional: typed polls start with no options
+    // maxSelections: 1,      // optional
+    // expiresAt: "2026-12-12T00:00:00Z",
+  }),
+});
+const created = await res.json(); // 201 — includes the poll id
+```
+
+Vote with `POST /polls/:id/vote` and `{ optionIds: [0] }` (typed polls take `{ answer: "…" }` and create or reuse an option). Read results with `GET /polls/:id`; close with `POST /polls/:id/close`. All `/polls` routes resolve the caller via the member JWT (`resolveMemberContext`), so an anonymous/publishable token cannot create or vote.
+
+Typed polls (`pollType: "typed"`) start with no options. `voteTypedPoll` / `{ answer }` creates or reuses an option.
 
 Private lines of chat (code only for the evaluator) still use `visibility` / `visibleTo` on `sendMessage`, not polls.
 

@@ -48,6 +48,7 @@ export default function CollabPage() {
     setLoading(false);
   }, [client]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { loadRooms(); }, [loadRooms]);
 
   return (

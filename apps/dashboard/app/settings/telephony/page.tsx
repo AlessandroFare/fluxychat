@@ -8,6 +8,7 @@ import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
 import { RoomPicker } from "../../components/room-picker";
 import { Button, Input, Panel, Section } from "../../components/ui";
+import { docsSiteHref } from "@/lib/hosted-product";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -89,7 +90,7 @@ TELCO_INBOUND_DEFAULT_ROOM_ID=<room-uuid>`}
             .
           </p>
           <a
-            href="/docs/guides/telephony-handoff"
+            href={docsSiteHref("guides/telephony-handoff")}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-sm text-brand hover:underline"

@@ -1,13 +1,11 @@
 ---
 title: "fluxychat_sdk"
-description: "Flutter SDK for [FluxyChat](https://fluxychat.com) — realtime chat infrastructure for SaaS."
+description: "Flutter SDK for FluxyChat — realtime rooms over REST and WebSocket."
 ---
 
 # fluxychat_sdk
 
-Flutter SDK for [FluxyChat](https://fluxychat.com) — realtime chat infrastructure for SaaS.
-
-Add in-app chat, AI agents, and multi-platform messaging with real-time WebSocket rooms, REST API, and full state management.
+Flutter/Dart client for a FluxyChat Worker: rooms, messages, reactions, typing, presence, agents, and search over REST, with realtime events over WebSocket.
 
 ## Installation
 
@@ -21,7 +19,11 @@ dependencies:
       path: packages/flutter-sdk
 ```
 
-## Quick Start
+Requirements: Dart SDK >= 3.2.0, Flutter >= 3.16.0.
+
+## Quick start
+
+`apiUrl` is your Worker URL, `wsUrl` the same host with `wss://`, and `token` a member JWT minted on your server (see [Authentication](/docs/rooms/auth)).
 
 ```dart
 import 'package:fluxychat_sdk/fluxychat_sdk.dart';
@@ -35,113 +37,90 @@ final client = FluxyChatClient(
   ),
 );
 
-// Connect to a room
+// Connect to a room over WebSocket.
 await client.connect('room_123');
 
-// Listen for messages
+// Listen for raw wire events by type ('*' receives every event).
 client.on('message', (event) {
-  final message = event.data as Message;
-  print('New message: ${message.content}');
+  final data = event.data as Map<String, dynamic>?;
+  if (data != null) {
+    final message = Message.fromJson(data);
+    print('New message: ${message.content}');
+  }
 });
 
-// Send a message
-await client.sendMessage(
+// Send a message (content is a named argument).
+final sent = await client.sendMessage(
   'room_123',
   content: 'Hello from Flutter!',
 );
 
-// Load message history
+// Load message history.
 final messages = await client.loadMessages('room_123');
 
-// Invoke an AI agent
+// Invoke an AI agent — all three arguments are positional.
 final response = await client.invokeAgent(
   'room_123',
-  agentId: 'support-bot',
-  message: 'What are your hours?',
+  'support-bot',
+  'What are your hours?',
 );
 ```
-
-## Features
-
-- **REST API** — Rooms, messages, members, reactions, search
-- **WebSocket** — Real-time messaging with auto-reconnect (exponential backoff)
-- **Typing indicators** — Broadcast and receive typing status
-- **Presence** — Online/offline tracking per room
-- **Read receipts** — Track message delivery and read status
-- **Message reactions** — Emoji reactions on messages
-- **AI agents** — Invoke agents with streaming responses
-- **Message search** — Full-text search across rooms
-- **Optimistic delivery** — Instant UI updates with server confirmation
-- **E2E encryption** — Client-side encryption support (TLS + Double Ratchet roadmap)
-- **Polls** — Create and vote in polls
-- **File uploads** — Multipart file upload support
-- **Push notifications** — Web push and mobile device registration
-- **Custom domains** — Domain management API
-- **Webhook management** — Register and manage webhooks
-- **Scheduled messages** — Schedule messages for future delivery
-- **Message templates** — Template rendering with variable substitution
-- **Voice messages** — Voice message sending support
 
 ## API
 
-### FluxyChatClient
+Methods below are the surface implemented in `lib/src/client.dart`. Dart named arguments are shown with `{…}`.
 
-```dart
-final client = FluxyChatClient(
-  config: FluxyChatConfig(
-    apiUrl: 'https://api.example.com',
-    wsUrl: 'wss://api.example.com',
-    projectId: 'proj_123',
-    token: 'jwt_token',
-    debug: false,
-  ),
-);
-```
+### Connection and events
 
-### Connection
+- `connect(roomId)` — connect to a room via WebSocket
+- `disconnect()` — disconnect from the current room
+- `connectionStatus` — current `ConnectionStatus` (`connecting`, `connected`, `disconnected`, `reconnecting`)
+- `on(event, handler)` / `off(event, handler)` — subscribe by wire event type; `handler` receives a `ChatEvent` (`type`, `data`, `roomId`, `timestamp`)
+- `onStatusChange(handler)` — connection status changes
+- `connectUser([userId])` / `onUserEvent(event, handler)` / `disconnectUser()` — per-user channel
 
-- `connect(roomId)` — Connect to a room via WebSocket
-- `disconnect()` — Disconnect from current room
-- `connectionStatus` — Stream of connection state changes
-- `connectUser()` — Connect to user channel for personal events
+### Rooms and members
 
-### Rooms
-
-- `listRooms()` — List all accessible rooms
-- `getRoom(roomId)` — Get room details
-- `createRoom(name, \{type\})` — Create a new room
-- `updateRoom(roomId, data)` — Update room metadata
-- `deleteRoom(roomId)` — Delete a room
+- `listRooms({limit, before})` — list accessible rooms
+- `getRoom(roomId)` — room details
+- `createRoom(name, {type})` — create a room
+- `updateRoom(roomId, data)` — update room metadata
+- `deleteRoom(roomId)` — delete a room
+- `addMember(roomId, userId)` / `removeMember(roomId, userId)` / `listMembers(roomId)`
 
 ### Messages
 
-- `sendMessage(roomId, content, \{kind, metadata, parentId\})` — Send a message
-- `sendOptimisticMessage(roomId, content)` — Send with optimistic UI update
-- `loadMessages(roomId, \{limit, before\})` — Load message history
-- `editMessage(roomId, messageId, content)` — Edit a message
-- `deleteMessage(roomId, messageId)` — Delete a message
-- `sendTyping(roomId, isTyping)` — Send typing indicator
-- `addReaction(roomId, messageId, emoji)` — Add emoji reaction
-- `removeReaction(roomId, messageId, emoji)` — Remove reaction
-- `sendReadReceipt(roomId, messageId)` — Mark message as read
+- `sendMessage(roomId, {required content, kind, metadata, parentId})` — send a message, returns `Future<Message>`
+- `sendOptimisticMessage(roomId, userId, content, {parentId})` — build an optimistic message map locally (synchronous, nothing is sent)
+- `loadMessages(roomId, {limit, before})` — load history
+- `getMessages(roomId)` — messages cached locally for a room
+- `editMessage(roomId, messageId, content)` / `deleteMessage(roomId, messageId)`
+- `createMessage(roomId, content, {replyTo})` — REST send returning `Message?`
+- `sendTyping(roomId, isTyping)` — typing indicator over the socket
+- `addReaction(roomId, messageId, emoji)` / `removeReaction(roomId, messageId, emoji)`
+- `sendReadReceipt(roomId, messageId)` — mark a message as read
+- `getPresence(roomId)` / `sendPresence(roomId, status)`
+- `searchMessages(query, {roomId})` — full-text search returning `List<Message>`
 
-### AI Agents
+### Agents, polls, uploads
 
-- `invokeAgent(roomId, agentId, message)` — Invoke an AI agent
-- `listAgents()` — List available agents
-- `getAgent(agentId)` — Get agent details
+- `invokeAgent(roomId, agentId, message)` — invoke an agent in a room (positional)
+- `invokeAgentRest(agentId, message, {roomId, context})` — REST invoke
+- `listAgents()` / `getAgent(agentId)` / `getAgentRuns(agentId, {limit})`
+- `createPoll(roomId, question, options, {expiresAt, multipleChoice, anonymous})` / `votePoll(messageId, optionIndex)` / `getPoll(messageId)`
+- `uploadFile(roomId, fileBytes, {required fileName, required mimeType})` — upload bytes, returns attachment fields (`kind`, `url`, `name`, `sizeBytes`)
+- `sendVoiceMessage(roomId, audioBytes, {parentId, durationMs})`
 
-### Events
+### Notifications and inbox
 
-- `on(event, handler)` — Subscribe to events
-- `off(event, handler)` — Unsubscribe from events
-- `onStatusChange(handler)` — Connection status changes
-
-**Available events:** `message`, `message_edit`, `message_delete`, `typing`, `presence`, `reaction`, `read`, `member_joined`, `member_left`, `agentTyping`, `agentRun`, `stream`, `error`
+- `getNotifications({limit})` / `listNotifications({limit, unreadOnly})` / `markNotificationRead(notificationId)`
+- `getInbox()` / `snoozeRoom(roomId, {until, minutes, hours})` / `createInboxFollowUp({required roomId, messageId, note, dueAt})`
+- `getDigestPreferences()` / `updateDigestPreferences({enabled, email})`
+- `getQuietHoursPreferences()` / `updateQuietHoursPreferences({...})`
 
 ## Protocol
 
-The SDK implements the FluxyChat wire protocol (v1.0.0) with 30 inbound and 11 outbound event types. Protocol parity is validated against `packages/protocol/protocol-events.json`.
+The SDK speaks the FluxyChat wire protocol v1: 40 inbound and 21 outbound event types, as listed in `packages/protocol/protocol-events.json`. Socket frames use those wire type names, which is what `on(event, …)` subscribes to.
 
 ## Testing
 
@@ -149,12 +128,6 @@ The SDK implements the FluxyChat wire protocol (v1.0.0) with 30 inbound and 11 o
 flutter test
 ```
 
-## Requirements
-
-- Dart SDK >=3.2.0
-- Flutter >=3.16.0
-
 ## License
 
 MIT — see LICENSE for details.
-

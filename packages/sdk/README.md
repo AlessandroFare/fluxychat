@@ -8,7 +8,7 @@ The SDK talks to **your** Worker URL. It does **not** include LLM API keys; only
 
 ## Versioning
 
-This package is pre-1.0. Breaking changes can land in a minor bump. Pin the version (`docs/product-facts.json` in the repo, currently 0.6.17).
+This package is pre-1.0. Breaking changes can land in a minor bump. Pin the version (`docs/product-facts.json` in the repo, currently 0.8.0).
 
 HTTP: use `/agents`. `/bots` still answers for old clients. No removal date until 1.0.
 
@@ -71,6 +71,18 @@ Monorepo script: `node scripts/analyze-sdk-bundle.mjs` reports per-entry gzip bu
 
 Do **not** import `@fluxy-chat/sdk/worker-runtime` from browser bundles — those factories expect KV/D1 and Worker APIs. The FluxyChat Worker ships its own implementations under `apps/worker/src/lib/`; the SDK subpath is for **custom Workers** that embed the same agent helpers.
 
+### Shared client kernel (`@fluxy-chat/core`)
+
+`FluxyChatClient` is implemented once in `@fluxy-chat/core/client` and re-exported by `@fluxy-chat/sdk` (`packages/sdk/src/fluxy-chat-client.ts` is a compatibility shim). `@fluxy-chat/react-native-sdk` exports the same class.
+
+Platform capabilities are injected through `FluxyPlatform` (storage, WebSocket factory, base64/text codecs, crypto); browser defaults are feature-detected:
+
+- `socketFactory` (or `platform.createWebSocket`) creates room/user sockets. Pass a partysocket-backed factory to get partysocket auto-reconnect (the core has no partysocket dependency).
+- Guest keys persist through `platform.storage` — localStorage in the browser, AsyncStorage or any key/value store on React Native.
+- `connectSSE()` requires the browser `EventSource` API and throws a clear error where it is missing.
+- `sendVoiceMessage()` requires the `File` constructor; on React Native provide a polyfill. RN ships `Blob` and `FormData` (`URLSearchParams` comes from its URL polyfill), so only `File` is missing.
+- Room E2E requires `crypto.subtle` (AES-GCM) plus base64/text codecs in the platform. Hermes has none without a native polyfill, and the SDK reports the missing capability instead of failing silently.
+
 Quick local smoke test (monorepo):
 
 ```bash
@@ -94,6 +106,25 @@ pnpm run first-message
 | `FluxySendError` | — | Wait until socket open or use REST fallback |
 
 Use `describeConnectionError()` from `@fluxy-chat/sdk` for UI copy. Full troubleshooting: [Integration troubleshooting guide](https://github.com/AlessandroFare/fluxychat/blob/main/apps/docs/content/docs/guides/troubleshooting-integration.mdx).
+
+### REST request timeout and retries
+
+Every REST call made by `FluxyChatClient` has a timeout and bounded retries:
+
+- `timeoutMs` (default `30000`) aborts a request that takes too long.
+- `maxRetries` (default `2`) retries only `429`, `5xx` and network errors, with exponential backoff and jitter. A `Retry-After` header is honored when present.
+
+```ts
+const client = new FluxyChatClient({
+  baseUrl,
+  userId: "alice",
+  token: memberJwtFromYourBackend,
+  timeoutMs: 15_000,
+  maxRetries: 0, // disable retries
+});
+```
+
+A caller-provided `signal` still aborts the request. Methods that need a JWT throw `FluxyAuthError` when the client has no token, instead of returning `null`/`[]`/`false`.
 
 ### Connection status labels (hosted chat SDK parity)
 

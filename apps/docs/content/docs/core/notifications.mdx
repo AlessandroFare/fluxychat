@@ -3,7 +3,7 @@ title: Notifications
 description: Web push, user channel events, and in-app alerts.
 ---
 
-Push and in-app notifications use Worker-configured VAPID keys and the user-channel WebSocket.
+Web push uses VAPID keys the Worker generates per project on first use (stored in D1). In-app notifications ride the user-channel WebSocket and REST polling.
 
 ## Web push
 
@@ -25,24 +25,48 @@ function PushSettings({ client }: { client: FluxyChatClient }) {
 }
 ```
 
-Configure VAPID keys in Worker secrets / `.dev.vars`:
+No VAPID setup is required in the normal path: on the first push request for a project, the Worker generates a P-256 key pair, stores it in D1 (`project_vapid_keys`), and serves the public key from `GET /push/web/vapid-public-key`. Subsequent calls return the same pair. The only related Worker setting is the optional contact subject, `VAPID_SUBJECT` (for example `mailto:you@example.com`).
 
-```ini
-VAPID_PUBLIC_KEY=...
-VAPID_PRIVATE_KEY=...
-```
-
-See [Web push (VAPID)](/docs/core/web-push).
+See [Web push (VAPID)](/docs/core/web-push) for the browser flow.
 
 ## User channel
 
-`useNotifications` and `useUserChannel` subscribe to per-user realtime events (inbox refresh, mentions, system alerts):
+`useNotifications` takes the client positionally, plus an options object. There is no `onEvent` option — read `notifications` from the return value and call `reload()` to refetch:
 
 ```tsx
 import { useNotifications } from "@fluxy-chat/react";
+import type { FluxyChatClient } from "@fluxy-chat/sdk";
 
-useNotifications({ client, onEvent: (event) => console.log(event) });
+function NotificationList({ client }: { client: FluxyChatClient }) {
+  const { notifications, unreadCount, loading, markRead, markAllRead, reload } =
+    useNotifications(client, { unreadOnly: true, limit: 20, pollMs: 30_000 });
+
+  return (
+    <div>
+      <p>{unreadCount} unread</p>
+      <ul>
+        {notifications.map((n) => (
+          <li key={n.id}>
+            {n.body ?? n.title ?? `Notification ${n.id}`}
+            <button type="button" onClick={() => void markRead(n.id)}>
+              Mark read
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => void markAllRead()}>
+        Mark all read
+      </button>
+      <button type="button" onClick={() => void reload()}>
+        Refresh
+      </button>
+      {loading ? <p>Loading…</p> : null}
+    </div>
+  );
+}
 ```
+
+Options: `limit` (default 50), `unreadOnly` (default false), `pollMs` (0 disables polling). The hook loads on mount and whenever the client changes; without an authenticated client it returns an empty list. For realtime per-user events (inbox refresh, mentions, alerts), `useUserChannel({ client, onEvent })` is the object-form hook — see [User channel](/docs/core/user-channel).
 
 ## Delivery types
 

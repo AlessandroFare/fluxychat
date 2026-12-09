@@ -6,6 +6,7 @@ import { Archive, Loader2, Plus, Shield, Tag } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { RoomPicker } from "../../components/room-picker";
 import { Button, EmptyState, Input, Panel, Section, SkeletonCard, Textarea } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
@@ -60,6 +61,9 @@ export default function RetentionSettingsPage() {
   const [holdReason, setHoldReason] = useState("");
   const [exportRoomId, setExportRoomId] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { kind: "releaseHold"; hold: LegalHold } | { kind: "deleteLabel"; label: ClassificationLabel } | null
+  >(null);
 
   const loadAll = useCallback(async () => {
     if (!token) {
@@ -137,7 +141,7 @@ export default function RetentionSettingsPage() {
   }
 
   async function handleReleaseHold(holdId: string) {
-    if (!token || !confirm("Release this legal hold?")) return;
+    if (!token) return;
     try {
       await releaseLegalHold(token, holdId);
       setNotice("Legal hold released.");
@@ -184,7 +188,7 @@ export default function RetentionSettingsPage() {
   }
 
   async function handleDeleteLabel(labelId: string) {
-    if (!token || !confirm("Delete this label? Existing classifications will keep the old label id.")) return;
+    if (!token) return;
     try {
       await deleteClassificationLabel(token, labelId);
       if (classifyLabelId === labelId) setClassifyLabelId("");
@@ -356,7 +360,7 @@ export default function RetentionSettingsPage() {
                       size="sm"
                       variant="outline"
                       aria-label={`Delete ${label.name}`}
-                      onClick={() => void handleDeleteLabel(label.id)}
+                      onClick={() => setPendingConfirm({ kind: "deleteLabel", label })}
                     >
                       Delete
                     </Button>
@@ -441,7 +445,7 @@ export default function RetentionSettingsPage() {
                         {h.roomId ?? "all rooms"} · {formatDateTime(h.createdAt)} · by {h.placedBy}
                       </p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => void handleReleaseHold(h.id)}>
+                    <Button size="sm" variant="outline" onClick={() => setPendingConfirm({ kind: "releaseHold", hold: h })}>
                       Release
                     </Button>
                   </li>
@@ -481,6 +485,30 @@ export default function RetentionSettingsPage() {
           </Section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(open) => { if (!open) setPendingConfirm(null); }}
+        title={
+          pendingConfirm?.kind === "releaseHold"
+            ? "Release this legal hold?"
+            : pendingConfirm
+              ? `Delete label “${pendingConfirm.label.name}”?`
+              : ""
+        }
+        description={
+          pendingConfirm?.kind === "releaseHold"
+            ? `“${pendingConfirm.hold.reason}” will no longer freeze deletion${pendingConfirm.hold.roomId ? ` in room ${pendingConfirm.hold.roomId}` : " project-wide"}. Retention and deletion can proceed again.`
+            : "Existing classifications will keep the old label id. This cannot be undone."
+        }
+        confirmLabel={pendingConfirm?.kind === "releaseHold" ? "Release hold" : "Delete label"}
+        variant="destructive"
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          if (pendingConfirm.kind === "releaseHold") void handleReleaseHold(pendingConfirm.hold.id);
+          else void handleDeleteLabel(pendingConfirm.label.id);
+        }}
+      />
     </ConsoleShell>
   );
 }

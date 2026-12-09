@@ -1,0 +1,48 @@
+---
+title: Admin API overview
+description: The Worker admin route groups (/api/soc2, /api/hipaa, /admin/crm, /admin/ai-governance, /admin/eu-ai-act, /admin/audit-export, /enterprise), who may call them, and where each guide lives.
+---
+
+Several enterprise route groups live in the Worker dispatch (`apps/worker/src/routes/`) but are not yet in `openapi.yaml`. This page is the map. The per-feature guides carry payloads and flows; this page settles who can call what.
+
+## Who is "admin"
+
+All groups below resolve an admin context server-side (`resolveAdminContext`):
+
+- A JWT whose roles include `owner` or `admin`. Member, guest, and publishable-key callers get `403`.
+- `projectId` and `userId` come from the token. Handlers bind every query to that project; there is no project-id parameter to override.
+- If you enable the project IP whitelist, admin calls from non-whitelisted IPs are rejected (`403 ip_not_whitelisted`).
+
+Agents and dashboards reach these routes with the same admin JWT. Do not expose admin JWTs in browser code.
+
+## Route groups
+
+| Prefix | Dispatch file | What it covers | Guide |
+|--------|---------------|----------------|-------|
+| `/api/soc2/*` | `soc2-http.js` | Dashboard, self-assessment, controls, evidence, risks, policies, incidents, reports (incl. operations evidence pack) | [SOC 2 readiness checklist](/docs/guides/enterprise/soc2-readiness-checklist), [DLP and audit export](/docs/guides/enterprise/dlp-audit-export) |
+| `/api/hipaa/*` | `hipaa-http.js` | BAA register, PHI access log, PHI detections (+review), breaches, training | [SOC 2 / HIPAA runbook](/docs/guides/enterprise/soc2-hipaa-runbook) |
+| `/admin/crm/*` | `crm-http.js` | CRM connections, sync, sync history, contact lookup, ticket create, human handoff | [CRM / helpdesk](/docs/guides/enterprise/crm-helpdesk) |
+| `/admin/ai-governance/*` | `ai-governance-http.js` | Registry (models, prompts, tools), pre-deploy evaluation, evidence export | [AI governance](/docs/guides/enterprise/ai-governance) |
+| `/admin/eu-ai-act/*` | `eu-ai-act-http.js` | Project settings, per-agent profiles, Annex III categories, audit log, Art. 50 marks | [EU AI Act](/docs/features/eu-ai-act) |
+| `/admin/audit-export/*` | `audit-export-http.js` | Filtered audit events, streaming export, schedules, stats, export runs | [DLP and audit export](/docs/guides/enterprise/dlp-audit-export) |
+| `/enterprise/*` | `enterprise-compliance-http.js` | Classification labels (rooms/messages), retention policies, legal holds, export snapshots, DLP rules + scan, AI policies + check | [DLP and audit export](/docs/guides/enterprise/dlp-audit-export), [Room SQL PITR](/docs/guides/enterprise/room-sql-pitr) |
+
+Representative calls:
+
+```bash
+# SOC 2 evidence bundle
+curl "$WORKER_URL/api/soc2/evidence" -H "Authorization: Bearer $ADMIN_JWT"
+
+# EU AI Act project settings (includes Annex III categories)
+curl "$WORKER_URL/admin/eu-ai-act/settings" -H "Authorization: Bearer $ADMIN_JWT"
+
+# Audit log stream, last 24h as JSON
+curl "$WORKER_URL/admin/audit-export/stream?format=json" \
+  -H "Authorization: Bearer $ADMIN_JWT" -o audit-export.json
+```
+
+## Source of truth
+
+Until `openapi.yaml` covers these groups, treat the dispatch files above as the contract and the linked guides as the usage docs. When routes and guides disagree, the dispatch file wins; open an issue with the route path.
+
+Related: [API Reference](/docs/api-reference) for the OpenAPI-covered routes (auth, rooms, messages, agents).

@@ -85,6 +85,7 @@ export default function FleetPage() {
   }, [client]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     refresh();
     const iv = setInterval(refresh, REFRESH_MS);
     return () => clearInterval(iv);
@@ -119,7 +120,7 @@ export default function FleetPage() {
   const [locating, setLocating] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
-  async function useMyLocation() {
+  async function locateMe() {
     setLocating(true);
     try {
       const pos = await getCurrentPosition();
@@ -233,7 +234,7 @@ export default function FleetPage() {
             <Button variant="ghost" size="sm" onClick={refresh} disabled={loading}>
               <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => void useMyLocation()} disabled={locating} title="Show my location on map">
+            <Button variant="ghost" size="sm" onClick={() => void locateMe()} disabled={locating} title="Show my location on map">
               {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setShowCreateVehicle(true)}><Plus className="h-4 w-4" /> Vehicle</Button>
@@ -560,7 +561,7 @@ function VoiceDispatch({ client, vehicles, refresh }: { client: FluxyChatClient 
           "fixed bottom-24 right-6 z-50 max-w-xs rounded-xl px-4 py-3 text-xs shadow-lg",
           matched ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-background border",
         )}>
-          {transcript && <div className="mb-1 italic text-muted-foreground">"{transcript}"</div>}
+          {transcript && <div className="mb-1 italic text-muted-foreground">&quot;{transcript}&quot;</div>}
           <div>{result}</div>
           <button onClick={() => setResult(null)} className="mt-1 text-primary hover:underline">Dismiss</button>
         </div>

@@ -77,6 +77,8 @@ const next = await page.next();
 
 Comment-pin events still use `kind: "thread"` via `commentEventToInboxItem`, but the id is the pin id string, not a numeric message id.
 
+For sending a reply from the room bag and for quote-vs-reply (`quotedMessageId`), see [Message replies](/docs/rooms/replies).
+
 ## Errors
 
 | Class | `code` | `reason` |

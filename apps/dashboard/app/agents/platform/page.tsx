@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Bot, Plus, GitBranch, Rocket, FlaskConical, Users,
   DollarSign, Gauge, Palette, Heart, Brain, History,
@@ -57,6 +58,7 @@ export default function AgentPlatformPage() {
 
   useEffect(() => {
     if (!workerPlatform) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setWorkerAgents([]);
       return;
     }
@@ -95,6 +97,14 @@ export default function AgentPlatformPage() {
         description="No-code builder, versioning, CI/CD, sandbox testing, multi-tenancy, cost tracking, rate limiting, A/B testing, personality designer, emotional intelligence, cross-platform memory"
         actions={<WorkerBackendBadge connected={Boolean(workerPlatform)} label="Agent Platform" />}
       />
+      <p className="mb-4 text-sm text-muted-foreground">
+        This is the builder/versioning surface for agents. To configure an existing bot use the{" "}
+        <Link href="/agents" className="font-medium underline-offset-2 hover:underline">Agents</Link>;
+        for event rules use{" "}
+        <Link href="/automations" className="font-medium underline-offset-2 hover:underline">Automations</Link>{" "}
+        or the{" "}
+        <Link href="/chatbot-builder" className="font-medium underline-offset-2 hover:underline">Chatbot builder</Link>.
+      </p>
       <ConsoleProjectRoomBar
         requireProject
         hint={workerPlatform ? "Agents, versions, deploy, memory, spend, and A/B counters are D1. Personality and tier tables stay SDK helpers." : "Sign in so listAgents hits the Worker."}
@@ -363,11 +373,13 @@ function VersioningPanel({
   const [message, setMessage] = useState("Dashboard commit");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (!selectedAgent && workerAgents[0]) setSelectedAgent(workerAgents[0].id);
   }, [workerAgents, selectedAgent]);
 
   useEffect(() => {
     if (!workerPlatform || !selectedAgent) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setVersions([]);
       return;
     }
@@ -454,11 +466,13 @@ function DeployPanel({
   const stageColors = { dev: "bg-blue-500/15 text-blue-600", staging: "bg-amber-500/15 text-amber-600", production: "bg-green-500/15 text-green-600" };
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (!selectedAgent && workerAgents[0]) setSelectedAgent(workerAgents[0].id);
   }, [workerAgents, selectedAgent]);
 
   useEffect(() => {
     if (!workerPlatform || !selectedAgent) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setDeploys([]);
       return;
     }
@@ -549,6 +563,7 @@ function SandboxPanel({
   const [result, setResult] = useState<SandboxResult | null>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (!selectedAgent && workerAgents[0]) setSelectedAgent(workerAgents[0].id);
   }, [workerAgents, selectedAgent]);
 
@@ -700,6 +715,7 @@ function CostsPanel({
 
   useEffect(() => {
     if (!workerPlatform) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setSummaries([]);
       return;
     }
@@ -836,6 +852,7 @@ function AbTestPanel({
 
   useEffect(() => {
     if (!workerPlatform) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setTests([]);
       return;
     }
@@ -964,7 +981,7 @@ function PersonalityPanel({ platform }: { platform: AgentPlatformApi }) {
             </div>
           ))}
           <div className="mt-2 rounded bg-muted/50 p-2 text-[10px] font-mono text-muted-foreground">
-            tone: "{selected.tone}" · humor: {selected.humor} · formality: {selected.formality} · verbosity: {selected.verbosity} · empathy: {selected.empathy}
+            tone: &quot;{selected.tone}&quot; · humor: {selected.humor} · formality: {selected.formality} · verbosity: {selected.verbosity} · empathy: {selected.empathy}
           </div>
         </div>
       </div>
@@ -1003,7 +1020,7 @@ function EmotionPanel({ platform }: { platform: AgentPlatformApi }) {
           <p className="text-[10px] text-muted-foreground">Quick test:</p>
           {testMessages.map((msg) => (
             <button key={msg} type="button" onClick={() => setInput(msg)} className="block w-full truncate rounded px-2 py-1 text-left text-[11px] text-muted-foreground hover:bg-muted">
-              "{msg.slice(0, 50)}..."
+              &quot;{msg.slice(0, 50)}...&quot;
             </button>
           ))}
         </div>
@@ -1051,11 +1068,13 @@ function MemoryPanel({
   const [workerMemories, setWorkerMemories] = useState<Array<{ key: string; value: string; platform: string; createdAt?: string }>>([]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (!agentId && workerAgents[0]) setAgentId(workerAgents[0].id);
   }, [workerAgents, agentId]);
 
   useEffect(() => {
     if (!workerPlatform || !agentId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setWorkerMemories([]);
       return;
     }

@@ -85,6 +85,7 @@ export default function DriverPage() {
     } catch { /* noop */ }
   }, [client]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- effect starts the loader/polling loop; the loader sets loading state synchronously
   useEffect(() => { loadData(); const iv = setInterval(loadData, 15000); return () => clearInterval(iv); }, [loadData]);
 
   useEffect(() => {
@@ -241,6 +242,7 @@ export default function DriverPage() {
             {lastSync && <div className="text-[9px] opacity-60">Last sync: {lastSync.toLocaleTimeString()}</div>}
           </div>
 
+      {/* eslint-disable react-hooks/refs -- pending GPS count lives in a ref updated by effects; read once to show a restore badge */}
       {!offline && pendingGpsRef.current > 0 && (
         <div className="mx-3 mt-2">
           <button onClick={syncFromYDoc} className="w-full rounded-lg bg-blue-100 py-1.5 text-[10px] text-blue-700 dark:bg-blue-900 dark:text-blue-200 flex items-center justify-center gap-1">
@@ -248,6 +250,7 @@ export default function DriverPage() {
           </button>
         </div>
       )}
+      {/* eslint-enable react-hooks/refs */}
 
       {activeTrip && (
         <div className="mx-3 mt-3 overflow-hidden rounded-xl bg-white shadow dark:bg-gray-900">

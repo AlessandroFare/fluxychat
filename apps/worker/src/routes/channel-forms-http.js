@@ -1,4 +1,5 @@
 import { pickRouteDeps } from "./route-http-deps.js";
+import { isExplicitDevEnv } from "../lib/runtime-env.js";
 import {
   dispatchStructuredForm,
   handleRcsFormWebhook,
@@ -50,7 +51,28 @@ export async function dispatchChannelFormsRoutes(request, url, h) {
       }
 
       if (request.method === "POST") {
-        const body = await request.json().catch(() => ({}));
+        const raw = await request.text();
+        // Audit P1: Meta signs the raw body with X-Hub-Signature-256. Without
+        // WHATSAPP_APP_SECRET anyone can forge a form response.
+        const appSecret = env.WHATSAPP_APP_SECRET?.trim();
+        if (appSecret) {
+          const signature = request.headers.get("X-Hub-Signature-256");
+          const valid = await verifyRcsWebhookSignature(appSecret, raw, signature);
+          if (!valid) {
+            return json({ error: "invalid_signature" }, { status: 401, headers: corsHeaders });
+          }
+        } else if (!isExplicitDevEnv(env)) {
+          return json(
+            { error: "whatsapp_app_secret_not_configured" },
+            { status: 503, headers: corsHeaders },
+          );
+        }
+        let body = {};
+        try {
+          body = raw ? JSON.parse(raw) : {};
+        } catch {
+          body = {};
+        }
         const projectId =
           url.searchParams.get("projectId")?.trim() ||
           body?.projectId ||
@@ -74,6 +96,13 @@ export async function dispatchChannelFormsRoutes(request, url, h) {
         if (!valid) {
           return json({ error: "invalid_signature" }, { status: 401, headers: corsHeaders });
         }
+      } else if (!isExplicitDevEnv(env)) {
+        // Audit P1: no silent fail-open. A deployed worker without the secret
+        // must not accept unsigned RCS webhooks.
+        return json(
+          { error: "rcs_webhook_secret_not_configured" },
+          { status: 503, headers: corsHeaders },
+        );
       }
       let body = {};
       try {

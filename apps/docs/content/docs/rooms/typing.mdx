@@ -3,7 +3,13 @@ title: Typing
 description: Ephemeral. Throttled outbound. Not a chat line.
 ---
 
+Prerequisite: an authenticated client, an attached room, and a text input element (`input` below).
+
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+const room = client.room("lobby");
 await room.attach();
 
 room.typing.subscribe((event) => {
@@ -11,14 +17,19 @@ room.typing.subscribe((event) => {
   console.log(names.length, names);
 });
 
+const input = document.querySelector<HTMLInputElement>("#message-input")!;
 input.addEventListener("input", () => room.typing.keystroke());
 input.addEventListener("blur", () => room.typing.stop());
 ```
+
+Expected output: other members receive a `typing` event listing your user id while you type; after 10 s of silence the SDK sends stop, and `currentlyTyping` no longer includes you.
 
 `keystroke()` / `start()` send `typing` started. The SDK throttles outbound starts (default 10s heartbeat). After 10s of silence it sends stop. `stop()` sends idle now.
 
 `typing.current()` is a `Set` of user ids. `currentlyTyping` on the event is a snapshot Set. Do not persist it.
 
 `useChat().setTyping` is the same wire event. `useTyping()` reads the bound room.
+
+Cleanup: call `room.typing.stop()` on unmount and before disconnecting, so peers do not keep a stale typing indicator until the 10 s timeout. Typing inside a reply thread uses the thread lens (`useThread().setTyping`) and does not light up the main transcript — see [Chat reply threads](/docs/core/nested-threads).
 
 Caption helper in `@fluxy-chat/ui`: `formatTypingCaption`. Recipe: [Typing](/docs/cookbook/typing).

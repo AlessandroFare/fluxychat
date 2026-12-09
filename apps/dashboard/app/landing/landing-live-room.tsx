@@ -118,6 +118,7 @@ export function LandingLiveRoom() {
     <div className={styles.livePanel}>
       <div className={styles.liveBar}>
         <span className={styles.liveRoom}>room://general</span>
+        <span className={styles.livePresence}>Simulated in your browser</span>
         <span className={styles.livePresence}>
           <span className={styles.liveDot} aria-hidden="true" />3 present · 1 agent
         </span>

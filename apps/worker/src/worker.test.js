@@ -4,6 +4,7 @@ import worker, {
   hasAnyRole,
   resolveCacheVersionKey,
   retryDelayMsForAttempt,
+  sampledMetricValue,
   sanitizeLogContext,
   truncateForStorage,
   validateRoles,
@@ -45,6 +46,13 @@ async function signJwtHs256Test(secret, payload) {
 }
 
 describe("worker reliability helpers", () => {
+  it("samples request metrics while carrying the aggregate weight", () => {
+    expect(sampledMetricValue(10, () => 0.05)).toBe(10);
+    expect(sampledMetricValue(10, () => 0.5)).toBe(0);
+    expect(sampledMetricValue(1, () => 0.99)).toBe(1);
+    expect(sampledMetricValue(0, () => 0.5)).toBe(1);
+  });
+
   it("evaluates role membership correctly", () => {
     expect(hasAnyRole(["member"], ["owner", "admin"])).toBe(false);
     expect(hasAnyRole(["moderator"], ["owner", "moderator"])).toBe(true);

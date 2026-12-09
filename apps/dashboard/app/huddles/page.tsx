@@ -88,11 +88,13 @@ export default function HuddlesPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadCalls();
   }, [loadCalls]);
 
   useEffect(() => {
     if (!token || !roomId.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setBudget(null);
       return;
     }

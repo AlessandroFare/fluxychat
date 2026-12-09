@@ -1,3 +1,5 @@
+import type { FluxyChatMessage as CoreFluxyChatMessage } from '@fluxy-chat/core/client';
+
 export interface FluxyChatConfig {
   apiUrl: string;
   wsUrl: string;
@@ -16,6 +18,10 @@ export interface FluxyChatAttachment {
   size?: number;
 }
 
+/**
+ * @deprecated Legacy RN message shape (`id: string`). Use the core
+ * `FluxyChatMessage` (numeric wire id); removed in 2.0.
+ */
 export interface Message {
   id: string;
   roomId: string;
@@ -32,7 +38,8 @@ export interface Message {
   attachments?: FluxyChatAttachment[];
 }
 
-export interface FluxyChatMessage extends Message {}
+/** The shared core message type (numeric id, matching the worker wire format). */
+export type FluxyChatMessage = CoreFluxyChatMessage;
 
 export interface Room {
   id: string;

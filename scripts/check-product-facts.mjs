@@ -77,6 +77,23 @@ for (const [rel, text] of [
   }
 }
 
+// npm pins in product-facts.json must match the packages they point at.
+const npmPinPackages = {
+  sdk: "packages/sdk",
+  react: "packages/react",
+  ui: "packages/ui",
+  uiKit: "packages/ui-kit",
+  createFluxyChat: "packages/create-fluxy-chat",
+  agent: "packages/agent",
+};
+for (const [key, rel] of Object.entries(npmPinPackages)) {
+  const { version } = JSON.parse(read(`${rel}/package.json`));
+  const pinned = facts.npm?.[key];
+  if (pinned !== version) {
+    errors.push(`docs/product-facts.json npm.${key} is ${pinned}, ${rel}/package.json is ${version}`);
+  }
+}
+
 if (errors.length) {
   console.error(errors.map((e) => `- ${e}`).join("\n"));
   process.exit(1);

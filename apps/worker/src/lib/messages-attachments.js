@@ -18,6 +18,16 @@ function parseArt50Metadata(raw) {
   }
 }
 
+// D1 rejects a query with more than 100 bound parameters; keep each IN (...) list
+// well under that so the fixed binds (project_id, room_id) always fit.
+const IN_CHUNK_SIZE = 90;
+
+function chunksOf(items, size = IN_CHUNK_SIZE) {
+  const out = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
 function splitStoredExtras(raw) {
   const parsed = parseArt50Metadata(raw);
   if (!parsed) return { metadata: undefined, headers: undefined };
@@ -83,46 +93,51 @@ export async function attachAttachmentsToMessages(env, projectId, roomId, rows) 
 
   if (!mapped.length) return mapped;
   const ids = mapped.map((m) => m.id);
-  const placeholders = ids.map(() => "?").join(",");
-  const sql = `SELECT id, room_id, message_id, kind, url, name, size_bytes, content_type, ai_summary, created_at
+  const byMessage = new Map();
+  for (const idChunk of chunksOf(ids)) {
+    const placeholders = idChunk.map(() => "?").join(",");
+    const res = await env.DB.prepare(
+      `SELECT id, room_id, message_id, kind, url, name, size_bytes, content_type, ai_summary, created_at
                FROM attachments
                WHERE project_id = ? AND room_id = ? AND message_id IN (${placeholders})
-               ORDER BY created_at ASC`;
-  const res = await env.DB.prepare(sql)
-    .bind(projectId, roomId, ...ids)
-    .all();
-  const attRows = res.results || [];
-  const byMessage = new Map();
-  for (const a of attRows) {
-    const arr = byMessage.get(a.message_id) || [];
-    arr.push({
-      id: a.id,
-      kind: a.kind,
-      url: a.url,
-      name: a.name,
-      sizeBytes: a.size_bytes,
-      contentType: a.content_type,
-      aiSummary: a.ai_summary ?? undefined,
-    });
-    byMessage.set(a.message_id, arr);
+               ORDER BY created_at ASC`,
+    )
+      .bind(projectId, roomId, ...idChunk)
+      .all();
+    for (const a of res.results || []) {
+      const arr = byMessage.get(a.message_id) || [];
+      arr.push({
+        id: a.id,
+        kind: a.kind,
+        url: a.url,
+        name: a.name,
+        sizeBytes: a.size_bytes,
+        contentType: a.content_type,
+        aiSummary: a.ai_summary ?? undefined,
+      });
+      byMessage.set(a.message_id, arr);
+    }
   }
   for (const m of mapped) {
     m.attachments = byMessage.get(m.id) || [];
   }
 
   try {
-    const reactionRows = await env.DB.prepare(
-      `SELECT message_id, emoji, COUNT(*) as count FROM message_reactions
+    const counts = new Map();
+    for (const idChunk of chunksOf(ids)) {
+      const placeholders = idChunk.map(() => "?").join(",");
+      const reactionRows = await env.DB.prepare(
+        `SELECT message_id, emoji, COUNT(*) as count FROM message_reactions
        WHERE project_id = ? AND message_id IN (${placeholders})
        GROUP BY message_id, emoji`,
-    )
-      .bind(projectId, ...ids)
-      .all();
-    const counts = new Map();
-    for (const row of reactionRows.results || []) {
-      const bucket = counts.get(row.message_id) || {};
-      bucket[row.emoji] = Number(row.count) || 0;
-      counts.set(row.message_id, bucket);
+      )
+        .bind(projectId, ...idChunk)
+        .all();
+      for (const row of reactionRows.results || []) {
+        const bucket = counts.get(row.message_id) || {};
+        bucket[row.emoji] = Number(row.count) || 0;
+        counts.set(row.message_id, bucket);
+      }
     }
     for (const m of mapped) {
       const bucket = counts.get(m.id);
@@ -134,13 +149,16 @@ export async function attachAttachmentsToMessages(env, projectId, roomId, rows) 
 
   const previewUrls = [...new Set(mapped.map((m) => m.preview?.url).filter(Boolean))];
   if (previewUrls.length) {
-    const ph = previewUrls.map(() => "?").join(",");
-    const lpRows = await env.DB.prepare(
-      `SELECT url, ai_summary FROM link_previews WHERE project_id = ? AND url IN (${ph})`,
-    )
-      .bind(projectId, ...previewUrls)
-      .all();
-    const aiByUrl = new Map((lpRows.results || []).map((r) => [r.url, r.ai_summary ?? null]));
+    const aiByUrl = new Map();
+    for (const urlChunk of chunksOf(previewUrls)) {
+      const ph = urlChunk.map(() => "?").join(",");
+      const lpRows = await env.DB.prepare(
+        `SELECT url, ai_summary FROM link_previews WHERE project_id = ? AND url IN (${ph})`,
+      )
+        .bind(projectId, ...urlChunk)
+        .all();
+      for (const r of lpRows.results || []) aiByUrl.set(r.url, r.ai_summary ?? null);
+    }
     for (const m of mapped) {
       if (m.preview?.url && aiByUrl.has(m.preview.url)) {
         m.preview.aiSummary = aiByUrl.get(m.preview.url);

@@ -47,7 +47,7 @@ import { verifyJwtAndGetContext } from "./lib/jwt-request.js";
 import { isAdminAuthRequired } from "./lib/admin-auth-flag.js";
 import {
   buildAllowedOriginsList,
-  lookupActiveCustomDomain,
+  lookupActiveCustomDomainCached,
   normalizeHostname,
 } from "./lib/custom-domains.js";
 import {
@@ -82,17 +82,19 @@ import { seedDefaultAlertRules } from "./lib/seed-default-alert-rules.js";
 import { createJsonResponder } from "./lib/http-json.js";
 import { createHttpGateApp } from "./lib/hono-gate.js";
 import { withRuntimeConfig } from "./lib/with-runtime-config.js";
+import { isExplicitDevEnv } from "./lib/runtime-env.js";
 import { handleFetchThrownError } from "./lib/http-cors.js";
 import { checkAndConsumeRateLimit } from "./lib/rate-limit.js";
 import "./lib/adapter-web.js"; // P22-A2: Register web adapter on startup
 import { registerMockAdapter } from "./lib/mock-adapter.js"; // P22-F11: mock adapter for tests
 // Audit F-19: the mock adapter fakes successful sends — registering it in
 // production let a project select slug "mock" and have deliveries no-op.
+// An unset NODE_ENV is a deployed worker, so only an explicit dev/test
+// environment registers the mock.
 let mockAdapterRegistered = false;
 function registerMockAdapterForEnv(env) {
   if (mockAdapterRegistered) return;
-  const nodeEnv = String(env?.NODE_ENV || "").trim().toLowerCase();
-  if (nodeEnv === "production") return;
+  if (!isExplicitDevEnv(env)) return;
   registerMockAdapter();
   mockAdapterRegistered = true;
 }
@@ -263,13 +265,23 @@ function generateJwtSecret() {
   return btoa(binary);
 }
 
+/**
+ * Sampled request counters: write one D1 row every `interval` requests and
+ * carry the weight in the value, so the aggregate total stays correct while
+ * the write volume drops by the same factor.
+ */
+export function sampledMetricValue(interval, random = Math.random) {
+  const n = Math.max(1, Math.floor(Number(interval) || 1));
+  return random() * n < 1 ? n : 0;
+}
+
 async function workerFetch(request, env, ctx) {
     registerMockAdapterForEnv(env);
     const url = new URL(request.url);
     const traceId = getOrCreateTraceId(request);
     let resolvedProjectIdForMetrics = env.DEFAULT_PROJECT_ID || "default";
 
-    const customHostCtx = await lookupActiveCustomDomain(
+    const customHostCtx = await lookupActiveCustomDomainCached(
       env,
       normalizeHostname(url.hostname),
     ).catch((err) => {
@@ -344,13 +356,18 @@ async function workerFetch(request, env, ctx) {
       ? customHostCtx.projectId
       : await resolveProjectId(request, env);
     resolvedProjectIdForMetrics = projectId;
-    ctx.waitUntil(
-      incrementOperationalMetric(env, {
-        metricName: "requests_total",
-        projectId,
-        value: 1,
-      }).catch((err) => logError("metrics.increment_failed", err, requestLogCtx))
+    const requestMetricValue = sampledMetricValue(
+      env.REQUEST_METRIC_SAMPLE_INTERVAL ?? 10,
     );
+    if (requestMetricValue) {
+      ctx.waitUntil(
+        incrementOperationalMetric(env, {
+          metricName: "requests_total",
+          projectId,
+          value: requestMetricValue,
+        }).catch((err) => logError("metrics.increment_failed", err, requestLogCtx))
+      );
+    }
     logInfo("request.received", {
       ...requestLogCtx,
       projectId,
@@ -360,11 +377,8 @@ async function workerFetch(request, env, ctx) {
     // request, which caused 1 D1 read + 1 fan-out per HTTP hit under
     // load. Operators wanting faster webhook latency can lower the cron
     // interval in `wrangler.toml`.
-    ctx.waitUntil(
-      evaluateOperationalAlerts(env, projectId).catch((err) =>
-        logError("alerts.evaluate_failed", err, requestLogCtx)
-      )
-    );
+    // Operational alert rules are evaluated by the same scheduled runner
+    // (they used to run on every request).
 
     const publicDeps = {
       env,

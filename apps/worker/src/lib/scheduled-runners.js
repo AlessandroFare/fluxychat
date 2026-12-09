@@ -12,6 +12,8 @@ import { exportAllProjectAuditChainsToR2 } from "./audit-chain.js";
 import { expirePendingDecisions } from "./message-decisions.js";
 import { purgeExpiredWebAuthnChallenges } from "./webauthn-passkeys.js";
 import { expireRehearsalRooms } from "./rehearsal-rooms.js";
+import { purgeTableRetention } from "./table-retention.js";
+import { evaluateAllOperationalAlerts } from "./operational-alerts.js";
 
 export const SCHEDULED_CRON_DIGEST = "0 8 * * *";
 export const SCHEDULED_CRON_NOTIFICATION_BATCH = "*/15 * * * *";
@@ -46,6 +48,9 @@ export async function purgeExpiredData(env) {
 
   const roomTtl = await purgeAllConfiguredRoomRetention(env).catch(() => ({ purged: 0, rooms: 0 }));
   logInfo("retention.purge.room_ttl", roomTtl);
+
+  const tableRetention = await purgeTableRetention(env, { now }).catch(() => ({}));
+  logInfo("retention.purge.tables", tableRetention);
 
   const auditExport = await exportAllProjectAuditChainsToR2(env).catch(() => ({
     ok: false,
@@ -172,6 +177,10 @@ export async function runScheduledCronJob(env, cron) {
       await processPendingWebhookDeliveries(env);
       const { processPendingBridgeDeliveries } = await import("./bridge-delivery.js");
       await processPendingBridgeDeliveries(env).catch(() => ({ processed: 0 }));
+      await evaluateAllOperationalAlerts(env).catch((err) => {
+        logError("alerts.scheduled_evaluate_failed", err, { cron: normalized });
+        return { projects: 0, checkedRules: 0, triggered: 0 };
+      });
       const { tickPresenceEscalations } = await import("./presence-escalation.js");
       await tickPresenceEscalations(env).catch(() => ({ processed: 0 }));
       const { tickHitlApprovalEscalations } = await import("./hitl-approval-tick.js");

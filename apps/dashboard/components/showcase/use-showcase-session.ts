@@ -45,6 +45,7 @@ export function useShowcaseSession(): ShowcaseSession {
   const [reloadKey, setReloadKey] = useState(0);
 
   const loadDemoSession = useCallback(
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization -- manual memo kept as-is; React Compiler cannot preserve it, refactor tracked separately
     async (turnstileToken?: string) => {
       setError(null);
       try {

@@ -150,11 +150,10 @@ export function DonutChart({
   centerValue: string;
 }) {
   const total = segments.reduce((s, x) => s + x.value, 0) || 1;
-  let cumulative = 0;
-  const stops = segments.map((seg) => {
-    const start = (cumulative / total) * 100;
-    cumulative += seg.value;
-    const end = (cumulative / total) * 100;
+  const stops = segments.map((seg, i) => {
+    const before = segments.slice(0, i).reduce((s, x) => s + x.value, 0);
+    const start = (before / total) * 100;
+    const end = ((before + seg.value) / total) * 100;
     return `${seg.color} ${start}% ${end}%`;
   });
 

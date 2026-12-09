@@ -43,8 +43,10 @@ function fakeDb({ conflict = false } = {}) {
         },
       };
     },
-    async batch() {
-      return [];
+    async batch(statements) {
+      const out = [];
+      for (const statement of statements) out.push(await statement.run());
+      return out;
     },
   };
   return db;

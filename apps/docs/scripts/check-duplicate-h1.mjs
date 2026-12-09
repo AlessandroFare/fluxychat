@@ -1,7 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = path.resolve("content/docs");
+const root = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../content/docs",
+);
 const remaining = [];
 
 function parseTitle(fm) {
@@ -38,3 +42,4 @@ function walk(dir) {
 walk(root);
 console.log(`Remaining duplicate h1: ${remaining.length}`);
 for (const file of remaining) console.log(file);
+if (remaining.length > 0) process.exit(1);

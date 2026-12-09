@@ -1,96 +1,16 @@
-export interface OutboxEntry {
-  id: string;
-  roomId: string;
-  type: string;
-  payload: Record<string, unknown>;
-  createdAt: string;
-  retryCount: number;
-  maxRetries: number;
-  lastError?: string;
-}
+/**
+ * Outbox store/processor live in `@fluxy-chat/core/outbox`; re-exported here for
+ * compatibility. This file keeps the lane processor and the chaos harness.
+ */
+import type { OutboxStore } from "@fluxy-chat/core/outbox";
 
-export interface OutboxStore {
-  push(entry: OutboxEntry): Promise<void>;
-  peek(limit?: number): Promise<OutboxEntry[]>;
-  remove(id: string): Promise<void>;
-  markFailed(id: string, error: string): Promise<void>;
-  pendingCount(): Promise<number>;
-  clear(): Promise<void>;
-}
-
-export interface OutboxOptions {
-  store: OutboxStore;
-  sender: (entry: OutboxEntry) => Promise<boolean>;
-  batchSize?: number;
-  retryDelayMs?: number;
-  maxRetries?: number;
-}
-
-export function createMemoryOutboxStore(): OutboxStore {
-  const entries: OutboxEntry[] = [];
-  return {
-    async push(entry) { entries.push(entry); },
-    async peek(limit = 10) { return entries.filter((e) => e.retryCount < e.maxRetries).slice(0, limit); },
-    async remove(id) { const idx = entries.findIndex((e) => e.id === id); if (idx >= 0) entries.splice(idx, 1); },
-    async markFailed(id, error) { const e = entries.find((e) => e.id === id); if (e) { e.retryCount++; e.lastError = error; } },
-    async pendingCount() { return entries.filter((e) => e.retryCount < e.maxRetries).length; },
-    async clear() { entries.length = 0; },
-  };
-}
-
-export function createOutboxProcessor(options: OutboxOptions) {
-  const { store, sender, batchSize = 10, retryDelayMs = 2000, maxRetries = 5 } = options;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let active = false;
-  let processing = false;
-
-  async function flush() {
-    if (processing) return;
-    processing = true;
-    try {
-      const batch = await store.peek(batchSize);
-      for (const entry of batch) {
-        try {
-          const ok = await sender(entry);
-          if (ok) {
-            await store.remove(entry.id);
-          } else {
-            await store.markFailed(entry.id, "Send returned false");
-          }
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          if (entry.retryCount >= maxRetries) {
-            await store.remove(entry.id);
-          } else {
-            await store.markFailed(entry.id, msg);
-          }
-        }
-      }
-    } finally {
-      processing = false;
-    }
-    if (active) {
-      const count = await store.pendingCount();
-      if (count > 0) {
-        timer = setTimeout(flush, retryDelayMs);
-      }
-    }
-  }
-
-  return {
-    start() {
-      if (active) return;
-      active = true;
-      flush();
-    },
-    stop() {
-      active = false;
-      if (timer) { clearTimeout(timer); timer = null; }
-    },
-    async flushNow() { await flush(); },
-    isProcessing: () => processing,
-  };
-}
+export {
+  createMemoryOutboxStore,
+  createOutboxProcessor,
+  type OutboxEntry,
+  type OutboxOptions,
+  type OutboxStore,
+} from "@fluxy-chat/core/outbox";
 
 export type LaneType = "transient" | "durable";
 

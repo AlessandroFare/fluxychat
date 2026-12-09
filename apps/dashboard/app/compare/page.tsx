@@ -28,7 +28,7 @@ import {
   parityCostsForMau,
 } from "@/lib/compare-parity-costs";
 import { DEVTO_SOCKET_FLEET_ARTICLE } from "@/lib/marketing-links";
-import { HOSTED_PATHS } from "@/lib/hosted-product";
+import { HOSTED_PATHS, docsSiteHref } from "@/lib/hosted-product";
 import styles from "../landing/landing-c.module.css";
 
 export const metadata = buildPageMetadata({
@@ -301,7 +301,7 @@ export default function ComparePage() {
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
         Gzip sizes from CI (<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">pnpm run check:bundle-size</code>).
         App bundles tree-shake imports, so chat-only paths stay small. See the{" "}
-        <Link href="/docs/guides/feature-parity-checklist" className="text-brand underline underline-offset-2">
+        <Link href={docsSiteHref("guides/feature-parity-checklist")} className="text-brand underline underline-offset-2">
           feature parity checklist
         </Link>
         .

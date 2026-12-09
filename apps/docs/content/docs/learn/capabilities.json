@@ -51,8 +51,8 @@
       "phrase": "published yet"
     },
     {
-      "id": "mcp-registry-unlisted",
-      "phrase": "Not listed on the official MCP registry"
+      "id": "mcp-registry-listed",
+      "phrase": "Listed on the official MCP registry"
     },
     {
       "id": "dsa-not-legal-advice",

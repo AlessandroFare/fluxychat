@@ -1,0 +1,74 @@
+---
+title: Python and Go source clients
+description: Source-only Python (packages/python) and Go (packages/sdk-go) clients. Neither is published to PyPI or pkg.go.dev. Minimal runnable examples and limits.
+---
+
+FluxyChat ships two thin source clients in this repo. Neither is published: Python is **not published to PyPI**, and Go is **not published to pkg.go.dev**. Install from a checkout, or vendor the folder. For a full client with reconnect and hooks, use `@fluxy-chat/sdk` (TypeScript) or the [Kotlin Multiplatform](/docs/integrations/kotlin-multiplatform) client.
+
+## Python (`packages/python`)
+
+Requires Python 3.11+. The package is `fluxychat` 0.1.0, setuptools build, `src/` layout.
+
+```bash
+# From a repo checkout
+pip install ./packages/python
+
+# With the room WebSocket helper (adds websockets>=14)
+pip install "./packages/python[ws]"
+```
+
+Minimal client. Constructor order is `(base_url, token, user_id)`; the token goes out as `Authorization: Bearer …`:
+
+```python
+from fluxychat import FluxyChatClient, connect_room_ws
+
+client = FluxyChatClient(
+    base_url="https://your-worker.example",
+    token=member_jwt,
+    user_id="user-1",
+)
+
+# POST /agents/<agent_id>/invoke with {"roomId": ..., "content": ...}
+result = client.invoke_agent("agent-1", "room-1", "Summarize the thread")
+
+# GET /ai/streams/active (optionally scoped to a room)
+streams = client.list_active_streams("room-1")
+
+# AG-UI: POST /ag-ui/join, then GET /ag-ui/events?roomId=…
+joined = client.join_ag_ui("room-1")
+events = client.ag_ui_events("room-1")
+
+# Room socket: returns a websockets connection to /ws/room/<id>?token=…
+with connect_room_ws("https://your-worker.example", member_jwt, "room-1") as ws:
+    frame = await ws.recv()  # token stream and tool events arrive as JSON frames
+```
+
+Limits, stated plainly:
+
+- No reconnect, backoff, or resume logic. You read frames and handle drops yourself.
+- `connect_room_ws` needs the `[ws]` extra; without it you get a `RuntimeError` telling you to install `websockets`.
+- Generated REST clients come from OpenAPI Generator (`scripts/generate-rest-sdks.md`), not from this package.
+
+## Go (`packages/sdk-go`)
+
+The Go package today is one helper: `RoomWebSocketURL` builds the room socket URL with the room id path-escaped and the token query-escaped (tokens contain `+`, `/`, `=`, which break raw query strings).
+
+```go
+package main
+
+import fluxychat "github.com/AlessandroFare/fluxychat/packages/sdk-go"
+
+func main() {
+	url := fluxychat.RoomWebSocketURL("https://your-worker.example", memberJWT, "room-1")
+	// wss://your-worker.example/ws/room/room-1?token=…
+	_ = url // dial it with your WebSocket library of choice
+}
+```
+
+There is no Go REST client in this package. Generate one into `generated/` with OpenAPI Generator per `scripts/generate-rest-sdks.md`, or call REST with your own HTTP client and a Bearer member JWT.
+
+## See also
+
+- [Status and limits](/docs/learn/status-and-limits) — publication state for every client
+- [Generative UI](/docs/guides/generative-ui) — AG-UI endpoints the Python helpers call
+- [Kotlin and Swift quickstart](/docs/guides/ecosystem/kotlin-swift-quickstart)

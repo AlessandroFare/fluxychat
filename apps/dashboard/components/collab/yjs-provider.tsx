@@ -42,6 +42,8 @@ export function YjsProvider({ children, roomId, userId, token, userName, userCol
 
   const wsUrl = useMemo(() => `${WORKER_URL.replace(/^http/, "ws")}/ws/room/${roomId}?token=${encodeURIComponent(token)}`, [roomId, token]);
 
+  const connectRef = useRef<() => void>(() => {});
+
   const connect = useCallback(() => {
     if (destroyedRef.current) return;
     wsRef.current?.close();
@@ -94,12 +96,16 @@ export function YjsProvider({ children, roomId, userId, token, userName, userCol
     ws.onclose = () => {
       setConnected(false);
       if (!destroyedRef.current) {
-        reconnectRef.current = setTimeout(connect, 2000);
+        reconnectRef.current = setTimeout(() => connectRef.current(), 2000);
       }
     };
 
     ws.onerror = () => ws.close();
   }, [wsUrl, userId, userName, userColor]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   useEffect(() => {
     const doc = new Y.Doc();
@@ -132,6 +138,7 @@ export function YjsProvider({ children, roomId, userId, token, userName, userCol
     };
   }, [connect]);
 
+  /* eslint-disable react-hooks/refs -- exposes Yjs handles kept in refs; consumers re-render on connect/awareness updates */
   return (
     <YjsContext.Provider value={{
       doc: docRef.current,
@@ -145,4 +152,5 @@ export function YjsProvider({ children, roomId, userId, token, userName, userCol
       {children}
     </YjsContext.Provider>
   );
+  /* eslint-enable react-hooks/refs */
 }

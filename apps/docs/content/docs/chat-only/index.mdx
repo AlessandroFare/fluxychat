@@ -7,6 +7,40 @@ description: Progressive disclosure — SDK, hooks, and inbox without platform m
 
 Minimal path for **in-app chat**: install the SDK, mint a JWT, wire `useChat` and optional `useInbox`. Skip stream, IoT, fleet, and spatial modules until you need them.
 
+Prerequisite: a Worker URL and either a publishable key (`pk_…`, public rooms) or a member JWT minted on your server (see [Authentication](/docs/rooms/auth)).
+
+```bash
+pnpm add @fluxy-chat/sdk @fluxy-chat/react
+```
+
+```tsx
+import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
+
+export function ChatPanel({ workerUrl, memberJwt }: { workerUrl: string; memberJwt: string }) {
+  return (
+    <FluxyRealtimeProvider workerUrl={workerUrl} authTokenProvider={memberJwt}>
+      <Room roomId="general" />
+    </FluxyRealtimeProvider>
+  );
+}
+
+function Room({ roomId }: { roomId: string }) {
+  const { messages, sendMessage } = useChat({ roomId });
+  return (
+    <div>
+      {messages.map((m) => (
+        <p key={m.id ?? m.clientMessageId}>{m.content}</p>
+      ))}
+      <button type="button" onClick={() => sendMessage("Hello")}>
+        Send
+      </button>
+    </div>
+  );
+}
+```
+
+Expected output: the room timeline loads over the WebSocket and your message appears in the list.
+
 ## Start here
 
 1. [Chat-only quickstart](/docs/getting-started/chat-only-quickstart) — install, JWT, first message

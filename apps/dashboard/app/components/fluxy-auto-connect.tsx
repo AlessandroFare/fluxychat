@@ -27,6 +27,7 @@ export function FluxyAutoConnect() {
     }
 
     ranForUser.current = user.id;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setProvisionError(null);
 
     void (async () => {
@@ -87,12 +88,12 @@ export function FluxyAutoConnect() {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-lg"
+      className="fixed bottom-4 right-4 z-50 max-w-sm rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-lg dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100"
       role="status"
     >
       <p className="font-medium">Cloud connect</p>
       <p className="mt-1">{provisionError}</p>
-      <p className="mt-1 text-amber-800/90">Use Quickstart → Connect account, or check server env.</p>
+      <p className="mt-1 text-amber-800/90 dark:text-amber-200/90">Use Quickstart → Connect account, or check server env.</p>
     </div>
   );
 }

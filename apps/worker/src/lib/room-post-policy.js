@@ -12,14 +12,18 @@ const ANNOUNCEMENT_POST_ROLES = new Set(["owner", "admin", "moderator"]);
  *   roomId: string,
  *   userId: string,
  *   jwtRoles?: string[],
+ *   roomRow?: { type?: string } | null,
  * }} input
  */
 export async function assertCanPostToRoom(env, input) {
-  const row = await env.DB.prepare(
-    `SELECT type FROM rooms WHERE project_id = ? AND id = ? LIMIT 1`,
-  )
-    .bind(input.projectId, input.roomId)
-    .first();
+  // Reuse a rooms row already read by the caller when it has one.
+  const row =
+    input.roomRow ??
+    (await env.DB.prepare(
+      `SELECT type FROM rooms WHERE project_id = ? AND id = ? LIMIT 1`,
+    )
+      .bind(input.projectId, input.roomId)
+      .first());
 
   if (!row) {
     return { ok: false, error: "room_not_found", status: 404 };

@@ -8,6 +8,7 @@ import { FluxychatMark } from "@/components/FluxychatLogo";
 import { useTheme } from "@/app/components/theme-provider";
 import { HOSTED_PATHS, docsHomeHref } from "@/lib/hosted-product";
 import { cMono, cSans } from "./c-fonts";
+import { LANDING_BADGES } from "./landing-shared";
 import styles from "./landing-c.module.css";
 
 const NAV_LINKS = [
@@ -156,11 +157,10 @@ function FooterWord({ text, className }: { text: string; className: string }) {
 }
 
 export function LandingFooter() {
-  const pathname = usePathname();
   const year = new Date().getFullYear();
 
   return (
-    <div className={`${styles.chrome} ${pathname === "/" ? "" : styles.themeable} ${cSans.variable} ${cMono.variable}`}>
+    <div className={`${styles.chrome} ${styles.themeable} ${cSans.variable} ${cMono.variable}`}>
       <div className={styles.footerWords} aria-hidden="true">
         <FooterWord text="One room." className={styles.footerWordLeft} />
         <FooterWord text="One machine." className={styles.footerWordRight} />
@@ -176,6 +176,26 @@ export function LandingFooter() {
             A room layer for in-app chat. One Durable Object per room, humans and agents on the
             same WebSocket. Self-host MIT or hosted beta.
           </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {LANDING_BADGES.map((badge) => (
+              <a
+                key={badge.id}
+                href={badge.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="transition hover:opacity-90"
+              >
+                <img
+                  src={badge.imgSrc}
+                  alt={badge.alt}
+                  width={badge.width}
+                  height={badge.height}
+                  loading="lazy"
+                  className="h-9 w-auto"
+                />
+              </a>
+            ))}
+          </div>
         </div>
         <div className={styles.footerCol}>
           <h3>Product</h3>

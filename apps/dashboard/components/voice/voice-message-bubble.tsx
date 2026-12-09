@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Mic, AlertTriangle, Play, Pause } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
@@ -209,7 +210,6 @@ function VoicePlayer({
       )}
     >
       {/* Hidden native element does the actual audio decoding. */}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <audio
         ref={audioRef}
         src={effectiveSrc ?? undefined}
@@ -283,9 +283,9 @@ function TranscriptionView({
           <MarkerContent>Transcribing…</MarkerContent>
         </Marker>
         {!hasLlmKeys ? (
-          <a href="/agents/llm-keys" className="text-[12px] text-[#C2410C] underline">
+          <Link href="/agents/llm-keys" className="text-[12px] text-[#C2410C] underline">
             Set up LLM keys to enable transcription →
-          </a>
+          </Link>
         ) : null}
       </div>
     );

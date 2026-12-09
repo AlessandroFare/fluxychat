@@ -85,6 +85,30 @@ export async function evaluateOperationalAlerts(env, projectId) {
   return { checkedRules: rules.length, triggered };
 }
 
+/**
+ * Evaluate every project that has enabled alert rules. Runs from the scheduled
+ * runner instead of on each request.
+ */
+export async function evaluateAllOperationalAlerts(env) {
+  if (!env?.DB) return { projects: 0, checkedRules: 0, triggered: 0 };
+  const rows = await env.DB.prepare(
+    "SELECT DISTINCT project_id FROM operational_alert_rules WHERE enabled = 1"
+  ).all();
+  const projectIds = (rows.results || []).map((row) => row.project_id).filter(Boolean);
+
+  let checkedRules = 0;
+  let triggered = 0;
+  for (const projectId of projectIds) {
+    const result = await evaluateOperationalAlerts(env, projectId).catch((err) => {
+      logError("alerts.evaluate_failed", err, { projectId });
+      return { checkedRules: 0, triggered: 0 };
+    });
+    checkedRules += result.checkedRules;
+    triggered += result.triggered;
+  }
+  return { projects: projectIds.length, checkedRules, triggered };
+}
+
 export async function dispatchOperationalAlertEvent(env, event) {
   const targetUrl = String(env.ALERT_DISPATCH_WEBHOOK_URL || "").trim();
   if (!targetUrl) return;

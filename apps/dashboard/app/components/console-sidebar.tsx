@@ -76,7 +76,11 @@ function NavItemRow({ item, locked }: { item: ConsoleNavItem; locked?: boolean }
 function NavSubgroup({ subgroup, navLocked }: { subgroup: ConsoleNavSubgroup; navLocked?: boolean }) {
   const pathname = usePathname();
   const hasActiveChild = subgroup.items.some((item) => isConsoleNavItemActive(item.href, pathname));
-  const [open, setOpen] = useState(hasActiveChild);
+  // The sidebar lives in the root layout and does not remount on navigation, so
+  // open-ness is derived from the URL: auto-open when the current page is in
+  // this subgroup, unless the user manually toggled it on this very page.
+  const [manual, setManual] = useState<{ forPath: string | null; open: boolean } | null>(null);
+  const open = manual?.forPath === pathname ? manual.open : hasActiveChild;
 
   if (subgroup.items.length === 0) return null;
 
@@ -84,7 +88,7 @@ function NavSubgroup({ subgroup, navLocked }: { subgroup: ConsoleNavSubgroup; na
     <div className="mb-2">
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setManual({ forPath: pathname, open: !open })}
         className="mb-1 flex w-full items-center justify-between rounded-sm px-2 py-1 text-left font-mono text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--text-muted)] hover:bg-muted"
         aria-expanded={open}
       >
@@ -123,7 +127,9 @@ function CollapsibleNavGroup({
     ...(subgroups ?? []).flatMap((sg) => sg.items),
   ];
   const hasActiveChild = flatItems.some((item) => isConsoleNavItemActive(item.href, pathname));
-  const [open, setOpen] = useState(defaultOpen || hasActiveChild);
+  // Same derived-from-URL open state as NavSubgroup above.
+  const [manual, setManual] = useState<{ forPath: string | null; open: boolean } | null>(null);
+  const open = manual?.forPath === pathname ? manual.open : defaultOpen || hasActiveChild;
 
   if (flatItems.length === 0) return null;
 
@@ -131,7 +137,7 @@ function CollapsibleNavGroup({
     <div>
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setManual({ forPath: pathname, open: !open })}
         className="mb-2 flex w-full items-center justify-between rounded-sm px-2.5 py-1 text-left font-mono text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--text-muted)] hover:bg-muted"
         aria-expanded={open}
       >
@@ -169,7 +175,7 @@ export function ConsoleSidebar() {
         </Link>
       </div>
       {navLocked ? (
-        <div className="mx-3 mt-3 rounded-lg border border-amber-200/80 bg-amber-50/90 px-2.5 py-2 text-[11px] leading-snug text-amber-900">
+        <div className="mx-3 mt-3 rounded-lg border border-amber-200/80 bg-amber-50/90 px-2.5 py-2 text-[11px] leading-snug text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-100">
           Finish <strong>Quickstart</strong> to unlock the rest of the console.
         </div>
       ) : null}

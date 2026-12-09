@@ -118,7 +118,13 @@ function PlanCard({ planKey, plan }: { planKey: string; plan: PublicPlanRow }) {
           href={startHref}
           className={`${styles.btn} ${isFeatured ? styles.btnPrimary : styles.btnGhost}`}
         >
-          {planKey === "free" ? HOSTED_COPY.startFree : clerkOn ? `Choose ${plan.label}` : HOSTED_COPY.connectAccount}
+          {planKey === "free"
+            ? HOSTED_COPY.startFree
+            : clerkOn
+              ? plan.messages === -1
+                ? `Choose ${plan.label}`
+                : `Start with ${formatNumber(plan.messages)} messages`
+              : HOSTED_COPY.connectAccount}
         </Link>
       </div>
     </div>
@@ -135,8 +141,8 @@ export default function PricingPage() {
           <p className={styles.pageLede}>
             Free is the weekend plan: public rooms, a <code>pk_</code> in the browser, no card.
             Starter is $20/mo when you outgrow 200k persisted messages. Pro is $50/mo for heavier
-            traffic. Cursors and presence do not count as messages; agent invokes are not extra
-            seats.
+            traffic — the same chat volume lists at $399/mo on Stream Start. Cursors and presence
+            do not count as messages; agent invokes are not extra seats.
           </p>
           <div className={styles.pageActions}>
             <Link href={startHref} className={`${styles.btn} ${styles.btnPrimary}`}>

@@ -7,7 +7,7 @@ import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
 import { RoomPicker } from "../../components/room-picker";
-import { Button, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -51,6 +51,7 @@ export default function ChannelFormsPage() {
   }, [token, roomId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 
@@ -115,9 +116,9 @@ export default function ChannelFormsPage() {
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
       ) : loading ? (
-        <p className="text-sm text-muted-foreground">
-          <Loader2 className="inline h-4 w-4 animate-spin" /> Loading…
-        </p>
+        <div aria-busy="true">
+          <SkeletonCard />
+        </div>
       ) : (
         <div className="space-y-8">
           <Section title="Dispatch intake form">
@@ -174,7 +175,12 @@ export default function ChannelFormsPage() {
 
           <Section title="Recent deliveries">
             {deliveries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No deliveries yet.</p>
+              <EmptyState
+                compact
+                icon={Send}
+                title="No deliveries yet"
+                description="Structured forms dispatched above will be listed here."
+              />
             ) : (
               <ul className="divide-y rounded-lg border border-border text-sm">
                 {deliveries.map((d) => (

@@ -33,7 +33,7 @@ export function LandingIntro() {
       if (event.target === el) hide();
     };
     el.addEventListener("animationend", onEnd);
-    const fallback = window.setTimeout(hide, 3900);
+    const fallback = window.setTimeout(hide, 800);
     return () => {
       el.removeEventListener("animationend", onEnd);
       window.clearTimeout(fallback);

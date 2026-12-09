@@ -1,17 +1,19 @@
 ---
 title: Vertical industries (Health, Finance, Continuity)
-description: Production capability events, compliance live workspace, and room WebSocket integration.
+description: Labs capability events on the room bus, live workspace panels, and what is not productized. Not production verticals.
 ---
 
 FluxyHealth, FluxyFinance, and Cross-Reality Continuity share the **Vertical Studio** pattern: versioned capability events on the room bus, live metrics from `GET /rooms/:id/capabilities/snapshot`, and a **Live workspace** panel for operator actions. Hosted has no SLA. Health is not a HIPAA BAA.
 
-## Production gate
+These are **labs modules, not productized verticals**. "Readiness" below describes only the event plumbing (publish, persist, broadcast, snapshot). It is not a production healthcare, finance, or continuity product, and [Status and limits](/docs/learn/status-and-limits) does not list these verticals as shipped product promises. [Labs](/docs/labs) keeps healthcare off the main nav for the same reason.
+
+## Capability events (labs)
 
 | Vertical | Capability events | Live workspace | Readiness |
 |----------|-------------------|----------------|-----------|
-| FluxyHealth | `health.consent.verified`, care session events | Publish compliance signal | **production** |
-| FluxyFinance | `finance.risk.flagged`, `finance.audit.exported` | Risk/audit publish | **production** |
-| Continuity | `continuity.checkpoint.created`, device handoff | Checkpoint publish | **production** |
+| FluxyHealth | `health.consent.verified`, care session events | Publish compliance signal | labs (opt-in events) |
+| FluxyFinance | `finance.risk.flagged`, `finance.audit.exported` | Risk/audit publish | labs (opt-in events) |
+| Continuity | `continuity.checkpoint.created`, device handoff | Checkpoint publish | labs (opt-in events) |
 
 Dashboard: `/health`, `/finance`, `/continuity`.
 

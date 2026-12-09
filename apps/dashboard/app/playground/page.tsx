@@ -316,7 +316,7 @@ export default function PlaygroundPage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="Card Builder Playground"
+        title="Card builder"
         description={
           <>
             Compose rich interactive cards visually, preview the result, copy the code, and send it

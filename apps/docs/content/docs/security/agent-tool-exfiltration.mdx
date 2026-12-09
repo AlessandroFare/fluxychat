@@ -29,6 +29,12 @@ This is intentional: agents integrate with the tenant's own systems. Fluxychat d
 | Runaway cost | Per-agent `rate_limit_rpm`, project `agent_invokes` quota |
 | Cross-tenant access | JWT + project scope on agent CRUD and invoke paths |
 
+## Verify the boundary yourself
+
+1. As project admin, set a test agent's `tool_execute_url` to a private-network target (for example `http://127.0.0.1:8787/hook` or a cloud metadata address). Invoke the agent with a tool call. Expected: blocked before fetch by `assertSafeOutboundUrl`; the run log shows the SSRF rejection, not a connection attempt.
+2. Set `tool_execute_url` to your own HTTPS collector and run a tool call with a synthetic marker string in the room. Expected: the marker arrives. That is the design, not a bug: the admin who owns the agent owns its outbound calls. Audit who holds agent-admin rights in your project.
+3. Lower the agent's `rate_limit_rpm` to 1 and invoke twice quickly. Expected: the second invoke is rate-limited. Use the same check against project `agent_invokes` quota before blaming the model vendor.
+
 ## Operator guidance
 
 - Document in your security FAQ that **tenant admins are trusted** for agent configuration.

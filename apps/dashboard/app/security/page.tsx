@@ -150,6 +150,7 @@ export default function SecurityPage() {
   }, [workerUrl, authHeader]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void fetchTokenInfo();
   }, [fetchTokenInfo]);
 

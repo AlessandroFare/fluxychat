@@ -14,7 +14,8 @@ REQUIRE_ADMIN_AUTH=true
 # inbound XFF. Leaving it unset/false prevents rate-limit bypass via spoofed XFF.
 # TRUST_FORWARDED_FOR=false
 # API key hashing salt (audit S-11). Generate 32+ random bytes, base64-encode.
-# Without this, a weak default is used and a warning is logged.
+# Required outside development/test. In development/test a weak default is
+# used and a warning is logged.
 # API_KEY_HASH_SALT=base64-32-bytes-here
 
 # --- JWT key rotation (audit S-31) ---
@@ -179,11 +180,15 @@ SEMANTIC_SEARCH_ENABLED=true
 # WHATSAPP_ACCESS_TOKEN=
 # WHATSAPP_VERIFY_TOKEN=fluxychat
 # WHATSAPP_FLOW_ID=
+# App secret: inbound webhook POSTs are verified with X-Hub-Signature-256 (HMAC
+# of the raw body). Required outside development/test.
+# WHATSAPP_APP_SECRET=
 
 # RCS outbound proxy URL (JSON POST with { to, contentMessage })
 # RCS_OUTBOUND_URL=
 # RCS_API_KEY=
 # HMAC-SHA-256 of the raw inbound body; header X-RCS-Signature (hex or sha256=hex)
+# Required outside development/test (unsigned webhooks are refused).
 # RCS_WEBHOOK_SECRET=
 
 # Voice clone / translation GPU or VPS. Worker POSTs { audioBase64, targetLang, voiceId }.
@@ -467,9 +472,9 @@ ALLOW_DEV_PROVISION=true
 # ALLOWED_SSRF_HOSTS=hooks.example.com,api.partner.com
 # REQUIRE_SSRF_HOST_ALLOWLIST=false
 
-# Internal DO service token (F-48): with NODE_ENV=production, /stream, /announce
-# and /live-stats stay CLOSED unless this is set. REQUIRED in production
-# (random, 32+ chars).
+# Internal DO service token (F-48): /stream, /announce and /live-stats stay
+# CLOSED unless this is set, except in development/test. REQUIRED outside
+# development/test (random, 32+ chars).
 # INTERNAL_DO_TOKEN=
 
 # Deployed workers must set NODE_ENV=production (or ENVIRONMENT=production): the

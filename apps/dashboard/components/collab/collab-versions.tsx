@@ -41,6 +41,7 @@ export default function CollabVersions({ roomId }: { roomId: string }) {
   useEffect(() => {
     if (!doc?.getText) return;
     const ytext = doc.getText("content");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setCurrentContent(ytext.toString());
     const observer = () => setCurrentContent(ytext.toString());
     ytext.observe(observer);
@@ -73,7 +74,7 @@ export default function CollabVersions({ roomId }: { roomId: string }) {
   const diff = showDiff && selectedContent ? computeDiff(selectedContent, currentContent) : [];
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex items-center justify-between border-b px-4 py-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold">
           <History className="h-4 w-4 text-muted-foreground" />

@@ -314,7 +314,7 @@ export default function MiddlewarePage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="LLM Middleware Configurator"
+        title="LLM middleware"
         description={
           <>
             Configure the pluggable middleware pipeline that intercepts and transforms LLM calls.

@@ -6,7 +6,7 @@ import { Loader2, Play, Plus, Zap } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
-import { Button, Input, Panel, Section } from "../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -45,6 +45,7 @@ export default function AutomationsPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadWorkflows();
   }, [loadWorkflows]);
 
@@ -89,7 +90,20 @@ export default function AutomationsPage() {
     <ConsoleShell>
       <ConsolePageHeader
         title="Automations"
-        description="IF-THEN workflows: when a message matches a trigger, invoke an agent or send a notification."
+        description={
+          <>
+            IF-THEN workflows: when a message matches a trigger, invoke an agent or send a notification. For
+            visual chat-triggered rules use the{" "}
+            <Link href="/chatbot-builder" className="font-medium underline-offset-2 hover:underline">
+              Chatbot builder
+            </Link>
+            ; for the bot itself use{" "}
+            <Link href="/agents" className="font-medium underline-offset-2 hover:underline">
+              Agents
+            </Link>
+            . Both write the same workflow store.
+          </>
+        }
       />
 
       <ConsoleFeedback error={error} notice={notice} />
@@ -104,7 +118,7 @@ export default function AutomationsPage() {
             <p className="mb-3 text-sm text-muted-foreground">
               Example: when message contains <strong>help</strong> → invoke agent → notify agent queue.
             </p>
-            <Input className="mb-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="Rule name" />
+            <Input id="workflow-name" className="mb-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="Rule name" />
             <div className="grid gap-2 md:grid-cols-3">
               <Input value={triggerKeyword} onChange={(e) => setTriggerKeyword(e.target.value)} placeholder="Trigger keyword" />
               <Input value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="Agent id" />
@@ -118,9 +132,21 @@ export default function AutomationsPage() {
 
           <Section title="Workflows">
             {loading ? (
-              <p className="text-sm text-muted-foreground"><Loader2 className="inline h-4 w-4 animate-spin" /> Loading…</p>
+              <div className="space-y-2" aria-busy="true">
+                <SkeletonCard />
+                <SkeletonCard />
+              </div>
             ) : workflows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No workflows yet.</p>
+              <EmptyState
+                compact
+                icon={Zap}
+                title="No workflows yet"
+                description="Create your first rule with the form above: when a message matches, invoke an agent or notify the queue."
+                action={{
+                  label: "Create a workflow",
+                  onClick: () => document.getElementById("workflow-name")?.focus(),
+                }}
+              />
             ) : (
               <ul className="divide-y rounded-lg border bg-white/90">
                 {workflows.map((w) => (

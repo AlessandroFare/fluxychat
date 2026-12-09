@@ -106,6 +106,10 @@ export async function dispatchAdminProjectsRoutes(request, url, h) {
 
     const ttlSeconds = Math.max(60, Math.min(Number(body.ttlSeconds || 3600), 86_400));
     const targetProjectId = body.projectId || adminAuth.projectId;
+    // Audit P0: same tenant scope as the sibling admin routes. Without it a
+    // tenant admin could mint a JWT signed with another project's secret.
+    const scopeErr = tenantScopeForbidden(adminAuth, targetProjectId, env);
+    if (scopeErr) return scopeErr;
     const row = await env.DB.prepare(
       "SELECT jwt_secret FROM project_secrets WHERE project_id = ?",
     )

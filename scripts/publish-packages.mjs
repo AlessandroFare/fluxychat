@@ -44,9 +44,13 @@ const onlyFilter = parseOnlyFilter(onlyArg?.slice("--only=".length));
 const PACKAGES = [
   "packages/protocol",
   "packages/config",
+  "packages/core",
   "packages/sdk",
   "packages/react",
   "packages/agent",
+  "packages/auth",
+  "packages/cloudflare-agents",
+  "packages/chat-adapter-fluxychat",
   "packages/ui",
   "packages/ui-kit",
   "packages/react-native-sdk",

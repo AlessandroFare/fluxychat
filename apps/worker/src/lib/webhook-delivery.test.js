@@ -145,7 +145,9 @@ describe("webhook error workflow (webhook.delivery_failed)", () => {
 
     expect(deliveries[0].status).toBe("failed");
     const errorDelivery = deliveries.find((d) => d.event_type === "webhook.delivery_failed");
-    expect(errorDelivery).toMatchObject({ webhook_id: "wh_err", status: "delivered" });
+    // deliverWebhooks no longer flushes inline: the notice is queued and the
+    // next scheduled flush sends it.
+    expect(errorDelivery).toMatchObject({ webhook_id: "wh_err", status: "pending" });
     expect(JSON.parse(errorDelivery.payload)).toMatchObject({
       type: "webhook.delivery_failed",
       projectId: "p1",
@@ -163,6 +165,10 @@ describe("webhook error workflow (webhook.delivery_failed)", () => {
     expect(
       deliveries.some((d) => d.webhook_id === "wh_a" && d.event_type === "webhook.delivery_failed"),
     ).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    await processPendingWebhookDeliveries(env);
+    expect(errorDelivery.status).toBe("delivered");
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -319,5 +325,77 @@ describe("webhook error workflow (webhook.delivery_failed)", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(deliveries[0].status).toBe("delivered");
+  });
+
+  it("passes a timeout signal to outbound webhook fetches", async () => {
+    const webhooks = [
+      { id: "wh_a", project_id: "p1", url: "https://hooks.example.com/a", event_types: "message.created" },
+    ];
+    const deliveries = [
+      {
+        id: "d7",
+        project_id: "p1",
+        webhook_id: "wh_a",
+        webhook_url: "https://hooks.example.com/a",
+        event_type: "message.created",
+        payload: JSON.stringify({ type: "message.created", projectId: "p1" }),
+        status: "pending",
+        attempt_count: 0,
+      },
+    ];
+    const env = createEnv({ webhooks, deliveries });
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await processPendingWebhookDeliveries(env);
+
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("hands the flush to waitUntil instead of blocking the caller", async () => {
+    const webhooks = [
+      { id: "wh_a", project_id: "p1", url: "https://hooks.example.com/a", event_types: "message.created" },
+    ];
+    const deliveries = [];
+    const env = createEnv({ webhooks, deliveries });
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        await gate;
+        return new Response("ok", { status: 200 });
+      }),
+    );
+    const scheduled = [];
+
+    await deliverWebhooks(env, "p1", "message.created", { n: 1 }, {
+      waitUntil: (promise) => scheduled.push(promise),
+    });
+
+    expect(scheduled).toHaveLength(1);
+    expect(deliveries[0].status).not.toBe("delivered");
+    release();
+    await scheduled[0];
+    expect(deliveries[0].status).toBe("delivered");
+  });
+
+  it("leaves deliveries queued when the caller has no waitUntil", async () => {
+    const webhooks = [
+      { id: "wh_a", project_id: "p1", url: "https://hooks.example.com/a", event_types: "message.created" },
+    ];
+    const deliveries = [];
+    const env = createEnv({ webhooks, deliveries });
+    const fetchMock = vi.fn(async () => new Response("ok", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await deliverWebhooks(env, "p1", "message.created", { n: 1 });
+
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0].status).toBe("pending");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

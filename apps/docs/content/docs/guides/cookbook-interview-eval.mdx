@@ -1,30 +1,48 @@
 ---
 title: "Interview eval template"
-description: "ReclIA-style: AI notes visible only to evaluators (PH-120)."
+description: "Candidate and evaluators share one room; AI analysis posts with visibility role:evaluator so the candidate never sees it."
 ---
 
 # Interview eval template
 
-Candidate and evaluators share one live room. AI analysis stays on `role:evaluator` messages.
+Candidate and evaluators share one live room. Questions are public messages. AI analysis goes out with `visibility: "role:evaluator"`, so the candidate's timeline never includes it.
+
+Prerequisites: a Worker URL, a member JWT for the posting agent/user, and evaluators added to the room with the `evaluator` role.
 
 ## Setup
 
-1. Create room `interview-{candidateId}`.
-2. Add candidate as `member` or `guest`.
-3. Add evaluators and AI agent with `room_members.role = evaluator`.
+1. Create room `interview-candidate-42`.
+2. Add the candidate as `member` (or guest, if your flow allows).
+3. Add each evaluator and the AI agent; set their room role to `evaluator` (dashboard room members, or your provisioning API).
 
-## Agent posts evaluator-only notes
+## Post evaluator-only notes
 
 ```ts
-await client.createMessage(roomId, analysis, {
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: WORKER_URL, userId: "eval-agent", token: MEMBER_JWT });
+
+// visibility is the 6th argument (options), not the 3rd (replyTo)
+await client.createMessage(roomId, analysis, null, undefined, undefined, {
   visibility: "role:evaluator",
 });
 ```
 
-## Candidate view
+REST equivalent:
 
-Candidate JWT timeline shows public questions only. Evaluator dashboard shows public plus role-scoped notes.
+```bash
+curl -X POST "$WORKER_URL/messages" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{ "roomId": "interview-candidate-42", "content": "Strong on system design; weak on failure modes.", "visibility": "role:evaluator" }'
+```
+
+## What each side sees
+
+- Candidate JWT: public questions and answers only. Role-scoped messages are filtered server-side; they are not sent and then hidden.
+- Evaluator dashboard: public timeline plus `role:evaluator` notes.
+- The agent can read the public thread to draft analysis. Keep secrets and scores out of public messages: anything the candidate can see will be seen.
 
 ## Docs
 
-[Role-scoped visibility](/docs/guides/role-scoped-visibility) · [Room as MCP server](/docs/guides/room-as-mcp-server) for external Claude evaluator.
+[Role-scoped visibility](/docs/guides/role-scoped-visibility) · [Room as MCP server](/docs/guides/room-as-mcp-server) for an external evaluator agent.

@@ -3,6 +3,35 @@ import { isValidId } from "./valid-ids.js";
 /** Fixed-length dummy key so unknown-project verification runs comparable crypto work (timing mitigation). */
 const JWT_DUMMY_KEY_BYTES = new Uint8Array(32);
 
+/**
+ * Per-isolate cache of the project_secrets row, keyed by the DB binding then
+ * project id. Short TTL so a rotated secret takes effect quickly; misses are
+ * never cached (unknown project keeps the same timing path as today).
+ */
+const PROJECT_SECRETS_TTL_MS = 30_000;
+const projectSecretsCache = new WeakMap();
+
+function cachedProjectSecretsRow(env, projectId) {
+  const entries = projectSecretsCache.get(env.DB);
+  const hit = entries?.get(projectId);
+  if (!hit) return undefined;
+  if (hit.expiresAt <= Date.now()) {
+    entries.delete(projectId);
+    return undefined;
+  }
+  return hit.row;
+}
+
+function cacheProjectSecretsRow(env, projectId, row) {
+  let entries = projectSecretsCache.get(env.DB);
+  if (!entries) {
+    entries = new Map();
+    projectSecretsCache.set(env.DB, entries);
+  }
+  if (entries.size >= 1000) entries.delete(entries.keys().next().value);
+  entries.set(projectId, { row, expiresAt: Date.now() + PROJECT_SECRETS_TTL_MS });
+}
+
 async function importHmacKey(secretBytes) {
   return crypto.subtle.importKey(
     "raw",
@@ -112,11 +141,15 @@ export async function verifyJwtAndGetContext(request, env, opts = {}) {
     }
   }
 
-  const row = await env.DB.prepare(
-    "SELECT jwt_secret, jwt_secret_previous, jwt_secret_previous_expires_at FROM project_secrets WHERE project_id = ?"
-  )
-    .bind(projectId)
-    .first();
+  let row = cachedProjectSecretsRow(env, projectId);
+  if (row === undefined) {
+    row = await env.DB.prepare(
+      "SELECT jwt_secret, jwt_secret_previous, jwt_secret_previous_expires_at FROM project_secrets WHERE project_id = ?"
+    )
+      .bind(projectId)
+      .first();
+    if (row) cacheProjectSecretsRow(env, projectId, row);
+  }
 
   const hasStoredSecret =
     row &&

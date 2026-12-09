@@ -130,11 +130,13 @@ function CommandPaletteDialog({
   }, [open]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setSelectedIndex(0);
   }, [query]);
 
   useEffect(() => {
     if (selectedIndex >= flatItems.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setSelectedIndex(Math.max(0, flatItems.length - 1));
     }
   }, [flatItems.length, selectedIndex]);

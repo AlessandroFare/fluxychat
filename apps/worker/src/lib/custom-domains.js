@@ -97,6 +97,37 @@ export async function lookupActiveCustomDomain(env, hostname) {
   return row ? mapCustomDomainRow(row) : null;
 }
 
+/** Per-isolate cache TTL: custom-domain edits may take this long to be seen. */
+export const CUSTOM_DOMAIN_LOOKUP_TTL_MS = 30_000;
+const hostLookupCache = new Map();
+
+export function clearCustomDomainLookupCache() {
+  hostLookupCache.clear();
+}
+
+/**
+ * Same lookup as `lookupActiveCustomDomain`, cached per isolate for a short
+ * TTL so a hot request path does not hit D1 on every request.
+ * @param {*} env
+ * @param {string} hostname
+ * @param {number} [now]
+ */
+export async function lookupActiveCustomDomainCached(env, hostname, now = Date.now()) {
+  const h = normalizeHostname(hostname);
+  if (!h) return null;
+  const cached = hostLookupCache.get(h);
+  if (cached && cached.expiresAt > now) return cached.value;
+
+  const value = await lookupActiveCustomDomain(env, h);
+  if (hostLookupCache.size >= 1000) {
+    for (const [key, entry] of hostLookupCache) {
+      if (entry.expiresAt <= now) hostLookupCache.delete(key);
+    }
+  }
+  hostLookupCache.set(h, { value, expiresAt: now + CUSTOM_DOMAIN_LOOKUP_TTL_MS });
+  return value;
+}
+
 /**
  * @param {*} env
  * @param {string} hostname

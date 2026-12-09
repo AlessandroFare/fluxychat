@@ -19,6 +19,7 @@ export default function WebTransportPage() {
     const wt = createWebTransportAdapter();
     const adaptive = createAdaptiveTransport({ initialTransport: "webtransport" });
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setNegotiation(wt.negotiate());
     setHealth(adaptive.getHealth());
     setAvailable(adaptive.getAvailableTransports());

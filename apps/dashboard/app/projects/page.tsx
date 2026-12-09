@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ChevronRight,
   FolderOpen,
@@ -100,6 +101,7 @@ export default function ProjectsPage() {
   }, []);
 
   const selectedIdRef = useRef(selectedId);
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref synced during render by design
   selectedIdRef.current = selectedId;
 
   const selectProject = useCallback((project: Project) => {
@@ -139,11 +141,13 @@ export default function ProjectsPage() {
   }, [adminJwt, authHeader, selectProject]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 
   useEffect(() => {
     if (activeProject?.id && projects.some((p) => p.id === activeProject.id)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setSelectedId(activeProject.id);
       syncPlanFormFromProject(
         projects.find((p) => p.id === activeProject.id) ?? activeProject,
@@ -559,9 +563,9 @@ export default function ProjectsPage() {
                   </a>
                   . This form is an operator override for self-hosted or dev tenants. It does not charge a card.
                   Compare tiers on{" "}
-                  <a href="/#pricing" className="font-medium text-primary underline-offset-2 hover:underline">
+                  <Link href="/#pricing" className="font-medium text-primary underline-offset-2 hover:underline">
                     pricing
-                  </a>
+                  </Link>
                   .
                 </p>
                 <div className="sm:col-span-2 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm text-muted-foreground">

@@ -31,6 +31,7 @@ function CliAuthRedirect() {
     }
 
     if (!isAllowedCliRedirectUri(redirectUri)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setError("redirect_uri must be http://localhost or http://127.0.0.1");
       return;
     }
@@ -82,6 +83,7 @@ export default function CliAuthPage() {
   const [redirectUri, setRedirectUri] = useState("");
   const clerkOn = isClerkClientConfigured();
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads a browser-only value after mount (hydration); no SSR-safe initializer exists
     setRedirectUri(new URLSearchParams(window.location.search).get("redirect_uri")?.trim() || "");
   }, []);
   const afterSignIn = redirectUri

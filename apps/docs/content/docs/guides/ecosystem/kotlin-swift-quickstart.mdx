@@ -1,66 +1,53 @@
 ---
 title: Kotlin and Swift quickstart
-description: Native mobile REST clients for FluxyChat on Android (Kotlin) and iOS/macOS (Swift).
+description: Use the active Kotlin Multiplatform client (packages/sdk-kmp) for Android and iOS. The kotlin-sdk and swift-sdk folders are legacy REST starters.
 ---
 
-FluxyChat ships starter native SDKs for teams that do not use React Native or Flutter:
+Pick the Kotlin Multiplatform client for new native work. It is the package [Status and limits](/docs/learn/status-and-limits) tracks as source in this repo, with publish via `sdk-v*` tags.
 
 | Platform | Package | Status |
 |----------|---------|--------|
-| Android / JVM | `packages/kotlin-sdk` | REST: list/send messages, list rooms |
-| iOS / macOS | `packages/swift-sdk` | REST via async/await |
-| Flutter | `@fluxy-chat/flutter-sdk` | Full client + WS |
-| React Native | `@fluxy-chat/react-native-sdk` | Hooks + reconnect |
+| Android / iOS / JVM | `packages/sdk-kmp` (`com.fluxychat:shared`) | **Active** — Ktor WebSocket, same protocol as `@fluxy-chat/sdk`. See [Kotlin Multiplatform](/docs/integrations/kotlin-multiplatform) |
+| Android | `packages/kotlin-sdk` | Legacy REST starter (list/send messages, list rooms). Not the supported path |
+| iOS / macOS | `packages/swift-sdk` | Legacy REST starter (async/await). Not the supported path |
+| Flutter | `packages/flutter-sdk` | Source in this repo. Not published to pub.dev |
+| React Native | `@fluxy-chat/react-native-sdk` | Published npm package, hooks + reconnect. See [React Native quickstart](/docs/guides/ecosystem/react-native-quickstart) |
 
-## Kotlin (Android)
+## Kotlin Multiplatform (active)
+
+Prerequisites: JDK 17+, a Worker URL, and a member JWT minted on your backend.
+
+```bash
+cd packages/sdk-kmp
+gradle :shared:jvmTest
+gradle :shared:compileDebugKotlinAndroid
+```
 
 ```kotlin
-val client = FluxyChatClient(
-    FluxyChatConfig(
-        apiUrl = "https://your-worker.workers.dev",
-        wsUrl = "wss://your-worker.workers.dev",
-        projectId = "proj_id",
-        token = jwt,
-    ),
+val config = FluxyChatConfig(
+    apiUrl = "https://api.example.com",
+    wsUrl = FluxyChatConfig.wsUrlFromApi("https://api.example.com"),
+    projectId = "your-project-uuid",
+    token = memberJwt,
 )
-client.sendMessage("room-1", "Hello")
+val client = FluxyChatClient(config)
+client.connectRoom("general")
+client.sendMessage("general", "Hello from KMP")
 ```
 
-See [`packages/kotlin-sdk/README.md`](https://github.com/AlessandroFare/fluxychat/blob/main/packages/kotlin-sdk/README.md).
+Publish setup (Sonatype, GPG, GitHub secrets): [Maven Central publish](/docs/integrations/maven-central-publish). Coordinates are `com.fluxychat:shared`; the iOS XCFramework zip attaches to GitHub Releases on each `sdk-v*` tag.
 
-## Swift (iOS)
+## Legacy starters
 
-```swift
-let client = FluxyChatClient(config: FluxyChatConfig(
-    apiUrl: "https://your-worker.workers.dev",
-    wsUrl: "wss://your-worker.workers.dev",
-    projectId: "proj_id",
-    token: jwt
-))
-let data = try await client.sendMessage(roomId: "room-1", content: "Hello")
-```
-
-Run `swift test` in `packages/swift-sdk`.
-
-## WebSocket
-
-```kotlin
-client.connectRoom("room-1", listener)
-client.webSocket.sendMessage("Hello")
-```
-
-```swift
-client.connectRoom("room-1", listener: listener)
-try await client.webSocket.sendMessage("Hello")
-```
-
-Frames match `@fluxy-chat/protocol` (`message`, `typing`, `ping`, `pong`, …).
+`packages/kotlin-sdk` and `packages/swift-sdk` remain in the repo as REST-only starters. They do not cover the room WebSocket lifecycle the KMP client implements, so do not build new features against their listener shapes. If you forked one already, migrate the client, not the protocol: frames match `@fluxy-chat/protocol` (`message`, `typing`, `ping`, `pong`, …) on either path.
 
 ## Import legacy history
 
-Admin migration: [Migrate from Pusher](/docs/guides/migrate-from-pusher) + `pnpm import-chat-history`.
+Admin migration: [Migrate from Pusher](/docs/guides/migrate-from-pusher) plus `pnpm import-chat-history`.
 
 ## See also
 
+- [Kotlin Multiplatform](/docs/integrations/kotlin-multiplatform) — layout and publish flow
 - [React Native quickstart](/docs/guides/ecosystem/react-native-quickstart)
+- [Python and Go source clients](/docs/guides/ecosystem/python-go-source-clients)
 - [Contributing](/docs/guides/ecosystem/contributing) (monorepo setup)

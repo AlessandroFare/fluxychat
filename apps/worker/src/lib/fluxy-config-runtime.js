@@ -67,11 +67,11 @@ export async function runFluxyRoomAuthz(roomId, auth, extras = {}) {
 
   const row = await loadProjectPublishConfig(extras.env, auth?.projectId);
   const overlayConfig = hostedRoomsAsConfig(row);
-  if (!overlayConfig) return fileResult;
+  if (!overlayConfig) return { ...fileResult, publishConfigRow: row ?? null };
 
   const overlayRoom = resolveRoomConfig(overlayConfig, roomId);
   if (overlayRoom.anonymous === false && anonymous) {
-    return { action: "block", reason: "Sign in to join this room." };
+    return { action: "block", reason: "Sign in to join this room.", publishConfigRow: row ?? null };
   }
 
   return {
@@ -80,6 +80,7 @@ export async function runFluxyRoomAuthz(roomId, auth, extras = {}) {
       ...fileResult.capabilities,
       ...(overlayRoom.capabilities ?? {}),
     },
+    publishConfigRow: row ?? null,
   };
 }
 
@@ -101,7 +102,11 @@ export async function runFluxyPublishPipeline(roomId, auth, content, extras = {}
   const projectId = auth?.projectId;
   if (!env?.DB || !projectId) return fileResult;
 
-  const row = await loadProjectPublishConfig(env, projectId);
+  // Reuse the row the caller already loaded (e.g. from runFluxyRoomAuthz).
+  const row =
+    extras.publishConfigRow !== undefined
+      ? extras.publishConfigRow
+      : await loadProjectPublishConfig(env, projectId);
   if (!row) return fileResult;
 
   const overlayConfig = hostedRoomsAsConfig(row);

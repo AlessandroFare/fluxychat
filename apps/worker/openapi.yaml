@@ -2884,39 +2884,6 @@ paths:
                           type: string
                           format: date-time
 
-  /search/messages:
-    get:
-      summary: Search messages
-      parameters:
-        - name: q
-          in: query
-          required: true
-          schema:
-            type: string
-        - name: roomId
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: limit
-          in: query
-          required: false
-          schema:
-            type: integer
-            default: 50
-      responses:
-        "200":
-          description: Search results
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  messages:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/Message"
-
   /search/conversations:
     get:
       summary: Search conversations
@@ -3725,6 +3692,139 @@ paths:
                     items:
                       type: object
 
+  /ag-ui/run:
+    post:
+      summary: Run an agent from an AG-UI RunAgentInput and stream AG-UI events
+      description: |
+        Accepts an AG-UI `RunAgentInput` and answers `text/event-stream`: one JSON
+        AG-UI event per `data:` frame, with no `[DONE]` terminator.
+        `forwardedProps.roomId` selects the room (default: `threadId`) and
+        `forwardedProps.agentId` selects the agent. The stream starts with
+        `RUN_STARTED` and a `STATE_SNAPSHOT`, carries `TEXT_MESSAGE_*`,
+        `TOOL_CALL_*`, `MESSAGES_SNAPSHOT`, `STATE_DELTA`, `ACTIVITY_*` and
+        `CUSTOM` events, and ends with a final state update plus
+        `RUN_FINISHED` or `RUN_ERROR`. `system`/`developer` messages from the
+        client are rejected.
+
+        The state document is `{ run, room, extensions }`: `run` is this run's
+        metadata, `room` is the room derived state (late-joiner JSON, 16 KiB)
+        and `extensions` are room extension snapshots. After the initial
+        `STATE_SNAPSHOT`, changes arrive as `STATE_DELTA` (RFC 6902 JSON Patch)
+        with a fresh snapshot at least every 30 minutes or 50 deltas. Room
+        history arrives once as `MESSAGES_SNAPSHOT`; the agent plan as
+        `ACTIVITY_SNAPSHOT`; A2UI surfaces as `CUSTOM { name: "a2ui" }`.
+
+        `state` is prompt context by default, appended to the user turn (never a
+        system message). With `forwardedProps.writeState: true` it is instead
+        merged (RFC 7386, `null` deletes a key) into the shared room derived
+        state: only an authenticated room member (guest-only tokens are
+        refused), at most 16 KiB after the merge and 30 writes/minute per
+        user/room. `context[]` entries always become non-privileged prompt
+        context.
+
+        `tools` are client tools: the model may call them, the server never
+        executes them, and the run ends with
+        `RUN_FINISHED { outcome: { type: "interrupt", interrupts: [...] } }`.
+        The client executes the tool and calls this endpoint again with the
+        same thread, a new `runId`, a `tool` message carrying `toolCallId`, and
+        `resume: [{ interruptId, status, payload }]`. A HITL approval also
+        becomes an interrupt; resuming it goes through the existing approval
+        decision (current approver, maker-checker, then the AI action policy),
+        never around it. Every open interrupt of the run must be present in
+        `resume` (AG-UI rule 3).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [threadId, messages]
+              properties:
+                threadId:
+                  type: string
+                runId:
+                  type: string
+                  description: Optional caller-chosen run id; must be unique in the project.
+                messages:
+                  type: array
+                  description: AG-UI messages. `tool` messages feed a resume.
+                  items:
+                    type: object
+                tools:
+                  type: array
+                  description: Client tools (schema only, executed by the caller).
+                  items:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                      description:
+                        type: string
+                      parameters:
+                        type: object
+                state:
+                  type: object
+                  nullable: true
+                  description: >
+                    Prompt context by default. With forwardedProps.writeState=true it
+                    is merged into the shared room derived state instead (RFC 7386
+                    merge patch, 16 KiB, 30 writes/min).
+                context:
+                  type: array
+                  description: Non-privileged context entries appended to the user turn.
+                  items:
+                    type: object
+                forwardedProps:
+                  type: object
+                  properties:
+                    roomId:
+                      type: string
+                    agentId:
+                      type: string
+                    writeState:
+                      type: boolean
+                      description: >
+                        Explicit opt-in to write `state` into the shared room state.
+                        Requires an authenticated room member; guest-only tokens
+                        are refused.
+                resume:
+                  type: array
+                  description: Answers to the interrupts of the interrupted run.
+                  items:
+                    type: object
+                    required: [interruptId, status]
+                    properties:
+                      interruptId:
+                        type: string
+                      status:
+                        type: string
+                        enum: [resolved, cancelled]
+                      payload:
+                        description: "Tool result, or a decision object for an approval interrupt: {decision: approve|deny, note?}."
+      responses:
+        "200":
+          description: AG-UI event stream (may end with an interrupt outcome)
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        "400":
+          description: Invalid RunAgentInput, system/developer message, incomplete resume set, invalid resume payload, or invalid/oversized state
+        "401":
+          description: Unauthorized
+        "403":
+          description: No access to the room, guest token attempting a state write, or the caller is not the current approver
+        "404":
+          description: Unknown interrupt id
+        "409":
+          description: runId already exists, interrupt expired or already resolved with another payload
+        "429":
+          description: Room state write rate limit exceeded (30/min per user and room)
+        "502":
+          description: Room event stream unavailable
+
   /ag-ui/join:
     post:
       summary: Join the AG-UI surface for a room
@@ -3753,6 +3853,8 @@ paths:
                     type: boolean
                   roomId:
                     type: string
+                  runUrl:
+                    type: string
                   eventsUrl:
                     type: string
                   runEventsUrl:
@@ -3769,7 +3871,8 @@ paths:
       summary: Read the latest agent run of a room as AG-UI events
       description: |
         Join surface for LangGraph / CrewAI / Pydantic AI style clients. Replays the
-        room's latest durable run (partial text, tool calls, terminal status).
+        room's latest durable run (partial text, tool calls, terminal status) as
+        conformant AG-UI events.
       security:
         - bearerAuth: []
       parameters:
@@ -3808,9 +3911,10 @@ paths:
     get:
       summary: Read or stream one agent run as AG-UI events
       description: |
-        Run-addressed replay. Without `stream=1` returns the full event list and the
+        Run-addressed events. Without `stream=1` returns the full event list and the
         durable run snapshot. With `stream=1` returns `text/event-stream`, one JSON
-        AG-UI event per `data:` frame, terminated by `data: [DONE]`.
+        AG-UI event per `data:` frame (no `[DONE]` terminator); a run that is still
+        running attaches to the live room stream instead of replaying.
       security:
         - bearerAuth: []
       parameters:
@@ -5020,7 +5124,7 @@ paths:
           type: string
     get:
       summary: Server-Sent Events stream for room updates
-      description: Requires `Accept: text/event-stream` and room membership.
+      description: "Requires `Accept: text/event-stream` and room membership."
       security:
         - bearerAuth: []
       parameters:
@@ -5215,7 +5319,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
-          description: Seal status (`{ ok: true, sealed: { reason, crashes, sealedAt } | null }`)
+          description: "Seal status (`{ ok: true, sealed: { reason, crashes, sealedAt } | null }`)"
         "401":
           description: Unauthorized
         "403":
@@ -5227,7 +5331,7 @@ paths:
         - bearerAuth: []
       responses:
         "200":
-          description: Unsealed (`{ ok: true, sealed: null }`)
+          description: "Unsealed (`{ ok: true, sealed: null }`)"
         "401":
           description: Unauthorized
         "403":
@@ -8242,3 +8346,139 @@ paths:
           description: Widget payload
         "404":
           description: not_found
+  /polls:
+    post:
+      summary: Create poll
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Poll created
+  /polls/{pollId}:
+    get:
+      summary: Poll results
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Poll results
+  /polls/{pollId}/vote:
+    post:
+      summary: Vote on poll
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vote recorded
+  /polls/{pollId}/close:
+    post:
+      summary: Close poll
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: pollId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Poll closed
+  /forms:
+    post:
+      summary: Create form
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Form created
+  /forms/{formId}:
+    get:
+      summary: Get form results
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: formId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Form results
+  /forms/{formId}/submit:
+    post:
+      summary: Submit form response
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: formId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Response submitted
+  /inbox/agent:
+    get:
+      summary: Agent Inbox
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Pending agent items for the caller
+  /inbox/agent/{id}:
+    post:
+      summary: Act on an Agent Inbox item
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Action applied
+  /admin/dsa-notices:
+    get:
+      summary: List DSA notices
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: DSA notices
+  /admin/dsa-notices/{id}:
+    patch:
+      summary: Close a DSA notice
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Notice updated
+  /public/dsa-report:
+    post:
+      summary: Public DSA notice
+      responses:
+        "200":
+          description: Report received

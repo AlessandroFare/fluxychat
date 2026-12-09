@@ -33,5 +33,5 @@ Public product docs are published separately at [docs.fluxychat.com](https://doc
 
 ## Related
 
-- [Dashboard integration (repo docs)](../docs/dashboard-integration.md)
+- [Dashboard integration (repo docs)](../../docs/dashboard-integration.md)
 - [Root README](../../README.md)

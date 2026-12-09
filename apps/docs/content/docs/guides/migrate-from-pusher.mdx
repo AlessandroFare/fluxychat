@@ -145,7 +145,7 @@ Re-point your backend URL in dashboard **Webhooks** and verify HMAC signature wi
 
 - [ ] Private/presence → room types + WS presence
 - [ ] Client events → `client-*` WS events (rate-limited)
-- [ ] Encrypted channels → room E2E (`e2eEnabled` + `/e2e-key`)
+- [ ] Encrypted channels → room envelope encryption (`e2eEnabled` + `/e2e-key`) — server-distributed key, not equivalent to Pusher encrypted channels (see [Pusher Channels parity](/docs/reference/pusher-channels-parity))
 - [ ] User notifications → user channel + `useInbox`
 - [ ] Push → Web push (VAPID) or mobile SDK
 

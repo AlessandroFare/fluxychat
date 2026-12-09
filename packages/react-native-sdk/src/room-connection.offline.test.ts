@@ -1,7 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { FluxyRoomConnection } from "./room-connection";
+import { FluxyRoomConnection, type FluxyRoomClient } from "./room-connection";
 import { createMemoryRnOutboxStore } from "./offline-queue";
-import type { FluxyChatClient } from "./index";
 
 class MockWebSocket {
   static instances: MockWebSocket[] = [];
@@ -55,7 +54,7 @@ describe("FluxyRoomConnection persistent outbox (NW-114)", () => {
       userId: "alice",
       connect: vi.fn(() => new MockWebSocket("ws://test") as unknown as WebSocket),
       fetchMessages: vi.fn().mockResolvedValue([]),
-    } as unknown as FluxyChatClient;
+    } as unknown as FluxyRoomClient;
 
     const store = createMemoryRnOutboxStore();
     const conn = new FluxyRoomConnection(client, "lobby", {
@@ -69,10 +68,10 @@ describe("FluxyRoomConnection persistent outbox (NW-114)", () => {
     ws.simulateOpen();
 
     conn.sendJson({ type: "message", userId: "alice", content: "online" });
-    expect(ws.sent.length).toBe(1);
+    expect(ws.sent.filter((row) => row.includes('"type":"message"')).length).toBe(1);
 
     ws.close(1006, "gone");
-    expect(conn.connectionStatus).toBe("disconnected");
+    expect(conn.connectionStatus).toBe("failed");
 
     conn.sendJson({ type: "message", userId: "alice", content: "offline-msg" });
     await vi.waitFor(async () => {

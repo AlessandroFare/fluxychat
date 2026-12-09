@@ -25,11 +25,45 @@ export interface AgUiJoinResult {
   runEventsUrl: string;
 }
 
+/** One entry of RunAgentInput.resume (AG-UI interrupts). */
+export interface AgUiResumeEntry {
+  interruptId: string;
+  status: "resolved" | "cancelled";
+  payload?: unknown;
+}
+
+/** AG-UI RunAgentInput. tools are client tools; resume answers interrupts. */
+export interface AgUiRunAgentInput {
+  threadId: string;
+  runId?: string;
+  messages: Array<{
+    id?: string;
+    role: string;
+    content: unknown;
+    toolCallId?: string;
+    [key: string]: unknown;
+  }>;
+  tools?: Array<Record<string, unknown>>;
+  state?: Record<string, unknown> | null;
+  context?: Array<Record<string, unknown>>;
+  forwardedProps?: Record<string, unknown>;
+  resume?: AgUiResumeEntry[];
+  [key: string]: unknown;
+}
+
 export interface WorkerAgUiClient {
   joinRoom(roomId: string): Promise<AgUiJoinResult>;
   getRoomEvents(roomId: string): Promise<AgUiEventsResult>;
   getRunEvents(runId: string): Promise<AgUiEventsResult>;
   streamRunEvents(runId: string, options?: { signal?: AbortSignal }): AsyncGenerator<AgUiStreamEvent>;
+  runAgent(
+    input: AgUiRunAgentInput,
+    options?: { signal?: AbortSignal },
+  ): AsyncGenerator<AgUiStreamEvent>;
+  resumeRun(
+    input: AgUiRunAgentInput & { resume: AgUiResumeEntry[] },
+    options?: { signal?: AbortSignal },
+  ): AsyncGenerator<AgUiStreamEvent>;
 }
 
 async function headers(client: FluxyChatClient): Promise<HeadersInit> {
@@ -42,8 +76,8 @@ function base(client: FluxyChatClient): string {
 }
 
 /**
- * Parse the AG-UI SSE replay used by `/ag-ui/runs/:runId/events?stream=1`.
- * Each frame is one JSON event; `[DONE]` terminates the stream.
+ * Parse an AG-UI SSE stream. Each frame is one JSON event; `[DONE]` is
+ * tolerated (and terminates) for older OpenAI-style replay endpoints.
  */
 export async function* parseAgUiSseStream(
   body: ReadableStream<Uint8Array>,
@@ -75,6 +109,23 @@ export async function* parseAgUiSseStream(
   } finally {
     reader.releaseLock();
   }
+}
+
+async function* postRunAgent(
+  client: FluxyChatClient,
+  input: AgUiRunAgentInput,
+  options?: { signal?: AbortSignal },
+): AsyncGenerator<AgUiStreamEvent> {
+  const res = await fetch(`${base(client)}/ag-ui/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(await headers(client)) },
+    body: JSON.stringify(input),
+    signal: options?.signal,
+  });
+  if (!res.ok || !res.body) {
+    throw new Error(`runAgent failed: ${res.status}`);
+  }
+  yield* parseAgUiSseStream(res.body);
 }
 
 export function createWorkerAgUiClient(client: FluxyChatClient): WorkerAgUiClient {
@@ -120,6 +171,17 @@ export function createWorkerAgUiClient(client: FluxyChatClient): WorkerAgUiClien
         throw new Error(`streamRunEvents failed: ${res.status}`);
       }
       yield* parseAgUiSseStream(res.body);
+    },
+
+    async *runAgent(input, options) {
+      yield* postRunAgent(client, input, options);
+    },
+
+    async *resumeRun(input, options) {
+      if (!Array.isArray(input.resume) || input.resume.length === 0) {
+        throw new Error("resumeRun requires at least one resume entry");
+      }
+      yield* postRunAgent(client, input, options);
     },
   };
 }

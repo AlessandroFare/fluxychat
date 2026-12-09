@@ -20,4 +20,21 @@ describe("AgentRunStatus", () => {
     expect(screen.getByTestId("agent-tool-calls")).toBeInTheDocument();
     expect(screen.getByText("search_docs")).toBeInTheDocument();
   });
+
+  it("shows a human summary by default and keeps raw provider detail in closed details", () => {
+    const raw = "OpenAI API error 404: model 'deepseek-v4-flash-free' does not exist";
+    const { container } = render(
+      <AgentRunStatus run={{ id: "run-2", status: "failed", error: raw }} />,
+    );
+    expect(screen.getByText(/Agent unavailable right now/)).toBeInTheDocument();
+    expect(screen.getByText(/model isn't available/)).toBeInTheDocument();
+    const details = container.querySelector("details");
+    expect(details).not.toBeNull();
+    expect(details?.open).toBe(false);
+    expect(details?.textContent).toContain(raw);
+    // The raw JSON/provider text is not the visible headline copy.
+    const headline = screen.getByRole("alert");
+    expect(headline.textContent).not.toContain("deepseek");
+    expect(headline.textContent).not.toContain("OpenAI API error");
+  });
 });

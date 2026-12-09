@@ -78,6 +78,7 @@ export class AgentDurableObject {
 
   async persistIdentity({ projectId, agentId, userId }) {
     const next = { projectId, agentId, userId };
+    const changed = [];
     for (const [key, raw] of Object.entries(next)) {
       if (!raw) continue;
       const value = String(raw);
@@ -85,12 +86,15 @@ export class AgentDurableObject {
       // params must match the hydrated identity instead of silently
       // re-pointing the instance at another project/agent/user.
       if (this[key] && this[key] !== value) return false;
-      this[key] = value;
+      if (this[key] !== value) {
+        this[key] = value;
+        changed.push(key);
+      }
     }
     if (!this.state?.storage) return true;
-    if (this.projectId) await this.state.storage.put("projectId", this.projectId);
-    if (this.agentId) await this.state.storage.put("agentId", this.agentId);
-    if (this.userId) await this.state.storage.put("userId", this.userId);
+    // Only write identity values that actually changed; every turn used to
+    // rewrite all three keys.
+    for (const key of changed) await this.state.storage.put(key, this[key]);
     return true;
   }
 
@@ -427,6 +431,8 @@ export class AgentDurableObject {
       traceId: params.traceId || roomId,
       streamHooks,
       attachments: Array.isArray(params.attachments) ? params.attachments : [],
+      runId: params.runId ?? null,
+      agUi: params.agUi && typeof params.agUi === "object" ? params.agUi : null,
     });
     if (this.state?.storage) {
       await this.state.storage.put("checkpoint", {

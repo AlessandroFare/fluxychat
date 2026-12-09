@@ -6,9 +6,18 @@ import {
   sessionTokenFingerprint,
   describeConnectionError,
   type UseChatOptions,
+  type FluxyRoomStoreState,
 } from "@fluxy-chat/sdk";
 
-/** NW-111 — Vue 3 composable mirroring React `useChat`. */
+/**
+ * NW-111 — Vue 3 composable mirroring React `useChat`.
+ *
+ * Exposes the same top-level parity surface as React/Svelte/RN (core plan §4
+ * rows 1-8): full core action signatures (`setTyping` intents are the
+ * wire-valid `composing | away | viewing_thread | idle`, `loadMore()` resolves
+ * to `Promise<boolean>`), plus derived `pendingMessages` / `failedMessages`
+ * and stored `roomReactions`.
+ */
 export function useChat(options: UseChatOptions) {
   const store = createFluxyRoomStore();
   const snapshot = shallowRef(store.getState());
@@ -73,11 +82,33 @@ export function useChat(options: UseChatOptions) {
     connectionErrorInfo,
     online: computed(() => snapshot.value.online),
     typingUsers: computed(() => snapshot.value.typingUsers),
-    sendMessage: (content: string, opts?: Parameters<typeof snapshot.value.sendMessage>[1]) =>
-      snapshot.value.sendMessage(content, opts),
-    invokeAgent: (content: string, opts?: { agentId?: string; replyTo?: number | null }) =>
-      snapshot.value.invokeAgent(content, opts),
-    stopAgentStream: (targetUserId?: string) => snapshot.value.stopAgentStream(targetUserId),
+    pendingMessages: computed(() =>
+      snapshot.value.messages.filter((m) => m.deliveryStatus === "pending"),
+    ),
+    failedMessages: computed(() =>
+      snapshot.value.messages.filter((m) => m.deliveryStatus === "failed"),
+    ),
+    roomReactions: computed(() => snapshot.value.roomReactions),
+    sendMessage: (...args: Parameters<FluxyRoomStoreState["sendMessage"]>) =>
+      snapshot.value.sendMessage(...args),
+    setTyping: (...args: Parameters<FluxyRoomStoreState["setTyping"]>) =>
+      snapshot.value.setTyping(...args),
+    editMessage: (...args: Parameters<FluxyRoomStoreState["editMessage"]>) =>
+      snapshot.value.editMessage(...args),
+    sendReaction: (...args: Parameters<FluxyRoomStoreState["sendReaction"]>) =>
+      snapshot.value.sendReaction(...args),
+    sendRoomReaction: (...args: Parameters<FluxyRoomStoreState["sendRoomReaction"]>) =>
+      snapshot.value.sendRoomReaction(...args),
+    sendReadReceipt: (...args: Parameters<FluxyRoomStoreState["sendReadReceipt"]>) =>
+      snapshot.value.sendReadReceipt(...args),
+    deleteMessage: (...args: Parameters<FluxyRoomStoreState["deleteMessage"]>) =>
+      snapshot.value.deleteMessage(...args),
+    retryMessage: (...args: Parameters<FluxyRoomStoreState["retryMessage"]>) =>
+      snapshot.value.retryMessage(...args),
+    invokeAgent: (...args: Parameters<FluxyRoomStoreState["invokeAgent"]>) =>
+      snapshot.value.invokeAgent(...args),
+    stopAgentStream: (...args: Parameters<FluxyRoomStoreState["stopAgentStream"]>) =>
+      snapshot.value.stopAgentStream(...args),
     store,
   };
 }

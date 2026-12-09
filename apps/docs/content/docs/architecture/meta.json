@@ -2,10 +2,6 @@
   "title": "Architecture",
   "icon": "Landmark",
   "pages": [
-    "index",
-    "platform-expansion-layer",
-    "response-envelope-extension",
-    "vertical-platform-expansion",
-    "worker-splitting-plan"
+    "index"
   ]
 }

@@ -6,6 +6,7 @@ import { Key, Loader2, Plus, Scan, Trash2 } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { Button, EmptyState, Input, Panel, Section, SkeletonCard, Textarea } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
@@ -44,6 +45,10 @@ export default function DlpSettingsPage() {
   const [rulePattern, setRulePattern] = useState("");
   const [ruleAction, setRuleAction] = useState("redact");
   const [ruleSeverity, setRuleSeverity] = useState("medium");
+
+  const [pendingConfirm, setPendingConfirm] = useState<
+    { kind: "revokeKey"; key: CmkKey } | { kind: "deleteRule"; rule: DlpRule } | null
+  >(null);
 
   const [scanText, setScanText] = useState("Test PCI 4111111111111111 and SSN 123-45-6789");
   const [contentKind, setContentKind] = useState("text");
@@ -253,7 +258,7 @@ export default function DlpSettingsPage() {
                           <Badge variant="secondary" className="text-[9px]">{rule.severity}</Badge>
                         </div>
                       </div>
-                      <Button size="sm" variant="ghost" disabled={busy === rule.id} onClick={() => void handleDeleteRule(rule.id)}>
+                      <Button size="sm" variant="ghost" disabled={busy === rule.id} aria-label={`Delete rule ${rule.name}`} onClick={() => setPendingConfirm({ kind: "deleteRule", rule })}>
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
@@ -314,7 +319,7 @@ export default function DlpSettingsPage() {
                       {key.status === "active" && (
                         <>
                           <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleRotateKey(key.keyId)}>Rotate</Button>
-                          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => void handleRevokeKey(key.keyId)}>Revoke</Button>
+                          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => setPendingConfirm({ kind: "revokeKey", key })}>Revoke</Button>
                         </>
                       )}
                     </div>
@@ -329,6 +334,30 @@ export default function DlpSettingsPage() {
           </p>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(open) => { if (!open) setPendingConfirm(null); }}
+        title={
+          pendingConfirm?.kind === "revokeKey"
+            ? `Revoke CMK key ${pendingConfirm.key.keyId}?`
+            : pendingConfirm
+              ? `Delete rule “${pendingConfirm.rule.name}”?`
+              : ""
+        }
+        description={
+          pendingConfirm?.kind === "revokeKey"
+            ? "Rooms encrypted with this key will no longer be readable. The key cannot be restored — rotate to a new key first if you still need encryption. This cannot be undone."
+            : "This DLP rule stops applying immediately. Built-in patterns still apply."
+        }
+        confirmLabel={pendingConfirm?.kind === "revokeKey" ? "Revoke key" : "Delete rule"}
+        variant="destructive"
+        onConfirm={() => {
+          if (!pendingConfirm) return;
+          if (pendingConfirm.kind === "revokeKey") void handleRevokeKey(pendingConfirm.key.keyId);
+          else void handleDeleteRule(pendingConfirm.rule.id);
+        }}
+      />
     </ConsoleShell>
   );
 }

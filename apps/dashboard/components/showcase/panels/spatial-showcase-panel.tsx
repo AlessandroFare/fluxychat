@@ -29,6 +29,7 @@ export function SpatialShowcasePanel({ session }: { session: ShowcaseSession }) 
 
   React.useEffect(() => {
     if (!lastEvent) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setWsLive(true);
     if (lastEvent.name === "spatial.scene_created") {
       setSceneId(String(lastEvent.data.sceneId ?? sceneId));

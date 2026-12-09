@@ -1,156 +1,115 @@
 ---
-title: "WorkflowAgent — Durable Execution"
-description: "FluxyChat's WorkflowAgent runs long-lived AI agents that survive deploys, restarts, and interruptions. State is persisted to D1/KV, so agents resume exactly where they left off."
+title: "WorkflowAgent — durable steps in the SDK"
+description: "createWorkflowAgent runs a step graph with a persisted WorkflowStore: per-step retry/timeout, pause/resume/cancel, and state you can read back. No WorkflowAgent class and no defineContext in @fluxy-chat/sdk."
 ---
 
-# WorkflowAgent — Durable Execution
+# WorkflowAgent — durable steps in the SDK
 
-FluxyChat's `WorkflowAgent` runs long-lived AI agents that survive deploys, restarts, and interruptions. State is persisted to D1/KV, so agents resume exactly where they left off.
+`@fluxy-chat/sdk` exports a factory, `createWorkflowAgent(options)`, and a `WorkflowStore` interface. There is no `WorkflowAgent` class to construct and no `defineContext` helper. You define steps as data, supply an `executeStep` function that runs one step, and pick a store.
 
-## Overview
+State is saved after every step. With a persistent store (your own D1/KV implementation of `WorkflowStore`), a paused workflow can resume. The bundled `createMemoryWorkflowStore()` keeps state in process memory only, so it is for tests and local scripts.
 
-Standard agent invocations are ephemeral — if the Worker restarts mid-run, the agent's state is lost. `WorkflowAgent` wraps agent execution in a durable layer:
-
-- **State persistence:** Every step, tool call, and intermediate result is saved to D1
-- **Automatic resume:** On restart, the agent picks up from the last completed step
-- **Typed context:** Shared typed context across steps, tools, and calls
-- **Step boundaries:** Each step is atomic — either completes fully or doesn't start
-
-## When to Use
-
-| Scenario | Use WorkflowAgent? |
-|----------|-------------------|
-| Quick Q&A (< 5s) | No — standard invoke is fine |
-| Multi-step research (30s+) | Yes — survives timeouts |
-| Code review with tool calls | Yes — durable tool execution |
-| File processing pipeline | Yes — atomic steps |
-| Scheduled recurring agent | Yes — durable scheduling |
-
-## Basic Usage
+## Basic usage
 
 ```ts
-import { WorkflowAgent } from "@fluxy-chat/sdk";
+import {
+  createWorkflowAgent,
+  createMemoryWorkflowStore,
+  type WorkflowDefinition,
+} from "@fluxy-chat/sdk";
 
-const workflow = new WorkflowAgent({
-  agentId: "research-agent",
-  roomId: "research-room",
-  model: "gpt-4o",
-  tools: messengerPreset,
+const agent = createWorkflowAgent({
+  store: createMemoryWorkflowStore(),
+  executeStep: async (step, state) => {
+    if (step.id === "gather") {
+      // Your code: fetch room messages, call an API, queue a job.
+      return { findings: ["pricing question", "renewal question"] };
+    }
+    if (step.id === "report") {
+      const gathered = state.variables["step.gather"] as { findings: string[] };
+      return `## Findings\n\n${gathered.findings.map((f) => `- ${f}`).join("\n")}`;
+    }
+    throw new Error(`unknown step ${step.id}`);
+  },
 });
 
-// Define steps
-workflow.step("gather", async (ctx) => {
-  const messages = await ctx.searchRoom("pricing discussion");
-  ctx.set("findings", messages);
-});
+const definition: WorkflowDefinition = {
+  id: "research-2026-12-08",
+  steps: [
+    { id: "gather", name: "Gather", type: "tool_call", config: {} },
+    {
+      id: "report",
+      name: "Report",
+      type: "llm_call",
+      config: {},
+      dependsOn: ["gather"],
+      retryPolicy: { maxRetries: 2, backoffMs: 500 },
+      timeoutMs: 30_000,
+    },
+  ],
+  variables: { topic: "pricing" },
+};
 
-workflow.step("analyze", async (ctx) => {
-  const findings = ctx.get("findings");
-  const analysis = await ctx.llm({
-    prompt: `Analyze these messages: ${JSON.stringify(findings)}`,
-  });
-  ctx.set("analysis", analysis);
-});
-
-workflow.step("report", async (ctx) => {
-  const analysis = ctx.get("analysis");
-  await ctx.postMessage(`## Analysis\n\n${analysis}`);
-});
-
-// Run — survives restarts
-const run = await workflow.run({ maxSteps: 10 });
+const state = await agent.execute(definition);
+// state.status === "completed"
+// state.variables["step.report"] holds the report step's return value
 ```
 
-## Typed runtime context
+Step types are `llm_call`, `tool_call`, `human_approval`, `wait`, `condition`, and `parallel`. The runner picks the next step whose `dependsOn` entries are all completed, persists `completedSteps` and `variables["step.<id>"]`, and stops with `status: "failed"` and `state.error` set when a step exhausts its retries.
 
-Define a typed context schema for type-safe data sharing across steps:
+## Passing data between steps
+
+There is no typed-context schema helper. Data flows through `state.variables`:
+
+- Seed values with `definition.variables` or the `input` argument to `execute(definition, input)`. Input wins on key conflicts.
+- Read a finished step's result from `state.variables[\`step.\${step.id}\`]`.
+- Type the values at your own call sites, as in the `gathered` cast above. Nothing checks them for you.
+
+## Pause, resume, cancel, inspect
 
 ```ts
-import { WorkflowAgent, defineContext } from "@fluxy-chat/sdk";
+await agent.pause("research-2026-12-08");
+await agent.resume("research-2026-12-08");
+await agent.cancel("research-2026-12-08");
 
-const ResearchContext = defineContext({
-  findings: { type: "array", required: true },
-  analysis: { type: "string", required: false },
-  confidence: { type: "number", default: 0 },
-});
+const current = await agent.getState("research-2026-12-08");
+// { workflowId, status, currentStepId, completedSteps, variables, createdAt, updatedAt }
 
-const workflow = new WorkflowAgent({
-  context: ResearchContext,
-  // ...
-});
-
-workflow.step("analyze", async (ctx) => {
-  const findings = ctx.get("findings"); // typed as array
-  ctx.set("confidence", 0.85);           // type-checked
-  // ctx.set("typo", "value");           // TypeScript error!
-});
+const running = await agent.listWorkflows({ status: "running", limit: 10 });
 ```
 
-## Durable Execution
+Pitfall: `resume()` needs the workflow definition in the same process instance that called `execute()`. Definitions are kept in an in-memory map, so a fresh process with a persistent store can read state with `getState()` but cannot resume until it re-registers the definition through its own code path. Plan deploys accordingly.
 
-State is persisted after each step completion:
+## Retries and timeouts
 
-```
-Step 1: gather    → ✅ persisted
-Step 2: analyze   → ✅ persisted
-Step 3: report    → 💥 Worker restart
-                  → 🔄 Resume from Step 3 (state from Step 2 is loaded)
-Step 3: report    → ✅ completed
-```
+Both are per step, on the step object:
 
-## Multi-step loop control
+- `retryPolicy: { maxRetries, backoffMs }` — retries with exponential backoff (`backoffMs * 2^attempt`).
+- `timeoutMs` — rejects the step attempt after the budget. Timeout is cooperative: it races your `executeStep` promise, it does not cancel underlying work you started.
 
-Configure stop conditions for agent loops:
+There is no `maxSteps` option on the workflow agent; the step list is finite by construction. For per-run agent loop limits in the Worker, see [Loop control](/docs/guides/loop-control).
+
+## Writing a persistent store
+
+Implement `WorkflowStore` against D1 or KV:
 
 ```ts
-const workflow = new WorkflowAgent({
-  maxSteps: 20,
-  stopWhen: (ctx) => ctx.get("confidence") > 0.9,
-  // or: stopWhen: hasToolCall("final_answer")
-  // or: stopWhen: isStepCount(10)
-  // or: stopWhen: isLoopFinished()
-});
+type WorkflowStore = {
+  save(state: WorkflowState): Promise<void>;
+  get(workflowId: string): Promise<WorkflowState | null>;
+  list(filter?: { status?: WorkflowStatus; limit?: number }): Promise<WorkflowState[]>;
+  delete(workflowId: string): Promise<void>;
+};
 ```
 
-## Tool Execution
+`save` receives a clone of the full state. Persist the whole row keyed by `workflowId`; do not try to diff steps.
 
-Tools called within a workflow are also durable. If a tool call is interrupted:
+## Hooks
 
-1. The tool call is logged in D1 with `status: "pending"`
-2. On resume, the workflow checks for pending tool calls
-3. If the tool is idempotent, it re-executes
-4. If not, it waits for manual resolution
+`onStepComplete(step, state)` and `onWorkflowComplete(state)` run after each persist. Use them to post progress to a room or emit telemetry. Errors they throw propagate into the run, so keep them boring.
 
-## Monitoring
+## See also
 
-Track workflow progress via the DevTools UI or API:
-
-```ts
-const status = await client.getWorkflowStatus(runId);
-// {
-//   step: "analyze",
-//   completedSteps: ["gather"],
-//   pendingSteps: ["analyze", "report"],
-//   startedAt: "2026-07-01T12:00:00Z",
-//   lastCheckpoint: "2026-07-01T12:01:30Z",
-//   context: { findings: [...] }
-// }
-```
-
-## Integration with Cloudflare Workflows
-
-`WorkflowAgent` integrates with Cloudflare Workflows binding for native durable execution:
-
-```ts
-export class FluxyScheduledWorkflow extends Workflow {
-  async run(event, step) {
-    const agent = new WorkflowAgent({ /* ... */ });
-    await agent.runWithWorkflow(step);
-  }
-}
-```
-
-## See Also
-
-- [Stream Resumption Guide](/docs/guides/stream-resumption) — Reconnecting to active AI streams
-- [AI Tool Presets Guide](/docs/guides/ai-tool-presets) — Tool governance for workflow agents
+- [Loop control](/docs/guides/loop-control) — step/tool budgets for Worker agent runs
+- [Stream Resumption](/docs/guides/stream-resumption) — reconnecting to active AI streams
+- [AI Tool Presets](/docs/guides/ai-tool-presets) — tool governance for agents

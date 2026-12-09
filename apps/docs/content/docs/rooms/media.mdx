@@ -3,17 +3,50 @@ title: Share media
 description: Upload to the Worker R2 bucket. Send the attachment on the chat line.
 ---
 
-Files go through the Worker (`uploadFile` / composer `uploadComposerFile`). The object lives in the `ATTACHMENTS` R2 bucket. The chat line stores metadata, not the bytes.
+Files go through the Worker (`POST /upload`). The object lives in the `ATTACHMENTS` R2 bucket. The chat line stores attachment metadata, not the bytes.
+
+Prerequisite: an authenticated client (member JWT) and a room id. Setup is in [Rooms](/docs/rooms).
 
 ```ts
-const client = new FluxyChatClient({ baseUrl: workerUrl, token: memberJwt, userId: "ada" });
-const attachment = await client.uploadFile(file, "image");
-await room.messages.send("see this");
-// useChat sendMessage(content, replyTo, [attachment])
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({
+  baseUrl: workerUrl,
+  token: memberJwt,
+  userId: "ada",
+});
+
+// 1. Upload the file bytes to the Worker.
+const attachment = await client.uploadFile("lobby", file);
+// attachment: { kind, url, name, sizeBytes, contentType }
+
+// 2. Send a message that carries the attachment.
+const message = await client.createMessage("lobby", "see this", null, [attachment]);
 ```
 
-In the UI kit, `ChatWindow` takes `uploadComposerFile`. The composer shows chips for pending files, then sends them with the next message.
+Expected output: `message.attachments[0].url` points at the stored object in your `ATTACHMENTS` bucket, and other room members receive the message with the attachment chip.
 
-Limits: Worker enforces size and type. Do not put secrets in filenames. Treat the stored name as untrusted when you render it.
+In React, the same attachment goes through the store: `sendMessage("see this", null, [attachment])` on `useChat`. In the UI kit, `ChatWindow` takes `uploadComposerFile`. The composer shows chips for pending files, then sends them with the next message.
+
+## Limits and errors
+
+Defaults are per project and can be changed in the project media settings:
+
+| Limit | Default | Range |
+| --- | --- | --- |
+| File size | 10 MiB | 1 KiB – 100 MiB |
+| Attachments per message | 10 | 1 – 20 |
+
+Default allowed content types: JPEG, PNG, GIF, WebP, PDF, plain text, Markdown, JSON, ZIP, WebM/MP3/WAV audio, MP4/WebM video.
+
+| Status | `error` | Meaning |
+| --- | --- | --- |
+| 413 | `file_too_large` | Over the project size limit (response includes `limitBytes`) |
+| 400 | `mime_type_not_allowed`, `empty_file`, `content_type_required` | Type not allowed, or empty/missing type |
+| 422 | `malware_detected` | Rejected by the scan step |
+| 429 | `rate_limited` | Upload rate limit for your IP (30/minute) |
+| 503 | — | Attachment storage (`ATTACHMENTS`) not configured on the Worker |
+
+Do not put secrets in filenames. Treat the stored name as untrusted when you render it; the client truncates names to 255 characters.
 
 Public guest rooms can be write-locked with `PUBLIC_GUEST_READ_ONLY=true`. Hosted is beta; check your plan quota in the dashboard, not this page.

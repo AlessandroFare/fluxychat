@@ -5,6 +5,8 @@ description: Detect PHI and PCI in messages, redact or block sensitive content, 
 
 FluxyChat ships built-in data loss prevention (DLP) for chat content plus admin audit log export for compliance workflows. Use the dashboard **SOC 2** page or the Worker REST APIs below.
 
+> **Checklists are not attestations. No BAA. We do not sell healthcare.** The PHI endpoints below log access and detections inside your project. They do not make a deployment HIPAA-compliant, and FluxyChat signs no BAA. Log PHI only under your own compliance contracts and counsel review. See [Status and limits](/docs/learn/status-and-limits).
+
 ## Happy path (15 minutes)
 
 1. Sign in to the dashboard and paste an **admin JWT** from **Projects**.
@@ -107,9 +109,9 @@ Saved reports are listed on the same page (**Saved reports**): view the markdown
 
 Combine with audit export and DLP scan history (`GET /admin/dlp-integrations/scans`) for a complete auditor handoff.
 
-## HIPAA PHI logging
+## HIPAA PHI logging (registers, not compliance)
 
-For regulated workloads, log PHI access and detections:
+These endpoints record PHI access and detections in your project. Recording them does not satisfy HIPAA safeguards, and there is no FluxyChat BAA behind them (see the note at the top of this page):
 
 - `POST /api/hipaa/phi/access` — access audit trail
 - `POST /api/hipaa/phi/detections` — detection events

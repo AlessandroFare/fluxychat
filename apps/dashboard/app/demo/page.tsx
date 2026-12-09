@@ -9,12 +9,13 @@ import {
   DemoTurnstile,
   isDemoTurnstileEnabled,
 } from "@/components/demo-turnstile";
-import { Loader2, Sparkles, ArrowRight, Bot, MessageSquare, Zap, Shield, Globe, Cpu } from "lucide-react";
+import { Loader2, Sparkles, ArrowRight, Bot, Zap, Shield, Cpu } from "lucide-react";
 import { FluxyChat } from "@/components/chat";
 import { cn } from "@/lib/utils";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { DemoWavesBackground } from "./demo-waves-background";
 import { DemoWorkbench } from "./demo-workbench";
+import { parseMissionParam } from "./missions";
 import { LandingFooter } from "../landing/landing-chrome";
 
 interface DemoSession {
@@ -95,7 +96,7 @@ const SEED_MESSAGES = [
   {
     id: 3,
     userId: "fluxybot",
-    content: "💡 **Tip**: You can ask me to generate images, do deep research, or search the web. Just click the **+** button next to the composer.",
+    content: "💡 Tip: You can ask me to generate images, do deep research, or search the web. Just click the + button next to the composer.",
     createdAt: new Date(Date.now() - 105000).toISOString(),
   },
 ];
@@ -103,39 +104,31 @@ const SEED_MESSAGES = [
 function DemoHeroSection() {
   return (
     <div className="relative border-b border-border">
-      <div className="relative mx-auto max-w-6xl px-4 py-20 sm:px-6">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+      <div className="relative mx-auto max-w-6xl px-4 py-4 sm:px-6 sm:py-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
             <span className="size-1.5 bg-[var(--ring)]" aria-hidden />
             Public playground / guest session
-          </div>
-          <h1 className="font-heading text-[clamp(3rem,6vw,5.4rem)] font-normal leading-[0.95] tracking-[-0.045em] text-foreground">
-            Humans and agents
-            <span className="mt-2 block text-[#c2410c] dark:text-[#ff9a66]">in the same room</span>
-          </h1>
-          <p className="mx-auto max-w-2xl text-balance text-base leading-relaxed text-muted-foreground">
-            Approve a refund call, watch the WebSocket, and copy the useChat snippet. No signup.
-            Simulated demo scenes are labeled.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
-            <span className="flex items-center gap-1.5"><Bot className="size-3.5 text-[var(--ring)]" /> AI Agent</span>
-            <span className="flex items-center gap-1.5"><MessageSquare className="size-3.5 text-[var(--ring)]" /> Real-time Chat</span>
-            <span className="flex items-center gap-1.5"><Zap className="size-3.5 text-[var(--ring)]" /> WebSocket</span>
-            <span className="flex items-center gap-1.5"><Globe className="size-3.5 text-[var(--ring)]" /> Cloudflare Edge</span>
-            <span className="flex items-center gap-1.5"><Shield className="size-3.5 text-[var(--ring)]" /> No Signup</span>
-          </div>
-          <p className="mt-8 max-w-3xl text-xs text-muted-foreground">
-            One demo story: this public room (guest, real Worker),{" "}
-            <Link href="/features/realtime" className="text-brand underline underline-offset-2">
-              Realtime features
-            </Link>{" "}
-            in the console (same SDK, your rooms), and{" "}
-            <Link href="/stream/demo" className="text-brand underline underline-offset-2">
-              Stream studio
-            </Link>{" "}
-            in Labs (seeded stream UI).
-          </p>
+          </span>
+          <span className="rounded-full border border-border px-2 py-0.5 normal-case tracking-normal">
+            Guest playground · simulated scenes labeled SCENE
+          </span>
         </div>
+        <h1 className="mt-2 font-heading text-3xl font-normal leading-tight tracking-[-0.02em] text-foreground sm:text-4xl">
+          Humans and agents{" "}
+          <span className="text-[#c2410c] dark:text-[#ff9a66]">in the same room</span>
+        </h1>
+        <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          No signup. Say hello, ask the agent, approve its first action, drop the connection and
+          replay it — then copy the snippet.
+        </p>
+        <a
+          href="#demo-room"
+          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+        >
+          <Bot className="size-3.5 text-[var(--ring)]" aria-hidden />
+          Ask the agent: summarize this room
+        </a>
       </div>
     </div>
   );
@@ -158,6 +151,7 @@ export default function DemoRoomPage() {
 function DemoRoomPageContent() {
   const searchParams = useSearchParams();
   const roomHint = searchParams.get("room")?.trim() || "demo";
+  const initialMissionId = parseMissionParam(searchParams.get("mission"));
   const workerUrl = getPublicWorkerUrl();
   const [demoStatus, setDemoStatus] = useState<DemoStatus | null>(null);
   const [session, setSession] = useState<DemoSession | null>(null);
@@ -206,12 +200,16 @@ function DemoRoomPageContent() {
         });
         const body = await res.json();
         if (!res.ok) {
-          setError(body.error ?? "Demo not available on this deployment.");
+          // Operator detail stays in the console; visitors only see the
+          // generic message rendered below.
+          console.error("[demo] session request failed", body);
+          setError(body.error ?? "demo_unavailable");
           return;
         }
         setSession(body as DemoSession);
-      } catch {
-        setError("Could not reach the Worker demo endpoint.");
+      } catch (err) {
+        console.error("[demo] session request failed", err);
+        setError("demo_unavailable");
       }
     },
     [workerUrl, roomHint],
@@ -225,11 +223,15 @@ function DemoRoomPageContent() {
       await Promise.resolve();
       if (cancelled || demoStatus === null) return;
       if (!demoStatus.ready) {
-        if (!demoStatus.enabled) {
-          setError("demo_disabled");
-        } else if (!demoStatus.configured) {
-          setError("demo_not_configured");
-        }
+        // Codes only steer the generic visitor message; detail goes to console.
+        console.error("[demo] backend not ready", demoStatus);
+        setError(
+          demoStatus.enabled === false
+            ? "demo_disabled"
+            : demoStatus.configured === false
+              ? "demo_not_configured"
+              : "demo_unavailable",
+        );
         return;
       }
       if (isDemoTurnstileEnabled() || demoStatus.turnstileRequired) return;
@@ -266,7 +268,7 @@ function DemoRoomPageContent() {
       <DemoHeroSection />
 
       {/* Demo Chat Section */}
-      <div className="relative border-b border-border bg-background/70 px-4 py-12 sm:px-6 backdrop-blur-[2px]">
+      <div id="demo-room" className="relative border-b border-border bg-background/70 px-4 py-4 sm:px-6 sm:py-6 backdrop-blur-[2px]">
         <div className="mx-auto max-w-6xl">
           {/* Loading State */}
           {!session && !error && !showFallback && (demoStatus === null || demoStatus.ready) && (
@@ -283,28 +285,34 @@ function DemoRoomPageContent() {
 
           {/* Error State */}
           {error && !showSimulated && (
-            <div className="flex flex-col items-center gap-6 py-16 text-center">
-              <div className="rounded-sm border border-amber-500/25 bg-amber-500/10 p-4">
+            <div className="flex flex-col items-center gap-4 py-8 text-center sm:gap-6 sm:py-16">
+              <div className="rounded-sm border border-amber-500/25 bg-amber-500/10 p-3 sm:p-4">
                 <Bot className="size-8 text-amber-500" />
               </div>
               <div className="max-w-md">
-                <h3 className="text-lg font-semibold text-foreground">Backend Demo Mode</h3>
+                <h3 className="text-lg font-semibold text-foreground">Live demo unavailable</h3>
                 <p className="mt-2 text-sm text-muted-foreground">
-                  {error === "demo_not_configured"
-                    ? "The demo room isn't configured yet. Set DEMO_ROOM_ID and DEMO_API_KEY on the Worker to enable live mode."
-                    : error === "demo_disabled"
-                      ? "The public demo is disabled on this deployment. Set DEMO_ENABLED=true on the Worker to enable it."
-                      : error}
+                  The live playground isn&apos;t available on this deployment right now. Please try
+                  again in a moment — or explore the labeled simulated preview below.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setShowSimulated(true)}
-                className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-              >
-                <Zap className="size-4" />
-                Show Live Demo Preview
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void loadDemoSession()}
+                  className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                >
+                  <Zap className="size-4" />
+                  Try again
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSimulated(true)}
+                  className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                >
+                  Show simulated preview
+                </button>
+              </div>
             </div>
           )}
 
@@ -324,15 +332,22 @@ function DemoRoomPageContent() {
             </div>
           )}
 
-          {/* Demo Chat — Live */}
-          {session?.enabled && !readOnly && client && (
-            <DemoChatShell badge="Live" badgeClass="text-green-400" title="Playground Room">
+          {/* Demo Chat — Live, or read-only guided scene (workbench stays, with
+              backend actions disabled and everything simulated labeled SCENE) */}
+          {session?.enabled && client && (
+            <DemoChatShell
+              badge={readOnly ? "Read only — SCENE" : "Live"}
+              badgeClass={readOnly ? "text-amber-400" : "text-green-400"}
+              title="Playground Room"
+            >
               <DemoWorkbench
                 roomId={session.roomId}
                 userId={session.userId}
                 token={session.token}
                 workerUrl={workerUrl}
                 expiresInSec={session.expiresIn}
+                readOnly={readOnly}
+                initialMissionId={initialMissionId}
               >
                 <FluxyChat
                   roomId={session.roomId}
@@ -348,25 +363,6 @@ function DemoRoomPageContent() {
                   className="min-h-[520px]"
                 />
               </DemoWorkbench>
-            </DemoChatShell>
-          )}
-
-          {/* Demo Chat — Read Only */}
-          {session?.enabled && readOnly && client && (
-            <DemoChatShell badge="Read only" badgeClass="text-amber-400" title="Playground Room">
-              <FluxyChat
-                roomId={session.roomId}
-                agentId={session.agentId ?? ""}
-                agentName={session.agentName ?? "FluxyBot"}
-                agentHandle={session.agentHandle ?? "@assistant"}
-                memberUserId={session.userId}
-                memberJwt={session.token}
-                client={client}
-                variant="demo"
-                coPilotConfirm={false}
-                suggestedPrompts={SUGGESTED_PROMPTS}
-                className="min-h-[520px]"
-              />
             </DemoChatShell>
           )}
 

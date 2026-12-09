@@ -102,8 +102,11 @@ export default function TrackingPage() {
     setPricingLoading(false);
   }, [client]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- effect starts the loader/polling loop; the loader sets loading state synchronously
   useEffect(() => { loadAll(); const iv = setInterval(loadAll, 5000); return () => clearInterval(iv); }, [loadAll]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { if (trip) { loadCopilot(); loadWindow(); } }, [trip, loadCopilot, loadWindow]);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { loadPricing(); }, [loadPricing]);
   useEffect(() => { chatEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 

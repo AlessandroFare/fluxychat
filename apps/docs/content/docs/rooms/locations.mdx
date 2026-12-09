@@ -5,7 +5,13 @@ description: UI locus on presence_patch. GPS is a different event.
 
 A location here is "which slide / which node", not lat/lng.
 
+Prerequisite: an authenticated client and an attached room (see [Rooms](/docs/rooms)). Enter presence first, then set your location.
+
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+const room = client.room("lobby");
 await room.attach();
 await room.presence.enter();
 
@@ -13,14 +19,21 @@ room.locations.subscribe((event) => {
   console.log(event.member.userId, event.currentLocation, event.previousLocation);
 });
 
-await room.locations.set({ surface: "slide", id: "3" });
+room.locations.set({ surface: "slide", id: "3" });
+// or simply: room.locations.set("slide-3");
 
 const self = await room.locations.getSelf();
 const others = await room.locations.getOthers();
 ```
 
+Expected output: `getSelf()` returns your last set location (`{ surface: "slide", id: "3" }` or the string); `getOthers()` maps each other member's user id to their location. Subscribers receive one change event per `presence_patch` that carries a `uiLocation`.
+
+## Location values
+
+`FluxyUiLocation` is `string | { surface: string; id: string }`. Use the object form when your UI has distinct surfaces (slide, node, step); use a plain string for a single flat list of places. Both are carried on `presence_patch` as `uiLocation`.
+
 Wire: `uiLocation` on `presence_patch`. Aliases on the event: `member`, `currentLocation`, `previousLocation` (plus `userId` / `current` / `previous`).
 
 Fleet GPS stays `location_update`. Do not put 60 Hz pointers on `client_event`. Use [cursors](/docs/rooms/cursors).
 
-`useLocations()` is the React hook.
+In React, `useLocations()` reads the bound room (under `FluxyRoomProvider`): it returns the same `set` / `getSelf` / `getOthers` surface plus the latest change, without you holding a `room` reference.

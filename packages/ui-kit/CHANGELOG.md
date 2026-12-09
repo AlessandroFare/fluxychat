@@ -1,5 +1,12 @@
 # @fluxy-chat/ui-kit
 
+## 0.1.13 (2026-12-09)
+
+### Changed
+
+- Peers: @fluxy-chat/sdk@^0.8.0, @fluxy-chat/react@^0.1.13, @fluxy-chat/ui@^0.1.12.
+
+
 ## 0.1.12 (2026-10-23)
 
 ### Changed

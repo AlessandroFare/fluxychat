@@ -1,13 +1,58 @@
 ---
 title: Loop control
-description: Step and tool-call limits for agent runs.
+description: Step, token, time, and tool-call stop conditions for Worker agent runs, with the preset values the runtime actually ships.
 ---
 
-Cap how long an agent may loop so a bad tool call cannot spin forever.
+Loop control caps a room agent run so one bad tool call cannot spin forever. The limits live in agent config, not in an HTTP endpoint. Enforcement happens server-side in the Worker (`apps/worker/src/lib/loop-control.js`, wired in `agent-runtime.js`).
 
-Typical knobs (Worker / agent config):
+## Where the knobs live
 
-- `maxSteps` — model turns in one run
-- `maxToolCalls` — tools the model may invoke
+Two config fields on the agent:
 
-See [Prune messages](/docs/guides/prune-messages) and [Subagents](/docs/guides/subagents).
+- `loopPreset` — `singleStep`, `standard`, `deepResearch`, or `autonomous`. Default `standard`; an unknown value also falls back to `standard`.
+- `loopControl` — per-agent overrides spread over the preset: `maxSteps`, `stopWhenStepCount`, `stopWhenToolCalled` (array of tool names), `stopWhenAllToolsCalled` (array), `maxTotalTokens`, `maxTimeMs`.
+
+```json
+{
+  "loopPreset": "deepResearch",
+  "loopControl": { "maxSteps": 8, "maxTimeMs": 60000 }
+}
+```
+
+Overrides replace preset fields wholesale. Setting `loopControl.stopWhenToolCalled` replaces the preset list; it does not append.
+
+## Preset values (Worker runtime)
+
+| Preset | `maxSteps` | Other stops |
+|--------|-----------|-------------|
+| `singleStep` | 1 | — |
+| `standard` (default) | 10 | `stopWhenToolCalled: ["deleteMessage"]`, `maxTimeMs: 120000` (2 min) |
+| `deepResearch` | 25 | `stopWhenAllToolsCalled: ["fetchMessages", "fetchThread"]`, `maxTimeMs: 300000` (5 min) |
+| `autonomous` | 50 | `maxTimeMs: 600000` (10 min), `maxTotalTokens: 100000` |
+
+## What actually stops a run
+
+The controller evaluates, in order: `maxSteps`, `stopWhenStepCount`, token total, elapsed time, any-of `stopWhenToolCalled`, all-of `stopWhenAllToolsCalled`, then a custom `stopWhen(context)` function (code-only, not JSON config). Stop reasons are logged as `agent_run_loop_stop` with `stopReason` values such as `max_steps_reached`, `time_limit_reached`, `token_limit_reached`, `tool_called:deleteMessage`, and `all_required_tools_called`. Search Worker logs for that event when a run ends early.
+
+## Pitfalls
+
+- **The SDK does not enforce these limits.** `@fluxy-chat/sdk` exports the `LoopControlConfig` type and a `LOOP_PRESETS` constant, but the SDK `createLoopController` throws ("not implemented in SDK - use worker runtime") and the SDK presets value is an empty stub. Configure loop control on the agent; do not call the SDK functions expecting enforcement.
+- **`maxSteps` above 5 does nothing on its own today.** The outer LLM/tool cycle in `agent-runtime.js` is bounded by `MAX_TOOL_ITERATIONS` (5, in `agent-llm.js`). A preset of 25 steps only matters together with the tool/time/token stops, which can still end a run inside those iterations. If you need longer chains, that is a Worker change, not a config value.
+- **First iteration never stops.** The stop check runs from the second iteration on, so `maxSteps: 1` behaves like the `singleStep` intent only after iteration one completes.
+- **Ops runs have a separate budget.** Ops-builder runs use `maxToolCallsPerRun` (default 40 in `ops-policy.js`, clamped per definition), not `loopPreset`. Do not tune one surface expecting the other to change.
+
+## Example: stop a research agent after its tools finish
+
+```json
+{
+  "loopPreset": "standard",
+  "loopControl": {
+    "stopWhenAllToolsCalled": ["fetchMessages", "fetchThread"],
+    "maxTimeMs": 90000
+  }
+}
+```
+
+Expected behavior: the run ends with `all_required_tools_called` once each named tool has been called at least once, or with `time_limit_reached` at 90 seconds, whichever comes first. Verify in Worker logs (`agent_run_loop_stop`).
+
+See [Prune messages](/docs/guides/prune-messages), [Subagents](/docs/guides/subagents), and [WorkflowAgent](/docs/guides/workflow-agent) for SDK-side step graphs.

@@ -1,10 +1,87 @@
 ---
 title: "@fluxy-chat/auth"
-description: Clerk and Auth.js helpers to mint a member JWT. fc_ stays on the server.
+description: Server token routes that mint a FluxyChat member JWT from your existing sign-in.
 ---
 
 # @fluxy-chat/auth
 
-Wraps `createFluxyTokenRoute`. Not a Clerk/Auth.js substitute. `pk_` cannot mint.
+Server-side helpers that turn your app's signed-in user into a FluxyChat member JWT. Each helper returns a route handler: it reads the user id from your auth provider, calls `POST /auth/token` on your Worker with the `X-Fluxy-Api-Key` header (the `fc_…` project key, server only), and forwards the Worker's response.
 
-See [Authentication (JWT)](/docs/guides/auth-jwt).
+```bash
+pnpm add @fluxy-chat/auth
+```
+
+The project API key (`fc_…`) stays on the server. A publishable key (`pk_…`) cannot mint member JWTs — it only opens public guest rooms.
+
+## Providers
+
+| Provider | Route helper | User-id extractor | Session shape read |
+| --- | --- | --- | --- |
+| Clerk | `createClerkFluxyTokenRoute` | `clerkUserIdFromAuth` | `auth()` → `{ userId }` |
+| Auth.js / NextAuth | `createAuthJsFluxyTokenRoute` | `userIdFromAuthJsSession` | `auth()` → `{ user?: { id } }` |
+| Better Auth | `createBetterAuthFluxyTokenRoute` | `userIdFromBetterAuthSession` | same `{ user?: { id } }` shape as Auth.js |
+| Lucia | `createLuciaFluxyTokenRoute` | `userIdFromLuciaUser` | `auth()` → `{ user?: { id } }` (your `getUser()` result) |
+| Supabase | `createSupabaseFluxyTokenRoute` | `userIdFromSupabaseGetUser` | `getUser()` → `{ data: { user } }` |
+| OIDC (Auth0 / WorkOS style) | `createOidcFluxyTokenRoute` | `userIdFromOidcSub` | `auth()` → `{ user?: { sub } }` |
+
+Every route helper takes `FluxyTokenRouteEnv` — `{ workerUrl, apiKey, ttlSeconds?, roles? }` — plus its provider-specific session reader. `roles` defaults to whatever you pass (omit it to send none); when you pass it, the minted JWT carries those role claims. If no user id can be read from the session, the handler returns `401 { "error": "unauthorized" }` and never calls the Worker.
+
+## Example: Clerk (Next.js App Router)
+
+```ts
+// app/api/chat-token/route.ts — server route, runs on your backend
+import { auth } from "@clerk/nextjs/server";
+import { createClerkFluxyTokenRoute } from "@fluxy-chat/auth";
+
+const handler = createClerkFluxyTokenRoute({
+  workerUrl: process.env.NEXT_PUBLIC_FLUXYCHAT_WORKER_URL!,
+  apiKey: process.env.FLUXY_API_KEY!, // fc_… project key, server only
+  roles: ["member"],
+  ttlSeconds: 3600,
+  auth,
+});
+
+export async function POST(request: Request) {
+  return handler(request);
+}
+```
+
+## Example: Supabase
+
+```ts
+import { createClient } from "@supabase/supabase-js";
+import { createSupabaseFluxyTokenRoute } from "@fluxy-chat/auth";
+
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+);
+
+const handler = createSupabaseFluxyTokenRoute({
+  workerUrl: process.env.FLUXY_WORKER_URL!,
+  apiKey: process.env.FLUXY_API_KEY!,
+  roles: ["member"],
+  getUser: () => supabase.auth.getUser(),
+});
+```
+
+Auth.js, Better Auth, Lucia, and OIDC follow the same shape: pass your framework's session reader as `auth` (for Supabase, a `getUser` function). The generic `createFluxyTokenRoute({ workerUrl, apiKey, roles?, ttlSeconds?, getUserId })` covers any other provider — `getUserId(request)` returns the user id string, or `null` to reject with 401.
+
+## Use the token in the browser
+
+Pass the returned `token` to `FluxyRealtimeProvider` as `authTokenProvider`, or point `authTokenProvider` at this route:
+
+```tsx
+<FluxyRealtimeProvider
+  workerUrl={workerUrl}
+  authTokenProvider={async () => {
+    const res = await fetch("/api/chat-token", { method: "POST" });
+    const { token } = await res.json();
+    return token;
+  }}
+>
+  <Room roomId="general" />
+</FluxyRealtimeProvider>
+```
+
+See [Authentication](/docs/rooms/auth) for the full token contract and [Auth JWT guide](/docs/guides/auth-jwt) for the end-to-end flow.

@@ -1,1 +1,1 @@
-export { useChat, type UseChatOptions } from "./use-chat.js";
+export { useChat, type UseChatOptions, type SvelteUseChatResult } from "./use-chat.js";

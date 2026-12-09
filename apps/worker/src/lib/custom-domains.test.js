@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAllowedOriginsList,
+  clearCustomDomainLookupCache,
   getPublicHostConfig,
   isPlatformWorkerHostname,
   listCustomDomainsForProject,
   createCustomDomain,
+  lookupActiveCustomDomainCached,
   updateCustomDomain,
   validateCustomHostname,
 } from "./custom-domains.js";
@@ -82,6 +84,37 @@ describe("custom-domains", () => {
 
     const list = await listCustomDomainsForProject(env, "proj_1");
     expect(list).toHaveLength(1);
+  });
+
+  it("caches active domain lookups per isolate for a short TTL", async () => {
+    clearCustomDomainLookupCache();
+    let queries = 0;
+    const env = {
+      DB: {
+        prepare() {
+          queries += 1;
+          return {
+            bind: () => ({
+              first: async () => ({
+                id: "dom_1",
+                project_id: "proj_1",
+                hostname: "chat.acme.com",
+                status: "active",
+              }),
+            }),
+          };
+        },
+      },
+    };
+
+    const first = await lookupActiveCustomDomainCached(env, "chat.acme.com", 1_000);
+    const second = await lookupActiveCustomDomainCached(env, "chat.acme.com", 2_000);
+    expect(second).toEqual(first);
+    expect(queries).toBe(1);
+
+    await lookupActiveCustomDomainCached(env, "chat.acme.com", 1_000 + 60_000);
+    expect(queries).toBe(2);
+    clearCustomDomainLookupCache();
   });
 });
 

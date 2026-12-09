@@ -32,7 +32,7 @@ Use this one-pager when prospects ask **"Do you support ISO 27001?"** FluxyChat 
 | A.8.15 Logging | Security events | `operational_audit_events`, webhook delivery log |
 | A.8.16 Monitoring activities | Moderation queue | `/moderation`, SLA breaches |
 | A.8.23 Web filtering | Embed allowlist | `project_embed_configs.allowed_origins` |
-| A.8.24 Use of cryptography | TLS + E2E | Edge TLS, room MLS, CMK options |
+| A.8.24 Use of cryptography | TLS + envelope encryption | Edge TLS, server-wrapped room content envelopes (see [room content keys](/docs/guides/security/room-content-keys)), CMK options |
 | A.8.25 Secure development | CI + tests | GitHub Actions, Vitest, security review skill |
 | A.8.26 App security requirements | Input validation | Zod/validation on routes, rate limits |
 | A.8.28 Secure coding | SSRF hardening | `url-ssrf.ts`, safe redirect handling |

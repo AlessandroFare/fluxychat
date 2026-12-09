@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useDashboardSession } from "../components/dashboard-session";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
@@ -72,6 +73,23 @@ interface WebhookRow {
   created_at: string;
 }
 
+function formatDurationWords(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return `${totalSeconds} seconds`;
+  if (totalSeconds < 60) return `${totalSeconds} seconds`;
+  if (totalSeconds % 86400 === 0) return `${totalSeconds / 86400} day${totalSeconds === 86400 ? "" : "s"}`;
+  if (totalSeconds % 3600 === 0) return `${totalSeconds / 3600} hour${totalSeconds === 3600 ? "" : "s"}`;
+  if (totalSeconds % 60 === 0) return `${totalSeconds / 60} minutes`;
+  return `${totalSeconds} seconds`;
+}
+
+const MUTE_DURATION_PRESETS = [
+  { seconds: 300, label: "5 minutes" },
+  { seconds: 3600, label: "1 hour" },
+  { seconds: 86400, label: "24 hours" },
+  { seconds: 604800, label: "7 days" },
+  { seconds: 2592000, label: "30 days" },
+] as const;
+
 async function callAdminEndpoint(
   action: AdminAction,
   body: Record<string, unknown>,
@@ -93,6 +111,7 @@ export default function AdminPage() {
   const [roomId, setRoomId] = useState("");
   const [userId, setUserId] = useState("");
   const [duration, setDuration] = useState(300);
+  const [pendingAction, setPendingAction] = useState<{ action: AdminAction; roomId: string; userId: string } | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const [announcement, setAnnouncement] = useState("");
   const [reports, setReports] = useState<Report[]>([]);
@@ -165,6 +184,18 @@ export default function AdminPage() {
         ...logs,
       ]);
     }
+  };
+
+  // Mute/ban act on hand-typed IDs: always confirm with a readable summary
+  // first. Missing JWT/IDs fall through to runAction, which logs why.
+  const requestAction = (action: AdminAction, overrides?: { roomId?: string; userId?: string }) => {
+    const targetRoomId = overrides?.roomId ?? roomId;
+    const targetUserId = overrides?.userId ?? userId;
+    if (!adminJwt.trim() || !targetRoomId || !targetUserId) {
+      void runAction(action, overrides);
+      return;
+    }
+    setPendingAction({ action, roomId: targetRoomId, userId: targetUserId });
   };
 
   const loadReports = async () => {
@@ -267,10 +298,11 @@ export default function AdminPage() {
   return (
     <ConsoleShell className="max-w-4xl lg:max-w-4xl">
       <ConsolePageHeader
-        title="Moderation"
+        title="Admin — users and announcements"
         description={
           <>
-            Mute, ban, and room announcements. Project:{" "}
+            Mute, ban, reports, announcements, and webhooks. For the flagged-message review queue
+            use <Link href="/moderation" className="underline underline-offset-2">Moderation</Link>. Project:{" "}
             <code>{activeProject?.name || "none selected"}</code>
           </>
         }
@@ -291,27 +323,42 @@ export default function AdminPage() {
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             placeholder="User ID"
+            aria-label="User ID"
           />
+          <p className="text-xs text-muted-foreground">
+            Check the room and user ID in the confirmation before acting.
+          </p>
           <label className="text-xs text-muted-foreground">
-            Mute duration (seconds)
-            <Input
-              type="number"
+            Mute duration
+            <select
+              aria-label="Mute duration"
               value={duration}
-              min={5}
               onChange={(e) => setDuration(Number(e.target.value))}
-              style={{
-                marginLeft: 8,
-                width: 100,
-                padding: "4px 6px",
-              }}
-            />
+              className="ml-2 h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+            >
+              {MUTE_DURATION_PRESETS.map((preset) => (
+                <option key={preset.seconds} value={preset.seconds}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
           </label>
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button onClick={() => runAction("mute")}>Mute</Button>
-          <Button onClick={() => runAction("unmute")}>Unmute</Button>
-          <Button onClick={() => runAction("ban")}>Ban</Button>
-          <Button onClick={() => runAction("unban")}>Unban</Button>
+        <div className="flex flex-col gap-4">
+          <div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Mute</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button onClick={() => requestAction("mute")}>Mute</Button>
+              <Button variant="outline" onClick={() => requestAction("unmute")}>Unmute</Button>
+            </div>
+          </div>
+          <div className="border-t border-border pt-4">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-red-700">Ban</p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <Button variant="destructive" onClick={() => requestAction("ban")}>Ban</Button>
+              <Button variant="outline" onClick={() => requestAction("unban")}>Unban</Button>
+            </div>
+          </div>
         </div>
       </Section>
 
@@ -354,14 +401,15 @@ export default function AdminPage() {
                 <div className="mt-1 flex gap-2">
                   <Button
                     onClick={() => {
-                      void runAction("mute", { roomId: r.room_id, userId: r.user_id });
+                      requestAction("mute", { roomId: r.room_id, userId: r.user_id });
                     }}
                   >
                     Mute user
                   </Button>
                   <Button
+                    variant="destructive"
                     onClick={() => {
-                      void runAction("ban", { roomId: r.room_id, userId: r.user_id });
+                      requestAction("ban", { roomId: r.room_id, userId: r.user_id });
                     }}
                   >
                     Ban user
@@ -642,6 +690,33 @@ export default function AdminPage() {
           ))}
         </div>
       </section>
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        onOpenChange={(open) => { if (!open) setPendingAction(null); }}
+        title={
+          pendingAction
+            ? `${pendingAction.action[0].toUpperCase()}${pendingAction.action.slice(1)} @${pendingAction.userId}?`
+            : ""
+        }
+        description={
+          pendingAction?.action === "ban"
+            ? `@${pendingAction.userId} will be banned from room ${pendingAction.roomId} and cannot write until unbanned.`
+            : pendingAction?.action === "mute"
+              ? `@${pendingAction.userId} cannot write in room ${pendingAction.roomId} for ${formatDurationWords(duration)}.`
+              : pendingAction?.action === "unban"
+                ? `@${pendingAction.userId} will be able to write in room ${pendingAction.roomId} again.`
+                : pendingAction?.action === "unmute"
+                  ? `@${pendingAction.userId} will be able to write in room ${pendingAction.roomId} again.`
+                  : ""
+        }
+        confirmLabel={pendingAction ? `${pendingAction.action[0].toUpperCase()}${pendingAction.action.slice(1)} user` : "Confirm"}
+        variant={pendingAction?.action === "ban" ? "destructive" : "default"}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          void runAction(pendingAction.action, { roomId: pendingAction.roomId, userId: pendingAction.userId });
+        }}
+      />
     </ConsoleShell>
   );
 }
@@ -663,6 +738,7 @@ function WebhookRowCard({
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setUrl(row.url);
     setEvents(row.event_types);
     setSecret("");

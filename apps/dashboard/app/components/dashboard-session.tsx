@@ -157,6 +157,7 @@ export function DashboardSessionProvider({
   useLayoutEffect(() => {
     if (clerkHosted) return;
     scopeRef.current = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setClerkUserId(null);
     const injected =
       process.env.NEXT_PUBLIC_FLUXY_E2E_SELF_HOST === "1"
@@ -171,6 +172,7 @@ export function DashboardSessionProvider({
     if (adminJwt.trim() || memberJwt.trim()) return;
     const stored = loadSessionForScope(null);
     if (stored && (stored.adminJwt?.trim() || stored.memberJwt?.trim())) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       applyStoredSession(stored);
     }
   }, [adminJwt, applyStoredSession, clerkHosted, hasHydrated, memberJwt]);

@@ -6,6 +6,7 @@ import { Loader2, Play, Plus, Scale, Trash2 } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { Button, Input, Panel, Section } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
@@ -37,6 +38,7 @@ export default function AgentDebatePage() {
   const [prompt, setPrompt] = useState("Should we adopt a microservices architecture for our chat platform?");
   const [roleName, setRoleName] = useState("");
   const [rolePrompt, setRolePrompt] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<DebateRole | null>(null);
 
   const load = useCallback(async () => {
     if (!token) {
@@ -61,6 +63,7 @@ export default function AgentDebatePage() {
   }, [token, roomId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 
@@ -181,7 +184,7 @@ export default function AgentDebatePage() {
                       variant="ghost"
                       size="sm"
                       disabled={!!busy}
-                      onClick={() => void handleDeleteRole(role.id)}
+                      onClick={() => setPendingDelete(role)}
                       aria-label={`Delete ${role.roleName}`}
                     >
                       <Trash2 className="h-4 w-4" />
@@ -253,6 +256,16 @@ export default function AgentDebatePage() {
           ) : null}
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={`Delete role “${pendingDelete?.roleName ?? ""}”?`}
+        description="The role is removed from future debates. Past debate sessions are not changed. This cannot be undone."
+        confirmLabel="Delete role"
+        variant="destructive"
+        onConfirm={() => { if (pendingDelete) void handleDeleteRole(pendingDelete.id); }}
+      />
     </ConsoleShell>
   );
 }

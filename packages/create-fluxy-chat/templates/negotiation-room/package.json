@@ -9,8 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fluxy-chat/react": "^0.1.12",
-    "@fluxy-chat/sdk": "^0.7.0",
+    "@fluxy-chat/react": "^0.1.13",
+    "@fluxy-chat/sdk": "^0.8.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "zustand": "^5.0.0"

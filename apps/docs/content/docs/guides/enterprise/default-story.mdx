@@ -1,6 +1,6 @@
 ---
 title: Enterprise default story
-description: Cross-org rooms, quorum, and E2EE attestation are the default enterprise path — not a Cloudflare Agents add-on.
+description: Cross-org rooms, quorum, and signed export are the default enterprise path — not a Cloudflare Agents add-on.
 ---
 
 Cloudflare Agents is an **agent OS** on Durable Objects. FluxyChat is the **room those agents join**. The enterprise default is three product surfaces that Agents will not ship as a multi-tenant kernel.
@@ -24,14 +24,14 @@ Dangerous tools and binding decisions stay on the **same WebSocket** as chat. Th
 
 Guide: [Critical action quorum](/docs/guides/critical-action-quorum).
 
-## 3. E2EE envelope + signed attestation
+## 3. Server-wrapped envelope + signed export
 
 Console: room insights → **Export + sign**.
 
-- Payloads can use the group cipher (`@fluxy-chat/sdk`).
-- The conversation export is a hash chain plus a signature. Verify offline with `verifyAttestation` in the SDK.
+- Payloads can use an optional room envelope. The key is distributed by the server and wrapped at rest, so this is not classic end-to-end encryption: an operator with Worker secrets can unwrap it, and `invokeAgent` runs on plaintext for that turn. See [room content keys](/docs/guides/security/room-content-keys).
+- The conversation export is a hash chain plus a signature. Verify offline with `verifyAttestation` in the SDK. That signature proves the export's integrity; it is not a third-party attestation.
 
-This is **not** MLS. Do not claim MLS.
+This is **not** MLS and not E2EE as [Status and limits](/docs/learn/status-and-limits) uses the term ("Not claimed"). Do not claim MLS or E2EE.
 
 ## 4. Room SQLite recovery
 

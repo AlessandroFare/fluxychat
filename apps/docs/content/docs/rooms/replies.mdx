@@ -1,24 +1,30 @@
 ---
 title: Message replies
-description: parentId on the same messages table. Not comment pins.
+description: Reply with parentId on the same messages table; quote with quotedMessageId.
 ---
 
-A reply is another chat row with `parentId` set to the parent message id. Same room, same socket.
+A reply is another chat row with `parentId` set to the parent message id. Same room, same socket. Comment pins (`useThreads`, `/comment-threads`) use a different table — keep the two apart.
 
-`room.messages.send({ text, replyTo })` sets REST `replyTo` / `parentId` / `threadParentId` (same field). `useChat().sendMessage(content, replyTo)` is the store path.
+Prerequisite: an authenticated client and an attached room (see [Rooms](/docs/rooms)).
 
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: workerUrl, userId: "ada", token: memberJwt });
+const room = client.room("lobby");
+await room.attach();
+
+// Reply in a thread: replyTo sets REST parentId / threadParentId (same field).
 await room.messages.send({ text: "reply", replyTo: 42 });
+
+// Quote: cites message 8 without joining its thread.
+await room.messages.send({ text: "this part", quotedMessageId: 8 });
 ```
 
-`useThread({ roomId, threadParentId: 42 }).sendMessage("reply")` is the same parent id.
+Expected output: the reply appears under message 42 in the thread view and increments that thread's reply count; the quote appears as a normal top-level message carrying a citation to message 8.
 
-Max thread depth is 8. Deeper replies return `thread_depth_exceeded`.
+In React, `useChat().sendMessage(content, replyTo)` is the store path, and `useThread({ roomId, threadParentId: 42 }).sendMessage("reply")` targets the same parent. Thread typing (`room.typing.keystroke(parentId)` / `useThread().setTyping`) does not light the main transcript.
 
-A Stream-style **quote** (`quotedMessageId`) cites a message without setting `parentId`. Use Quote in `ChatWindow`, not Reply.
+Max thread depth is 8. Deeper replies fail with `thread_depth_exceeded` (`ThreadDepthExceededError`, code `blocked`).
 
-Thread typing: `room.typing.keystroke(parentId)` / `useThread().setTyping` — does not light the main transcript.
-
-Canvas pins (`useThreads`, `/comment-threads`) are a different table. Do not mix them with chat replies.
-
-Full page: [Chat reply threads](/docs/core/nested-threads).
+For the thread lens, the room thread registry, inbox thread items, and cursor paging rules, see [Chat reply threads](/docs/core/nested-threads).

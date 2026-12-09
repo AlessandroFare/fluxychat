@@ -2,10 +2,12 @@ import { isGuestOnlyAuth } from "./guest-auth.js";
 import { logInfo } from "./worker-log.js";
 
 export async function isRoomMember(env, projectId, roomId, userId) {
+  // Audit P1: membership must be scoped to the room's project, otherwise a
+  // JWT from tenant B with the same `sub` as a member of tenant A's room passes.
   const row = await env.DB.prepare(
-    "SELECT 1 as ok FROM room_members WHERE room_id = ? AND user_id = ? LIMIT 1"
+    "SELECT 1 as ok FROM room_members rm JOIN rooms r ON r.id = rm.room_id AND r.project_id = ? WHERE rm.room_id = ? AND rm.user_id = ? LIMIT 1"
   )
-    .bind(roomId, userId)
+    .bind(projectId, roomId, userId)
     .first();
   if (row?.ok) return true;
 

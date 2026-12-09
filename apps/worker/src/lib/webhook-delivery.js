@@ -92,7 +92,14 @@ export async function deliverWebhooks(env, projectId, eventType, payload, option
   }
   if (statements.length) {
     await env.DB.batch(statements);
-    await processPendingWebhookDeliveries(env);
+    // Delivery is not part of the caller's critical path: run it under
+    // ctx.waitUntil when the caller has one, otherwise leave the rows queued
+    // for the scheduled flush (every 5 min) instead of blocking the request.
+    const flush = () =>
+      processPendingWebhookDeliveries(env).catch((err) =>
+        logError("webhooks.process_failed", err, { projectId }),
+      );
+    if (typeof options.waitUntil === "function") options.waitUntil(flush());
   }
 }
 

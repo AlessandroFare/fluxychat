@@ -7,7 +7,7 @@ description: "Tool-name-prefixed parts for rendering AI tool results as UI compo
 
 Tool-name-prefixed parts for rendering AI tool results as UI components. Framework-agnostic core with `ComponentRegistry` for mapping tool names to renderers.
 
-AG-UI-shaped stream events map through `createAgUiAdapter` in `@fluxy-chat/sdk` (`packages/sdk/src/ag-ui-adapter.ts`). That is an event bridge, not a CopilotKit / LangGraph host.
+AG-UI-shaped stream events map through `createAgUiAdapter` in `@fluxy-chat/sdk` (`packages/sdk/src/ag-ui-adapter.ts`). The Worker is an AG-UI server endpoint (`POST /ag-ui/run`), so an AG-UI client such as CopilotKit's `HttpAgent` can drive it. CopilotKit's runtime is a separate Node/Next host; it is never deployed inside the Worker.
 
 A LangGraph / CrewAI / Pydantic AI process can **join a room** and read the latest stored run:
 
@@ -21,7 +21,107 @@ curl "$WORKER/ag-ui/events?roomId=deal-1&stream=1" \
   -H "Authorization: Bearer $JWT"
 ```
 
-`/ag-ui/events` replays `agent_runs` as `RUN_STARTED` / `TOOL_CALL_*` / `RUN_FINISHED`. Live tokens still come from the room WebSocket or Agent DO. Python: `FluxyChatClient.join_ag_ui` / `ag_ui_events`.
+`/ag-ui/events` replays `agent_runs` as `RUN_STARTED` / `TOOL_CALL_*` / `RUN_FINISHED`. Live tokens come from `POST /ag-ui/run` (SSE), or from the room WebSocket for the chat UI. Python: `FluxyChatClient.join_ag_ui` / `ag_ui_events`.
+
+`POST /ag-ui/run` runs one agent from a `RunAgentInput` and streams the events live on the same room bus. `tools` in that input are **client tools**: the model can call them, the server never executes them, and the stream ends with `RUN_FINISHED { outcome: { type: "interrupt", interrupts: [...] } }`. Execute the tool in your UI, then call `/ag-ui/run` again with the same `threadId`, a new `runId`, a `tool` message carrying the `toolCallId`, and `resume: [{ interruptId, status: "resolved", payload }]`. A HITL approval is an interrupt too: resuming it goes through the same approval decision (current approver, maker-checker) and the same AI action policy as a normal tool call. All open interrupts of a run must be in the resume set.
+
+Frontend tools and interrupts (`createWorkerAgUiClient` in `@fluxy-chat/sdk`):
+
+```ts
+for await (const event of agUi.runAgent({
+  threadId: roomId,
+  messages: [{ role: "user", content: "Refund order 42" }],
+  tools: [{ name: "confirmRefund", description: "Ask the user", parameters: { type: "object", properties: {} } }],
+  forwardedProps: { agentId, roomId },
+})) {
+  if (event.type === "RUN_FINISHED" && (event.outcome as any)?.type === "interrupt") {
+    const [interrupt] = (event.outcome as any).interrupts;
+    // ...run the client tool, collect the result...
+    for await (const next of agUi.resumeRun({
+      threadId: roomId,
+      runId: crypto.randomUUID(),
+      messages: [
+        { role: "user", content: "Refund order 42" },
+        { role: "tool", toolCallId: interrupt.toolCallId, content: JSON.stringify({ confirmed: true }) },
+      ],
+      resume: [{ interruptId: interrupt.id, status: "resolved", payload: { confirmed: true } }],
+      forwardedProps: { agentId, roomId },
+    })) {
+      // continued run
+    }
+  }
+}
+```
+
+## CopilotKit
+
+CopilotKit is a host around an AG-UI agent, not something the Worker embeds: your CopilotKit runtime (Node/Next, or the React `selfManagedAgents` option) points an `HttpAgent` at the Worker's `/ag-ui/run`.
+
+```tsx
+import { HttpAgent } from "@ag-ui/client";
+import { CopilotKit } from "@copilotkit/react-core/v2";
+
+// The Worker needs its own routing fields on every run: the Fluxy room and
+// the room agent. A thin subclass injects them into forwardedProps.
+class FluxyAgent extends HttpAgent {
+  roomId: string;
+  targetAgentId: string;
+  constructor(config: { url: string; headers?: Record<string, string>; roomId: string; targetAgentId: string }) {
+    const { roomId, targetAgentId, ...http } = config;
+    super(http);
+    this.roomId = roomId;
+    this.targetAgentId = targetAgentId;
+  }
+  run(input: Parameters<HttpAgent["run"]>[0]) {
+    return super.run({
+      ...input,
+      forwardedProps: { ...input.forwardedProps, roomId: this.roomId, agentId: this.targetAgentId },
+    });
+  }
+}
+
+const fluxy = new FluxyAgent({
+  url: `${WORKER_URL}/ag-ui/run`,
+  headers: { Authorization: `Bearer ${jwt}` }, // Fluxy auth is yours to carry
+  roomId: "deal-1",
+  targetAgentId: "support-bot",
+});
+fluxy.threadId = "deal-1"; // one AG-UI thread per Fluxy room
+
+<CopilotKit selfManagedAgents={{ fluxy }}>
+  <YourApp />
+</CopilotKit>;
+```
+
+`selfManagedAgents` is CopilotKit's production option for agents you host and secure yourself; `agents__unsafe_dev_only` is the local-development equivalent. With a CopilotKit runtime instead, register the same agent in its `agents` map (`new CopilotRuntime({ agents: { fluxy } })`) and let the runtime forward `authorization` to the Worker. Fluxy's JWT still authorizes the run: CopilotKit does not replace room access.
+
+## Shared state and generative UI
+
+`POST /ag-ui/run` projects the room's shared state as AG-UI state events, so a generative-UI client can render from one document:
+
+- `MESSAGES_SNAPSHOT` once, from the room history.
+- `STATE_SNAPSHOT` with `{ run, room, extensions }`: `run` is this run's metadata, `room` is the room derived state (late-joiner JSON, 16 KiB) and `extensions` are room extension snapshots.
+- `STATE_DELTA` (RFC 6902 JSON Patch) for every later change, with a fresh snapshot at least every 30 minutes or 50 deltas so a lost delta cannot leave the client stale.
+- `ACTIVITY_SNAPSHOT` for the agent plan (tasks and progress).
+- `CUSTOM { name: "a2ui" }` for A2UI surfaces posted with `POST /rooms/:id/a2ui`.
+
+`RunAgentInput.state` is prompt context by default: it is appended to the user turn, never sent as a system or developer message. Writing it into the shared room state is opt-in and explicit:
+
+```ts
+for await (const event of agUi.runAgent({
+  threadId: roomId,
+  messages: [{ role: "user", content: "advance the turn" }],
+  state: { turn: "grace" }, // merged into the room document
+  context: [{ description: "open file", value: "src/index.ts" }],
+  forwardedProps: { agentId, roomId, writeState: true },
+})) {
+  // STATE_SNAPSHOT / STATE_DELTA / ...
+}
+```
+
+Rules for `writeState: true`: the caller must be an authenticated room member (guest-only tokens are refused), the patch is an RFC 7386 merge (`null` deletes a key, other participants' keys are preserved), the merged document must stay under 16 KiB, and writes are limited to 30 per minute per user and room. The room state is shared by every participant: write only the keys you own. Without `writeState`, `state` never touches the room document.
+
+On the SDK side, `createAgUiAdapter` keeps `state` (applying `STATE_DELTA` with `applyAgUiStateDelta`), `messages`, `activities` and `customEvents` next to the UI parts.
 
 ## Parts
 

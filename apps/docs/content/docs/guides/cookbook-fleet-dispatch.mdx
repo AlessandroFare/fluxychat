@@ -1,15 +1,55 @@
 ---
 title: "Fleet dispatch template"
-description: "SAMU / SafeRide demo using FluxyFleet (PH-124)."
+description: "GPS ingest to a dispatch room: vehicles post positions to /fleet/gps, dispatchers coordinate assignments in a room, risky releases go through quorum."
 ---
 
 # Emergency / fleet dispatch demo
 
-Use **Fleet** vertical plus room coordination.
+Use the Fleet GPS ingest plus one ops room for coordination. This page gives you the request shapes; the Fleet dashboard page shows the map.
 
-1. Create ops room `dispatch-central`.
-2. Subscribe to GPS updates via FluxyFleet webhooks.
-3. Fan out `location_update` events to the room WebSocket (built into Room DO).
-4. Agents or humans ack assignments with [Critical action quorum](/docs/guides/critical-action-quorum).
+Prerequisites: a Worker URL, a project with the fleet routes deployed, and either a member JWT (dispatcher) or a vehicle device key (`fleet_…`) for ingest.
 
-Dashboard: **Fleet** page for map view; room timeline for voice-style coordination.
+## 1. Create the dispatch room
+
+Create room `dispatch-central` in the dashboard (or via your provisioning script) and add dispatchers as members.
+
+## 2. Ingest GPS
+
+Vehicles post OwnTracks-shaped JSON (or an array of fixes) to `POST /fleet/gps`. Auth: member JWT, or a device bearer starting with `fleet_` — a device key may only call this one endpoint.
+
+```bash
+curl -X POST "$WORKER_URL/fleet/gps" \
+  -H "Authorization: Bearer $FLEET_DEVICE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "_type": "location",
+    "tid": "unit-7",
+    "lat": 45.4642,
+    "lon": 9.19,
+    "tst": 1765188000,
+    "acc": 12
+  }'
+```
+
+Items that fail parsing return `400` with the parse error; `skip_type` items (non-location packets) are skipped. Device keys are rejected on every other `/fleet` route with `403`.
+
+## 3. Post the assignment in the room
+
+Positions land in the Fleet surface, not in chat. The room is for voice-style coordination: dispatcher posts the assignment, driver acks in the timeline.
+
+```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: WORKER_URL, userId: "dispatcher-1", token: MEMBER_JWT });
+await client.createMessage("dispatch-central", "Unit 7: pickup at Gate B, ETA 10 min. Ack to confirm.");
+```
+
+`createMessage(roomId, content, replyTo?, attachments?, clientMessageId?, options?)` — the third argument is a reply target, not an options object.
+
+## 4. Gate risky steps with quorum
+
+Releasing a vehicle, closing an incident, or dispatching to a restricted zone should not ride on a single chat ack. Use [Critical action quorum](/docs/guides/critical-action-quorum) for those steps and keep plain assignments as normal messages.
+
+Dashboard: **Fleet** page for the map; the room timeline for coordination and audit.
+
+Next: [Fleet platform](/docs/platform/fleet), [IoT telemetry starter](/docs/guides/cookbook-iot-telemetry).

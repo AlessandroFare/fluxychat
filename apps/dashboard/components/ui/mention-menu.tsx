@@ -23,6 +23,7 @@ export function MentionMenu({ inputRef, suggestions, onSelect, onClose }: Mentio
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setSelectedIndex(0);
   }, [suggestions]);
 

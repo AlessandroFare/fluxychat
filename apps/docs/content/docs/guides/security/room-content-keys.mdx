@@ -16,13 +16,54 @@ Hosted and self-host can store a **room content envelope** (`e2e:1` JSON with ci
 
 ## What is not true
 
-- “We never see it” on hosted if we operate the Worker.
-- Proton Lumo-style “user-to-model” isolation unless you self-host and never call a third-party LLM.
-- Cloudflare AI Gateway / `AI_API_KEY` “BYOK” is **your LLM vendor key on the Worker**, not a customer HSM. Same plaintext rule.
+- "We never see it" on hosted if we operate the Worker.
+- Proton Lumo-style "user-to-model" isolation unless you self-host and never call a third-party LLM.
+- Cloudflare AI Gateway / `AI_API_KEY` "BYOK" is **your LLM vendor key on the Worker**, not a customer HSM. Same plaintext rule.
 
 Roadmap notes about Double Ratchet are not a shipped feature.
+
+## Turn it on for a room
+
+Prerequisites: owner/admin JWT for the room settings steps; member JWT to fetch the key.
+
+1. Enable the envelope on the room:
+
+```bash
+curl -X PATCH "$WORKER_URL/rooms/<roomId>" \
+  -H "Authorization: Bearer $ADMIN_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{ "e2eEnabled": true }'
+```
+
+2. A member fetches the room key:
+
+```bash
+curl "$WORKER_URL/rooms/<roomId>/e2e-key" -H "Authorization: Bearer $MEMBER_JWT"
+# { "e2eKey": "<base64 key material>" }
+```
+
+Guests on a public room cannot fetch the key (the endpoint requires membership). The key is stored server-wrapped in D1; the response above is the unwrapped value for members.
+
+3. Encrypt and decrypt in the client with the SDK (`@fluxy-chat/sdk` re-exports `room-e2e` from core):
+
+```ts
+import { encryptRoomContent, decryptRoomContent, isRoomContentEnvelope } from "@fluxy-chat/sdk";
+
+const envelope = await encryptRoomContent("hello room", e2eKey); // JSON string: { e2e: 1, v: 1, c, iv }
+const plaintext = await decryptRoomContent(envelope, e2eKey);
+isRoomContentEnvelope(envelope); // true
+```
+
+AES-GCM with a random IV per message. `decryptRoomContent` returns non-envelope input unchanged, which makes mixed plaintext/envelope timelines readable but also means plaintext rows are not detected by the decrypt call alone.
+
+## Pitfalls
+
+- **Agents see plaintext.** Any `invokeAgent` turn, ambient trigger, or tool call that reads the room gets decrypted content. Do not put secrets in an envelope room and then mention an agent.
+- **Disabling the envelope stops new envelopes; it does not re-encrypt history.** Old envelope rows stay ciphertext. Rotate by re-enabling with a new key through the room settings path, and tell members to re-fetch the key.
+- **This is not MLS and not E2EE "Not claimed".** [Status and limits](/docs/learn/status-and-limits) keeps E2EE unclaimed for exactly this reason. Sell it as at-rest envelope encryption with a server-distributed key, nothing more.
 
 ## Related
 
 - [Shared-room agent defaults](/docs/guides/security/shared-room-agent-defaults)
+- [Pusher Channels parity](/docs/reference/pusher-channels-parity) — envelope vs Pusher encrypted channels
 - [Trust center](https://fluxychat.com/trust)

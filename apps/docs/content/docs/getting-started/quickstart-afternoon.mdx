@@ -82,23 +82,58 @@ export function App({ workerUrl, jwt }: { workerUrl: string; jwt: string }) {
   );
 }
 ```
-```
 
 ## 4. Rooms + unread (5 min)
 
+Outside React components, create the client explicitly with the Worker URL and member JWT from §2:
+
 ```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({
+  baseUrl: workerUrl, // §2: hosted Worker URL, or http://127.0.0.1:8787 locally
+  userId: "alice",
+  token: memberJwt, // §2: member JWT from the dashboard or first-message script
+});
+
 const rooms = await client.listRooms();
 // each room may include unreadCount when using member JWT
 ```
 
+Expected output: an array of rooms you can access, each with its `id` and name; with a member JWT, entries may also include `unreadCount`.
+
 ## 5. In-app notifications (optional)
 
-```ts
-import { useNotifications } from "@fluxy-chat/react";
+`useNotifications` is a hook: call it inside a component and pass the client positionally.
 
-const { notifications, markRead, markAllRead } = useNotifications(client, {
-  unreadOnly: true,
-});
+```tsx
+import { useNotifications } from "@fluxy-chat/react";
+import type { FluxyChatClient } from "@fluxy-chat/sdk";
+
+function NotificationBell({ client }: { client: FluxyChatClient }) {
+  const { notifications, unreadCount, markRead, markAllRead } = useNotifications(client, {
+    unreadOnly: true,
+  });
+
+  return (
+    <div>
+      <p>{unreadCount} unread</p>
+      <ul>
+        {notifications.map((n) => (
+          <li key={n.id}>
+            {n.body ?? n.title}
+            <button type="button" onClick={() => void markRead(n.id)}>
+              Mark read
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => void markAllRead()}>
+        Mark all read
+      </button>
+    </div>
+  );
+}
 ```
 
 Mentions and DM messages create rows automatically (requires migration `0037_in_app_notifications.sql`).

@@ -6,6 +6,7 @@ import { Copy, Download, Loader2, Trash2 } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { Banner, Button, EmptyState, Input, Panel, Section, SkeletonCard, Textarea } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
@@ -54,6 +55,9 @@ export default function IdentitySettingsPage() {
 
   const [passkeys, setPasskeys] = useState<PasskeyCredentialRow[]>([]);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const [pendingRevoke, setPendingRevoke] = useState<
+    { kind: "scim"; row: ScimTokenRow } | { kind: "passkey"; row: PasskeyCredentialRow } | null
+  >(null);
 
   const projectId = activeProject?.id ?? "";
   const scimUsersUrl = useMemo(() => (projectId ? scimUsersEndpoint(projectId) : ""), [projectId]);
@@ -167,7 +171,7 @@ export default function IdentitySettingsPage() {
   }
 
   async function handleDeleteScimToken(id: string) {
-    if (!token || !confirm("Revoke this SCIM token? IdP provisioning with it will stop working.")) return;
+    if (!token) return;
     setError(null);
     try {
       await deleteScimToken(token, id);
@@ -197,7 +201,7 @@ export default function IdentitySettingsPage() {
   }
 
   async function handleDeletePasskey(id: number) {
-    if (!token || !confirm("Remove this passkey? You will need another sign-in method.")) return;
+    if (!token) return;
     setError(null);
     try {
       await deletePasskeyCredential(token, id);
@@ -378,7 +382,7 @@ export default function IdentitySettingsPage() {
                         {row.last_used_at ? ` · last used ${formatDateTime(row.last_used_at)}` : ""}
                       </p>
                     </div>
-                    <Button size="sm" variant="ghost" className="text-red-700" onClick={() => void handleDeleteScimToken(row.id)}>
+                    <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setPendingRevoke({ kind: "scim", row })}>
                       <Trash2 className="mr-1 h-3 w-3" /> Revoke
                     </Button>
                   </li>
@@ -420,7 +424,7 @@ export default function IdentitySettingsPage() {
                       size="sm"
                       variant="ghost"
                       className="text-red-700"
-                      onClick={() => void handleDeletePasskey(row.id)}
+                      onClick={() => setPendingRevoke({ kind: "passkey", row })}
                     >
                       <Trash2 className="mr-1 h-3 w-3" /> Remove
                     </Button>
@@ -431,6 +435,30 @@ export default function IdentitySettingsPage() {
           </Section>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingRevoke !== null}
+        onOpenChange={(open) => { if (!open) setPendingRevoke(null); }}
+        title={
+          pendingRevoke?.kind === "scim"
+            ? `Revoke SCIM token “${pendingRevoke.row.description || "SCIM token"}”?`
+            : pendingRevoke
+              ? `Remove passkey “${pendingRevoke.row.deviceType || "Passkey"}”?`
+              : ""
+        }
+        description={
+          pendingRevoke?.kind === "scim"
+            ? "IdP provisioning with this token will stop working immediately. This cannot be undone; create a new token to re-enable it."
+            : "You will need another sign-in method for this account. This cannot be undone."
+        }
+        confirmLabel={pendingRevoke?.kind === "scim" ? "Revoke token" : "Remove passkey"}
+        variant="destructive"
+        onConfirm={() => {
+          if (!pendingRevoke) return;
+          if (pendingRevoke.kind === "scim") void handleDeleteScimToken(pendingRevoke.row.id);
+          else void handleDeletePasskey(pendingRevoke.row.id);
+        }}
+      />
     </ConsoleShell>
   );
 }

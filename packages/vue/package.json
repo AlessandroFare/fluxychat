@@ -1,6 +1,6 @@
 {
   "name": "@fluxy-chat/vue",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Vue 3 composables for FluxyChat — useChat parity with @fluxy-chat/react",
   "type": "module",
   "sideEffects": false,
@@ -23,7 +23,9 @@
   },
   "peerDependencies": {
     "vue": ">=3.4",
-    "@fluxy-chat/sdk": "^0.7.0"
+    "react": ">=18",
+    "zustand": "^5.0.0",
+    "@fluxy-chat/sdk": "^0.8.0"
   },
   "dependencies": {
     "@fluxy-chat/sdk": "workspace:*"
@@ -31,6 +33,7 @@
   "devDependencies": {
     "typescript": "^5",
     "vue": "^3.5.13",
+    "jsdom": "^29.1.0",
     "vitest": "^4.1.11"
   },
   "license": "MIT"

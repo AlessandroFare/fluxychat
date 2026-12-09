@@ -1,18 +1,104 @@
 ---
 title: Agent queue
-description: SLA timers, claim, and dispositions after an agent hands off to a human.
+description: Park a handed-off conversation in an operator queue with SLA timers, then claim, resolve, or cancel it. Endpoints, payloads, and errors.
 ---
 
-When an agent hands off, the Worker can park the conversation in an operator queue.
+When an agent hands off, the Worker can park the room in an operator queue. A human claims the item, works in the same room, then resolves it with a disposition code. All endpoints require a JWT with role `owner`, `admin`, or `moderator` (others get `403 { "error": "forbidden" }`).
 
-## HTTP
+Prerequisites: `$WORKER_URL` (your Worker origin) and `$JWT` for an owner/admin/moderator in the project.
 
-- `GET /agent-queue` — open items, SLA timers
-- `GET /agent-queue/dispositions` — wrap-up codes shared with [handoff](/docs/guides/ai-agents/handoff)
+## List open items
 
-Claim an item in the dashboard queue, talk in the same room, then set a disposition.
+```bash
+curl "$WORKER_URL/agent-queue?status=active&assignee=all&limit=50" \
+  -H "Authorization: Bearer $JWT"
+```
+
+Query params: `status` (`active` default = open + claimed; `resolved` and `cancelled` list closed items), `assignee` (`me` or `all`, default all), `limit` (default 50, max 100).
+
+```json
+{
+  "tasks": [
+    {
+      "id": "9f1c…",
+      "roomId": "support-room",
+      "status": "open",
+      "priority": 5,
+      "assigneeUserId": null,
+      "claimedAt": null,
+      "slaDueAt": "2026-12-08T10:15:00.000Z",
+      "slaBreached": false,
+      "secondsToSla": 640,
+      "resolvedAt": null,
+      "disposition": null,
+      "note": "Billing question, agent escalated",
+      "triggerSource": "manual",
+      "createdByUserId": "admin_1",
+      "createdAt": "2026-12-08T10:00:00.000Z",
+      "updatedAt": "2026-12-08T10:00:00.000Z",
+      "roomName": "Support room",
+      "roomType": "group"
+    }
+  ],
+  "counts": { "total": 1, "open": 1, "claimed": 0, "slaBreached": 0 },
+  "slaMinutes": 15
+}
+```
+
+`slaBreached` and `secondsToSla` are computed at list time from `slaDueAt`. The SLA default is 15 minutes (`AGENT_QUEUE_SLA_MINUTES`, clamped to 1–1440), overridable per item at create time.
+
+## Create an item
+
+```bash
+curl -X POST "$WORKER_URL/agent-queue" \
+  -H "Authorization: Bearer $JWT" \
+  -H "Content-Type: application/json" \
+  -d '{ "roomId": "support-room", "note": "VIP customer", "priority": 5, "slaMinutes": 30 }'
+```
+
+Body: `roomId` (required, must be a room you can access), `note` (max 500 chars), `priority` (-10 to 10, default 0), `slaMinutes`. Returns `201` with the task object. A second active item for the same room fails with `409 { "error": "room_already_queued" }` — one open item per room. Items are also created automatically on handoff and, when `AGENT_QUEUE_AUTO_INBOUND=true`, on inbound telco messages.
+
+## Claim, release, resolve
+
+```bash
+# Claim (open → claimed, assignee = caller)
+curl -X POST "$WORKER_URL/agent-queue/<taskId>/claim" -H "Authorization: Bearer $JWT"
+# 200 { "ok": true, "claimedAt": "…", "assigneeUserId": "…" }
+# Re-claim by the same user returns { "ok": true, "alreadyClaimed": true }
+# 404 not_found · 409 not_claimable (claimed by someone else, or closed)
+
+# Release (claimed → open). Assignee or any queue role holder.
+curl -X POST "$WORKER_URL/agent-queue/<taskId>/release" -H "Authorization: Bearer $JWT"
+# 200 { "ok": true } · 404 not_found · 409 not_claimed · 403 forbidden
+
+# Resolve with a disposition, or cancel
+curl -X PATCH "$WORKER_URL/agent-queue/<taskId>" \
+  -H "Authorization: Bearer $JWT" -H "Content-Type: application/json" \
+  -d '{ "status": "resolved", "disposition": "answered" }'
+# 200 { "ok": true, "status": "resolved", "resolvedAt": "…", "disposition": "answered" }
+# 400 invalid_status / disposition_required / invalid_disposition · 404 not_found
+# 403 forbidden (claimed by another user) · 409 already_closed
+```
+
+Resolving also closes the room handoff record for that task. `cancelled` does not require a disposition; `resolved` does.
+
+## Dispositions and stats
+
+```bash
+curl "$WORKER_URL/agent-queue/dispositions" -H "Authorization: Bearer $JWT"
+curl "$WORKER_URL/admin/agent-queue/stats" -H "Authorization: Bearer $JWT"
+```
+
+Disposition codes: `resolved`, `answered`, `escalated`, `spam`, `no_response`, `duplicate`, `other`. Stats return `{ total, breakdown: [{ code, label, count }], unknown }` over resolved items in your project.
+
+## Pitfalls
+
+- Queue access is role-gated, not membership-gated: a plain member JWT gets 403 even in a room they can read.
+- Ordering is priority desc, then earliest `slaDueAt`, then oldest first. The list endpoint does not paginate beyond `limit`.
+- Claim is safe to retry by the same user (`alreadyClaimed`). Two operators racing get one success and one `409`.
 
 ## Related
 
 - [Handoff](/docs/guides/ai-agents/handoff)
 - [Moderation console](/docs/features/moderation-console)
+- [Presence knock](/docs/guides/cookbook-presence-knock)

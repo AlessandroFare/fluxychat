@@ -46,6 +46,7 @@ function LocationPanel({ session }: { session: ShowcaseSession }) {
 
   React.useEffect(() => {
     if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setPermission("unsupported");
       return;
     }

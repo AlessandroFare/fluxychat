@@ -1,3 +1,5 @@
+import { isExplicitDevEnv } from "./runtime-env.js";
+
 /** Backwards-compat SHA-256 hex digest. Used only for migrating legacy keys. */
 async function legacyHashApiKey(apiKey) {
   const digest = await crypto.subtle.digest(
@@ -41,12 +43,12 @@ let warnedMissingSalt = false;
 function readSalt(env) {
   const explicit = env?.API_KEY_HASH_SALT?.trim();
   if (explicit && explicit.length > 0) return explicit;
-  // Fail closed in production: a missing salt makes stored key hashes
-  // predictable if D1 is ever dumped. Only the local/dev fallback below is
-  // permitted, and only when NODE_ENV !== "production".
-  if (env?.NODE_ENV === "production") {
+  // Fail closed unless this is an explicit dev/test context: an unset
+  // NODE_ENV means a deployed worker, so a missing salt must be an error and
+  // never a public fallback. Only the local/dev fallback below is permitted.
+  if (!isExplicitDevEnv(env)) {
     throw new Error(
-      "API_KEY_HASH_SALT is required in production. Set it to 32+ random bytes (base64).",
+      "API_KEY_HASH_SALT is required. Set it to 32+ random bytes (base64).",
     );
   }
   if (!warnedMissingSalt) {

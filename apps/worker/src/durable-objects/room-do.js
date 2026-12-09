@@ -29,6 +29,7 @@ import {
   readonlyConnectionError,
 } from "../lib/ws-readonly.js";
 import { logInfo, logError } from "../lib/worker-log.js";
+import { isExplicitDevEnv } from "../lib/runtime-env.js";
 import { applyReactionPlan, planReactionMutation } from "../lib/reaction-summary-fold.js";
 import { withRuntimeConfig } from "../lib/with-runtime-config.js";
 import {
@@ -127,6 +128,7 @@ import {
 } from "../lib/room-presence.js";
 import {
   sanitizeDerivedState,
+  mergeJsonPatch,
   DERIVED_SET_MAX_PER_MINUTE,
 } from "../lib/room-derived.js";
 import { applyStageCommand, buildStageSnapshot, pickActiveSpeaker } from "../lib/room-voice-stage.js";
@@ -285,16 +287,18 @@ export function parseWsConnectOptions(request) {
 /**
  * Audit #15: internal-only DO endpoints (/stream, /announce, /live-stats)
  * require a service credential when INTERNAL_DO_TOKEN is configured (callers
- * add it via internalDoHeaders). Audit F-48: without the token the endpoints
- * stay closed in production — a deploy that sets NODE_ENV=production must also
- * set INTERNAL_DO_TOKEN.
+ * add it via internalDoHeaders).
+ *
+ * Audit F-48 / P1: without the token these endpoints are closed unless the
+ * worker is explicitly in dev/test. An unset NODE_ENV is a deployed worker, so
+ * a missing INTERNAL_DO_TOKEN fails closed instead of opening the endpoints.
  * @param {Request} request
  * @param {*} env
  */
 export function isInternalDoRequest(request, env) {
   const expected = env?.INTERNAL_DO_TOKEN;
   if (!expected) {
-    return String(env?.NODE_ENV || "").trim().toLowerCase() !== "production";
+    return isExplicitDevEnv(env);
   }
   const got = request.headers.get("x-internal-do-token") || "";
   return got === expected;
@@ -884,11 +888,8 @@ export class RoomDurableObject {
     ];
     this.sessions.accept(webSocket, tags);
     const roomId = this.getRoomIdFromRequest(request) || this.roomId || this.state.id.toString();
-    try {
-      await this.persistRoomContext(auth.projectId, roomId);
-    } catch (err) {
-      logError("do.ws_persist_room_context_failed", err, { roomId });
-    }
+    // Authorize before binding the DO to a project: an unauthorized caller
+    // must not be able to persist a project context on this object.
     let isMember = false;
     try {
       isMember = await canAccessRoom(this.env, auth, roomId);
@@ -903,6 +904,15 @@ export class RoomDurableObject {
     if (authz.action === "block") {
       webSocket.close(1008, String(authz.reason).slice(0, 120));
       return;
+    }
+    try {
+      const bound = await this.persistRoomContext(auth.projectId, roomId);
+      if (!bound) {
+        webSocket.close(1008, "project_mismatch");
+        return;
+      }
+    } catch (err) {
+      logError("do.ws_persist_room_context_failed", err, { roomId });
     }
 
     const userId = auth.userId;
@@ -969,20 +979,12 @@ export class RoomDurableObject {
     let recentUsersRows = { results: [] };
     try {
       recentUsersRows = await this.env.DB.prepare(
-        "SELECT DISTINCT user_id FROM read_receipts WHERE room_id = ? AND project_id = ? ORDER BY last_read_at DESC LIMIT 100"
+        "SELECT DISTINCT user_id FROM read_receipts WHERE room_id = ? AND project_id = ? ORDER BY created_at DESC LIMIT 100"
       )
         .bind(roomId, this.projectId)
         .all();
     } catch {
-      try {
-        recentUsersRows = await this.env.DB.prepare(
-          "SELECT DISTINCT user_id FROM read_receipts WHERE room_id = ? AND project_id = ? ORDER BY created_at DESC LIMIT 100"
-        )
-          .bind(roomId, this.projectId)
-          .all();
-      } catch {
-        recentUsersRows = { results: [] };
-      }
+      /* presence recovery is best effort */
     }
     const recoveredUserIds = (recentUsersRows.results || []).map((r) => r.user_id).filter((uid) => uid !== userId);
     for (const uid of recoveredUserIds) {
@@ -1378,7 +1380,7 @@ export class RoomDurableObject {
     }
   }
 
-  async processStreamOp({ projectId, roomId, userId, op, content, messageId, parentId, requestId }) {
+  async processStreamOp({ projectId, roomId, userId, op, content, messageId, parentId, requestId, runId }) {
     const STREAM_FLUSH_MS = 180;
     if (!userId || !projectId) {
       return { ok: false, error: "stream_requires_project_and_user" };
@@ -1433,6 +1435,8 @@ export class RoomDurableObject {
 
       const createdAt = new Date().toISOString();
       const initialContent = contentValidation.content;
+      const streamRunId =
+        typeof runId === "string" && runId.trim() ? runId.trim().slice(0, 128) : null;
       const insert = await this.env.DB.prepare(
         "INSERT INTO messages (project_id, room_id, user_id, content, created_at, parent_id, mentions, og_title, og_description, og_image, og_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
       )
@@ -1461,6 +1465,7 @@ export class RoomDurableObject {
         offset: checkpoint.offset,
         createdAt,
         parentId: parentId ? Number(parentId) || null : null,
+        ...(streamRunId ? { runId: streamRunId } : {}),
         ...(streamRequestId ? { requestId: streamRequestId } : {}),
       });
       void this.persistRoomStateToStorage().catch(() => {});
@@ -1478,6 +1483,7 @@ export class RoomDurableObject {
         preview: null,
         attachments: [],
         streaming: true,
+        ...(streamRunId ? { runId: streamRunId } : {}),
       });
 
       return { ok: true, id: newMessageId, ...(streamRequestId ? { requestId: streamRequestId } : {}) };
@@ -1531,6 +1537,7 @@ export class RoomDurableObject {
         content: nextContent,
         editedAt: now,
         streaming: !isFinal,
+        ...(state.runId ? { runId: state.runId } : {}),
       });
 
       if (isFinal) {
@@ -1587,6 +1594,17 @@ export class RoomDurableObject {
 
     if (event.data instanceof ArrayBuffer) {
       const roomId = this.roomId || this.state.id.toString();
+      // Same frame cap as the string branch: a binary yjs update is one frame.
+      if (event.data.byteLength > FLUXY_MAX_WS_FRAME_CHARS) {
+        webSocket.send(
+          JSON.stringify({ type: "error", message: "payload_too_large" }),
+        );
+        logInfo("do.ws_binary_frame_too_large", {
+          roomId,
+          byteLength: event.data.byteLength,
+        });
+        return;
+      }
       await this.yjsSync.handleBinary(
         new Uint8Array(event.data),
         webSocket,
@@ -2104,15 +2122,24 @@ export class RoomDurableObject {
             .run();
 
           // Also deliver mention events to project webhooks (for AI agents / integrations)
-          await deliverWebhooks(this.env, projectId, "mention", {
-            roomId,
-            fromUserId: userId,
-            toUserIds: mentions,
-            messageId,
-            createdAt,
-          }).catch((err) =>
-            console.error("webhook mention error", err)
-          );
+          await deliverWebhooks(
+            this.env,
+            projectId,
+            "mention",
+            {
+              roomId,
+              fromUserId: userId,
+              toUserIds: mentions,
+              messageId,
+              createdAt,
+            },
+            {
+              waitUntil:
+                typeof this.state.waitUntil === "function"
+                  ? this.state.waitUntil.bind(this.state)
+                  : undefined,
+            },
+          ).catch((err) => console.error("webhook mention error", err));
 
           void notifyMentionedUsers(this.env, {
             projectId,
@@ -2336,6 +2363,7 @@ export class RoomDurableObject {
           messageId: msg.messageId,
           parentId,
           requestId: msg.requestId ?? msg.clientMessageId,
+          runId: msg.runId ?? null,
         });
 
         if (!result.ok) {
@@ -2366,7 +2394,15 @@ export class RoomDurableObject {
       if (msg.type === "edit") {
         const roomId = this.roomId || this.state.id.toString();
         const projectId = this.projectId;
-        const { userId, messageId, content } = msg;
+        const { messageId, content } = msg;
+        // Audit P1: the author is the authenticated socket, never the frame.
+        const userId = this.userIds.get(webSocket);
+        if (!userId) {
+          webSocket.send(
+            JSON.stringify({ type: "error", message: "edit_requires_authenticated_socket" }),
+          );
+          return;
+        }
         const now = new Date().toISOString();
 
         const existing = await this.env.DB.prepare(
@@ -2449,7 +2485,15 @@ export class RoomDurableObject {
 
       if (msg.type === "reaction") {
         const roomId = this.roomId || this.state.id.toString();
-        const { userId, messageId, emoji, op } = msg;
+        const { messageId, emoji, op } = msg;
+        // Audit P1: attribute the reaction to the authenticated socket.
+        const userId = this.userIds.get(webSocket);
+        if (!userId) {
+          webSocket.send(
+            JSON.stringify({ type: "error", message: "reaction_requires_authenticated_socket" }),
+          );
+          return;
+        }
         const now = new Date().toISOString();
 
         const projectId = this.projectId;
@@ -2482,7 +2526,15 @@ export class RoomDurableObject {
 
       if (msg.type === "read") {
         const roomId = this.roomId || this.state.id.toString();
-        const { userId, messageId } = msg;
+        const { messageId } = msg;
+        // Audit P1: a receipt belongs to the authenticated socket's user.
+        const userId = this.userIds.get(webSocket);
+        if (!userId) {
+          webSocket.send(
+            JSON.stringify({ type: "error", message: "read_requires_authenticated_socket" }),
+          );
+          return;
+        }
         const now = new Date().toISOString();
 
         const projectId = this.projectId;
@@ -3499,13 +3551,30 @@ export class RoomDurableObject {
   async flushMessageWalAndFanout() {
     if (!this.state?.storage || !this.env?.DB) return [];
     const flushed = await flushMessageWal(this.state.storage, this.env.DB);
+    if (!flushed.length) return flushed;
+    // One DO serves one room: read its type once for the whole flush and load
+    // the per-message helpers once instead of per row.
+    const roomRow = await this.env.DB.prepare(
+      "SELECT type FROM rooms WHERE project_id = ? AND id = ?",
+    )
+      .bind(flushed[0].projectId, flushed[0].roomId)
+      .first();
+    const [{ recordRoomMessageEvent }, { resolveVisibilityRecipientUserIds }] =
+      await Promise.all([
+        import("../lib/room-message-seq.js"),
+        import("../lib/message-visibility.js"),
+      ]);
     for (const row of flushed) {
-      await this.emitPersistedChatMessage(row);
+      await this.emitPersistedChatMessage(row, {
+        roomType: roomRow?.type ?? null,
+        recordRoomMessageEvent,
+        resolveVisibilityRecipientUserIds,
+      });
     }
     return flushed;
   }
 
-  async emitPersistedChatMessage(entry) {
+  async emitPersistedChatMessage(entry, deps = {}) {
     const projectId = entry.projectId;
     const roomId = entry.roomId;
     const userId = entry.userId;
@@ -3528,13 +3597,24 @@ export class RoomDurableObject {
     }
 
     if (mentions.length) {
-      await deliverWebhooks(this.env, projectId, "mention", {
-        roomId,
-        fromUserId: userId,
-        toUserIds: mentions,
-        messageId,
-        createdAt,
-      }).catch((err) => console.error("webhook mention error", err));
+      await deliverWebhooks(
+        this.env,
+        projectId,
+        "mention",
+        {
+          roomId,
+          fromUserId: userId,
+          toUserIds: mentions,
+          messageId,
+          createdAt,
+        },
+        {
+          waitUntil:
+            typeof this.state.waitUntil === "function"
+              ? this.state.waitUntil.bind(this.state)
+              : undefined,
+        },
+      ).catch((err) => console.error("webhook mention error", err));
 
       void notifyMentionedUsers(this.env, {
         projectId,
@@ -3565,12 +3645,8 @@ export class RoomDurableObject {
       );
     }
 
-    const roomRow = await this.env.DB.prepare(
-      "SELECT type FROM rooms WHERE project_id = ? AND id = ?",
-    )
-      .bind(projectId, roomId)
-      .first();
-    if (roomRow?.type === "dm") {
+    const roomType = deps.roomType ?? null;
+    if (roomType === "dm") {
       await this.env.DB.prepare(
         "INSERT INTO automation_events (project_id, event_type, room_id, payload, created_at) VALUES (?, ?, ?, ?, ?)",
       )
@@ -3601,7 +3677,7 @@ export class RoomDurableObject {
       content: validatedContent,
       traceId: undefined,
       mentionedUserIds: mentions,
-      roomType: roomRow?.type ?? null,
+      roomType,
       attachments,
     });
 
@@ -3616,7 +3692,9 @@ export class RoomDurableObject {
     let messageSeq = null;
     let messageVersion = 1;
     try {
-      const { recordRoomMessageEvent } = await import("../lib/room-message-seq.js");
+      const recordRoomMessageEvent =
+        deps.recordRoomMessageEvent ??
+        (await import("../lib/room-message-seq.js")).recordRoomMessageEvent;
       const recorded = await recordRoomMessageEvent(this.env, {
         projectId,
         roomId,
@@ -3660,7 +3738,9 @@ export class RoomDurableObject {
       ...(entry.middlewareMeta ? { middleware: entry.middlewareMeta } : {}),
     };
 
-    const { resolveVisibilityRecipientUserIds } = await import("../lib/message-visibility.js");
+    const resolveVisibilityRecipientUserIds =
+      deps.resolveVisibilityRecipientUserIds ??
+      (await import("../lib/message-visibility.js")).resolveVisibilityRecipientUserIds;
     const scopedRecipients = await resolveVisibilityRecipientUserIds(
       this.env,
       roomId,
@@ -4069,9 +4149,13 @@ export class RoomDurableObject {
         return new Response("Unauthorized", { status: 401 });
       }
       const roomId = this.roomId || this.state.id.toString();
-      await this.persistRoomContext(auth.projectId, roomId);
       const isMember = await canAccessRoom(this.env, auth, roomId);
       if (!isMember) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      // Bind only after the caller is authorized; a failed rebind is refused.
+      const bound = await this.persistRoomContext(auth.projectId, roomId);
+      if (!bound) {
         return new Response("Forbidden", { status: 403 });
       }
 
@@ -4104,6 +4188,17 @@ export class RoomDurableObject {
         const mapped = await attachPollsToMessages(this.env, projectId, mappedRaw, auth.userId);
         const historyPayload = JSON.stringify({ type: "history", messages: mapped.reverse() });
         await writer.write(encoder.encode(`data: ${historyPayload}\n\n`));
+        // Late-joiner room state (same document as the WS subscription snapshot)
+        // so an AG-UI client starts from the current shared state, not a blank.
+        if (this.derivedState && Object.keys(this.derivedState).length > 0) {
+          const derivedPayload = JSON.stringify({
+            type: "derived",
+            roomId,
+            state: this.derivedState,
+            seq: this.derivedSeq ?? 0,
+          });
+          await writer.write(encoder.encode(`data: ${derivedPayload}\n\n`));
+        }
       }).catch(() => {});
 
       request.signal.addEventListener("abort", cleanup, { once: true });
@@ -4116,6 +4211,61 @@ export class RoomDurableObject {
           "X-Accel-Buffering": "no",
         },
       });
+    }
+
+    // Authorized write of the shared derived state (AG-UI state writes).
+    // A JSON Merge Patch (RFC 7386) is merged into the current document, so a
+    // client can update its own keys without clobbering other participants.
+    // Same 16 KiB cap and 30/min per-user limit as the WebSocket derived_set.
+    if (new URL(request.url).pathname === "/derived" && request.method === "POST") {
+      const auth = await verifyJwtAndGetContext(request, this.env).catch(() => null);
+      if (!auth) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      const roomId = this.roomId || this.state.id.toString();
+      const isMember = await canAccessRoom(this.env, auth, roomId);
+      if (!isMember) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const bound = await this.persistRoomContext(auth.projectId, roomId);
+      if (!bound) {
+        return new Response("Forbidden", { status: 403 });
+      }
+      const body = await request.json().catch(() => ({}));
+      const patch = body?.patch;
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+        return Response.json({ ok: false, error: "invalid_state" }, { status: 400 });
+      }
+      const derivedRate = this.consumeWsRateLimit(
+        `derived:${this.projectId}:${roomId}:${auth.userId}`,
+        DERIVED_SET_MAX_PER_MINUTE,
+        60_000,
+      );
+      if (!derivedRate.allowed) {
+        return Response.json(
+          {
+            ok: false,
+            error: "rate_limit_exceeded",
+            retryAfterSeconds: derivedRate.retryAfterSeconds,
+          },
+          { status: 429 },
+        );
+      }
+      const sanitized = sanitizeDerivedState(mergeJsonPatch(this.derivedState ?? {}, patch));
+      if (!sanitized.ok) {
+        return Response.json({ ok: false, error: sanitized.error }, { status: 400 });
+      }
+      this.derivedState = sanitized.state;
+      this.derivedSeq = (this.derivedSeq || 0) + 1;
+      this.broadcast({
+        type: "derived",
+        roomId,
+        userId: auth.userId,
+        state: this.derivedState,
+        seq: this.derivedSeq,
+      });
+      void this.persistRoomStateToStorage().catch(() => {});
+      return Response.json({ ok: true, state: this.derivedState, seq: this.derivedSeq });
     }
 
     if (new URL(request.url).pathname === "/stream" && request.method === "POST") {
@@ -4136,6 +4286,7 @@ export class RoomDurableObject {
         messageId: body.messageId,
         parentId: body.parentId ?? null,
         requestId: body.requestId ?? body.clientMessageId,
+        runId: body.runId ?? null,
       });
       return new Response(JSON.stringify(result), {
         status: result.ok ? 200 : 400,
@@ -4377,7 +4528,13 @@ export class RoomDurableObject {
         const projectId = this.projectId || body.projectId;
         const roomId = this.roomId || this.state.id.toString();
         if (projectId && roomId) {
-          await this.persistRoomContext(projectId, roomId);
+          const bound = await this.persistRoomContext(projectId, roomId);
+          if (!bound) {
+            return Response.json(
+              { ok: false, error: "project_mismatch" },
+              { status: 409 },
+            );
+          }
         }
         const result = await withAgentScheduleRows(storage, (rows) =>
           upsertAgentSchedule(rows, {
@@ -4771,6 +4928,50 @@ export class RoomDurableObject {
             transcription: body.transcription ?? null,
             transcriptionStatus: body.transcriptionStatus ?? null,
             transcriptionModel: body.transcriptionModel,
+          },
+          broadcastOpts,
+        );
+      } else if (body.type === "approval_requested") {
+        // Additive typed frame: existing WS clients ignore unknown types; the
+        // AG-UI mapper turns it into a CUSTOM event before the interrupt.
+        this.broadcast(
+          {
+            type: "approval_requested",
+            roomId: body.roomId || roomIdStr,
+            runId: body.runId,
+            agentId: body.agentId,
+            approvalRequestId: body.approvalRequestId,
+            toolCallId: body.toolCallId,
+            toolName: body.toolName,
+            arguments: body.arguments,
+            currentApproverId: body.currentApproverId ?? null,
+            approvalChainSnapshot: body.approvalChainSnapshot ?? null,
+          },
+          broadcastOpts,
+        );
+      } else if (body.type === "a2ui_surface") {
+        // Additive typed frame: the AG-UI mapper projects it as CUSTOM a2ui.
+        this.broadcast(
+          {
+            type: "a2ui_surface",
+            roomId: body.roomId || roomIdStr,
+            userId: body.userId ?? null,
+            catalogVersion: body.catalogVersion ?? null,
+            components: Array.isArray(body.components) ? body.components : [],
+            actions: Array.isArray(body.actions) ? body.actions : [],
+          },
+          broadcastOpts,
+        );
+      } else if (body.type === "agent_plan") {
+        // Additive typed frame: AG-UI clients see the agent plan as ACTIVITY.
+        this.broadcast(
+          {
+            type: "agent_plan",
+            roomId: body.roomId || roomIdStr,
+            runId: body.runId ?? null,
+            agentId: body.agentId ?? null,
+            plan: body.plan ?? {},
+            progress: body.progress ?? null,
           },
           broadcastOpts,
         );

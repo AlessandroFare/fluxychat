@@ -63,6 +63,7 @@ export default function StreamPage() {
     setLoading(false);
   }, [token]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { loadEvents(); }, [loadEvents]);
 
   const liveEvents = events.filter((e) => e.status === "live");
@@ -95,9 +96,9 @@ export default function StreamPage() {
           <p className="text-xs text-muted-foreground">
             Events below are real (Worker + D1). The Stream studio in Labs is a seeded SDK playground.
           </p>
-          <a href="/stream/demo" className="text-xs font-medium text-muted-foreground underline underline-offset-2">
+          <Link href="/stream/demo" className="text-xs font-medium text-muted-foreground underline underline-offset-2">
             Open Stream studio
-          </a>
+          </Link>
         </div>
         {loading ? (
           <div className="flex items-center justify-center py-16">

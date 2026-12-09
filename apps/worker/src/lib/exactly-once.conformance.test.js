@@ -34,17 +34,22 @@ function makeEnv() {
                 return { meta: { changes: 1 } };
               }
               if (sql.includes("INSERT INTO room_message_events")) {
+                const hasSeqSubquery = sql.includes("SELECT last_seq");
                 events.push({
                   project_id: binds[0],
                   room_id: binds[1],
-                  seq: binds[2],
-                  message_id: binds[3],
-                  event_type: binds[4],
-                  version: binds[5],
-                  payload_json: binds[6],
-                  created_at: binds[7],
+                  seq: hasSeqSubquery ? seqState.get(key(binds[0], binds[1])) : binds[2],
+                  message_id: binds[hasSeqSubquery ? 4 : 3],
+                  event_type: binds[hasSeqSubquery ? 5 : 4],
+                  version: binds[hasSeqSubquery ? 6 : 5],
+                  payload_json: binds[hasSeqSubquery ? 7 : 6],
+                  created_at: binds[hasSeqSubquery ? 8 : 7],
                 });
                 return { meta: { changes: 1 } };
+              }
+              if (sql.startsWith("SELECT last_seq")) {
+                const last = seqState.get(key(binds[0], binds[1])) ?? 0;
+                return { results: [{ last_seq: last }] };
               }
               return { meta: { changes: 0 } };
             },
@@ -77,6 +82,11 @@ function makeEnv() {
           };
         },
       };
+    },
+    async batch(statements) {
+      const out = [];
+      for (const statement of statements) out.push(await statement.run());
+      return out;
     },
   };
 

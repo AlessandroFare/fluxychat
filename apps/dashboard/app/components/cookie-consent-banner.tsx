@@ -37,7 +37,7 @@ export function CookieConsentBanner() {
     <div
       role="dialog"
       aria-label="Cookie consent"
-      className={`${styles.chrome} ${pathname === "/" ? "" : styles.themeable} ${styles.cookieBanner} ${cSans.variable} ${cMono.variable}`}
+      className={`${styles.chrome} ${styles.themeable} ${styles.cookieBanner} ${cSans.variable} ${cMono.variable}`}
     >
       <p>
         We use essential cookies for sign-in and session. No ad or third-party tracking.{" "}

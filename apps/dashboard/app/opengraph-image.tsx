@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "edge";
-export const alt = "FluxyChat: realtime chat and AI on Cloudflare";
+export const alt = "FluxyChat: humans and agents in the same room";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -48,7 +48,8 @@ export default function OpenGraphImage() {
             margin: 0,
           }}
         >
-          Ship in-app chat, AI agents, stream, collab, and IoT on one Cloudflare Worker.
+          Humans and agents in the same room — chat, history, HITL approvals and replay on one
+          Cloudflare Worker. MIT self-host or hosted free.
         </p>
       </div>
     ),

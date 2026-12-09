@@ -10,9 +10,14 @@ vi.mock("../lib/agent-runtime.js", async (importOriginal) => {
 
 function memoryStorage() {
   const bag = new Map();
+  const puts = [];
   return {
+    puts,
     get: async (k) => bag.get(k),
-    put: async (k, v) => bag.set(k, v),
+    put: async (k, v) => {
+      puts.push(k);
+      bag.set(k, v);
+    },
     setAlarm: async () => {},
     deleteAlarm: async () => {},
     getAlarm: async () => null,
@@ -108,6 +113,30 @@ describe("AgentDurableObject", () => {
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.turns[0].content).toContain("[room room-9]");
+  });
+
+  it("writes identity to storage only when it changes", async () => {
+    const storage = memoryStorage();
+    const agentDo = new AgentDurableObject({ id: { toString: () => "x" }, storage }, { DB: {} });
+    const event = (summary) =>
+      agentDo.fetch(
+        new Request("https://internal/rpc", {
+          method: "POST",
+          body: JSON.stringify({
+            method: "room_event",
+            params: { summary, projectId: "p", agentId: "bot", userId: "u" },
+          }),
+        }),
+      );
+    const identityPuts = () =>
+      storage.puts.filter((k) => ["projectId", "agentId", "userId"].includes(k));
+
+    await event("first");
+    expect(identityPuts()).toEqual(["projectId", "agentId", "userId"]);
+
+    storage.puts.length = 0;
+    await event("second");
+    expect(identityPuts()).toEqual([]);
   });
 
   it("rejects undeclared RPC methods", async () => {

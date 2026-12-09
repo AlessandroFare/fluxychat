@@ -6,8 +6,8 @@ description: "Everything you need to run FluxyChat locally — from fresh clone 
 
 | Tool | Minimum | Notes |
 |------|---------|-------|
-| **Node.js** | 18.x (20+ recommended) | Required for all apps and scripts |
-| **pnpm** | 8.x | Monorepo package manager (`corepack enable && pnpm install -g pnpm`) |
+| **Node.js** | 22.x | Required for all apps and scripts (see `.nvmrc`) |
+| **pnpm** | 10.x | Monorepo package manager (`corepack enable && pnpm install -g pnpm`) |
 | **Git** | 2.x | |
 | **Cloudflare account** (optional) | — | Only needed for remote D1/R2 binding or deployment |
 | **Clerk account** (optional) | — | Only needed if you want auth UI; dashboard works without it |
@@ -131,10 +131,10 @@ cd apps/ai-agent && pnpm dev
 Turbo handles this automatically for `pnpm build`, but if you build manually:
 
 ```
-@fluxy-chat/protocol → @fluxy-chat/sdk → @fluxy-chat/ui → @fluxy-chat/agent → apps/dashboard
+@fluxy-chat/protocol → @fluxy-chat/core → @fluxy-chat/sdk → @fluxy-chat/react → @fluxy-chat/ui → @fluxy-chat/agent → apps/dashboard
 ```
 
-The dashboard's `build` script in `package.json` chains these for you.
+The dashboard's `build` script in `package.json` chains these for you. Build `@fluxy-chat/core` before `@fluxy-chat/sdk`: the SDK depends on the core package, and `@fluxy-chat/core` 0.1.0 and `@fluxy-chat/sdk` 0.8.0 are published on npm — see [@fluxy-chat/core](/docs/core).
 
 ---
 
@@ -149,7 +149,7 @@ The dashboard's `build` script in `package.json` chains these for you.
    - Project creation (auto-provisioned via `ALLOW_DEV_PROVISION=true`)
    - JWT minting (admin + member tokens)
    - First room creation
-   - First message (celebrates with confetti when sent)
+   - First message
 
 ### Option B: Terminal quickstart (90 seconds)
 
@@ -194,7 +194,8 @@ curl -X POST "http://127.0.0.1\:8787/rooms/<roomId>/messages" \
 ### SDK hook
 
 ```tsx
-import { FluxyChatClient, useChat } from "@fluxy-chat/sdk";
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+import { useChat } from "@fluxy-chat/react";
 
 const client = new FluxyChatClient({
   baseUrl: "http://127.0.0.1\:8787",
@@ -224,7 +225,7 @@ function ChatRoom() {
 
 ```bash
 # Connect to a room's WebSocket
-wscat -c "ws://127.0.0.1\:8787/rooms/general/ws?userId=alice&token=<JWT>"
+wscat -c "ws://127.0.0.1\:8787/ws/room/general?token=<JWT>"
 ```
 
 ---

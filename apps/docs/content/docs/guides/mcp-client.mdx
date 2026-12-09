@@ -15,9 +15,9 @@ MCP is the de-facto protocol for AI↔app communication, adopted by OpenAI, Goog
 
 | Transport | Use case |
 |-----------|----------|
-| **HTTP** | Remote MCP servers (production) |
-| **SSE** | Server-Sent Events streaming |
-| **stdio** | Local development, CLI tools |
+| **streamable-http** | Remote MCP servers (production). This is the default branch in the bundled client |
+| **sse** | Server-Sent Events streaming |
+| **stdio** | Typed in `McpServerConfig` (`command`, `args`, `env`) but not wired in `createMcpClient` today; use streamable-http for remote servers |
 
 ## Connecting to an MCP Server
 
@@ -25,36 +25,42 @@ MCP is the de-facto protocol for AI↔app communication, adopted by OpenAI, Goog
 import { createMcpClient } from "@fluxy-chat/sdk";
 
 const mcp = createMcpClient({
-  transport: "http",
-  url: "https://mcp.example.com/sse",
-  // or stdio: { command: "npx", args: ["-y", "@modelcontextprotocol/server-git"] }
+  name: "example",
+  transport: "streamable-http",
+  url: "https://mcp.example.com/mcp",
+  // headers: { Authorization: "Bearer ..." },
 });
+
+await mcp.connect();
 
 // List available tools
 const tools = await mcp.listTools();
 // [{ name: "git_status", description: "...", inputSchema: {...} }, ...]
 
+// Call one tool
+const result = await mcp.callTool({ name: "git_status", arguments: { repo: "/srv/app" } });
+
 // List resources
 const resources = await mcp.listResources();
+
+await mcp.disconnect();
 ```
+
+`createMcpClient` requires `name` and `url` (for HTTP transports). Requests fail until `connect()` resolves, and each request is a JSON-RPC POST to `url`.
 
 ## Tool conversion
 
-MCP tools are auto-converted to FluxyChat tool definitions, ready for LLM function calling:
+MCP tool definitions convert to OpenAI-style function definitions with `mcpToolsToFluxyChat` (there is no `convertMcpTools` export):
 
 ```ts
-import { convertMcpTools } from "@fluxy-chat/sdk";
+import { mcpToolsToFluxyChat } from "@fluxy-chat/sdk";
 
 const mcpTools = await mcp.listTools();
-const fluxyTools = convertMcpTools(mcpTools);
-// Each MCP tool becomes a FluxyChat tool with execute(), description, inputSchema
-
-// Use with agent
-const agent = createAgent({
-  model: "gpt-4o",
-  tools: [...fluxyTools, ...builtInTools],
-});
+const fluxyTools = mcpToolsToFluxyChat(mcpTools);
+// [{ type: "function", function: { name, description, parameters: inputSchema } }, ...]
 ```
+
+Pass those definitions to your model's tool-calling API, then route each returned call back through `mcp.callTool({ name, arguments })`. Convert a tool result back to MCP shape with `fluxyChatResultToMcp(result)` when you expose FluxyChat tools over MCP.
 
 ## Resources
 

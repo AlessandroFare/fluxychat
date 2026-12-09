@@ -46,6 +46,7 @@ export default function UserActivityFeedPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 
@@ -66,7 +67,7 @@ export default function UserActivityFeedPage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="Activity feed"
+        title="My activity"
         description="Cross-room mentions and notifications for your account."
         icon={Bell}
       />

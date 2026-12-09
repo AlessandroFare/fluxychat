@@ -35,6 +35,7 @@ export default function CollabSummaries({ roomId }: { roomId: string }) {
     } catch { /* ignore */ }
   }, [roomId, token]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { loadTranscript(); }, [loadTranscript]);
 
   const generateSummary = async () => {
@@ -73,7 +74,7 @@ export default function CollabSummaries({ roomId }: { roomId: string }) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex items-center justify-between border-b px-4 py-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold">
           <Bot className="h-4 w-4 text-indigo-500" />
@@ -105,7 +106,7 @@ export default function CollabSummaries({ roomId }: { roomId: string }) {
               <Bot className="mb-2 h-10 w-10 text-muted-foreground" />
               <p className="text-sm font-medium">AI Meeting Assistant</p>
               <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-                Load {transcript.length} messages from this room. Click "Generate summary" to extract key points and action items.
+                Load {transcript.length} messages from this room. Click &quot;Generate summary&quot; to extract key points and action items.
               </p>
             </div>
           )}

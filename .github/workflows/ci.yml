@@ -44,7 +44,7 @@ jobs:
         run: node scripts/check-ci-filters.mjs
 
       - name: Build workspace packages
-        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
+        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/core build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
 
       - name: fluxy-eval offline fixture
         run: node packages/sdk/bin/fluxy-eval.mjs packages/sdk/fixtures/eval-search.json
@@ -94,11 +94,20 @@ jobs:
       - name: MCP server.json mcpName
         run: pnpm run check:mcp-server-json
 
+      - name: Docs links (/docs pages and relative files)
+        run: pnpm run check:docs-links
+
+      - name: OpenAPI docs sync (worker spec ↔ docs spec)
+        run: pnpm run check:openapi-docs
+
       - name: Worker typecheck (ENG-06)
         run: pnpm --filter @fluxy-chat/worker typecheck
 
       - name: Dashboard typecheck
         run: pnpm --filter @fluxy-chat/dashboard typecheck
+
+      - name: Dashboard lint
+        run: pnpm --filter @fluxy-chat/dashboard lint
 
   # ──────────────────────────────────────────────────────────────────────────
   # Tests. The worker and dashboard suites were previously absent from CI
@@ -121,7 +130,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build workspace packages
-        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
+        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/core build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
       - name: Test packages
         run: pnpm run test:packages
 
@@ -165,7 +174,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build workspace packages
-        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
+        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/core build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
       - name: Test dashboard
         run: pnpm run test:dashboard
 
@@ -189,7 +198,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: Build workspace packages
-        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
+        run: pnpm --filter @fluxy-chat/protocol build && pnpm --filter @fluxy-chat/config build && pnpm --filter @fluxy-chat/core build && pnpm --filter @fluxy-chat/sdk build && pnpm --filter @fluxy-chat/react build
       - name: Build dashboard
         run: pnpm --filter @fluxy-chat/dashboard build
       - name: Build docs site

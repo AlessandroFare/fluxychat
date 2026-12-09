@@ -1,6 +1,6 @@
 {
     "name":  "@fluxy-chat/agent",
-    "version":  "0.2.2",
+    "version": "0.2.3",
     "description":  "FluxyChat server-side agent SDK (WebSocket bots, streaming, waitFor, AI providers)",
     "license":  "MIT",
     "author":  "Fluxychat",
@@ -23,6 +23,7 @@
                  ],
     "main":  "dist/index.js",
     "types":  "dist/index.d.ts",
+    "type":  "module",
     "sideEffects":  false,
     "files":  [
                   "dist/",
@@ -36,7 +37,7 @@
                     "node":  "\u003e=18.0.0"
                 },
     "scripts":  {
-                    "build":  "tsc -p tsconfig.json",
+                    "build":  "tsc -p tsconfig.json && node ../../scripts/fix-esm-extensions.mjs dist",
                     "dev":  "tsc -w -p tsconfig.json",
                     "prepublishOnly":  "pnpm run build && node ../../scripts/verify-publish-manifest.mjs",
                     "test":  "pnpm exec vitest run"

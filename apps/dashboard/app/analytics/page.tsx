@@ -335,6 +335,7 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     if (!readToken) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void fetchStats();
   }, [roomId, readToken, fetchStats]);
 

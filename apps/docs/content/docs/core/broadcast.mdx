@@ -1,21 +1,44 @@
 ---
 title: Broadcast
-description: Sparse one-shot events on the room WebSocket — not cursors, not storage.
+description: Sparse one-shot events on the room WebSocket — for pulses, not cursors or storage.
 ---
 
-Broadcast is a **pulse**. Use it for “someone clicked stamp”, “slide changed”, “nudge the peer”. It is **not** stored. It is **not** for pointers.
+Broadcast is a **pulse**. Use it for “someone clicked stamp”, “slide changed”, “nudge the peer”. Events are relayed to room members over the WebSocket and are not stored: a member who joins later does not receive past pulses.
 
-## React
+Prerequisite: `useChat` under `FluxyRealtimeProvider` (see [useChat](/docs/core/use-chat)), or an explicit `client` passed to the hook.
+
+## Send and receive
 
 ```tsx
-const { sendClientEvent, lastClientEvent } = useChat({ roomId, replay: "request" });
+import { useChat } from "@fluxy-chat/react";
 
-sendClientEvent("client-ephemeral-dot", { x, y, color: "#2563eb" });
+// replay: "request" — connect without loading history first; call loadHistory() when you need it.
+const { sendClientEvent, lastClientEvent, loadHistory } = useChat({
+  roomId: "lobby",
+  replay: "request",
+});
+
+sendClientEvent("client-ephemeral-dot", { x: 120, y: 40, color: "#2563eb" });
 ```
 
-`useBroadcastEvent(store)` is the same send helper on a room store.
+Receiving happens through `lastClientEvent` on every `useChat` consumer in the room:
 
-Prefix **`client-ephemeral-*`** skips webhooks. Other `client_event` names are rate-limited (**10/min**) and may fire webhooks.
+```tsx
+function PeerDot() {
+  const { lastClientEvent } = useChat({ roomId: "lobby", replay: "request" });
+
+  if (lastClientEvent?.eventName !== "client-ephemeral-dot") return null;
+  const dot = lastClientEvent.data as { x: number; y: number; color: string };
+
+  return <span style={{ left: dot.x, top: dot.y, background: dot.color }} />;
+}
+```
+
+Expected output: each pulse arrives once per connected member as `{ eventName, data, userId, roomId }`; `lastClientEvent` holds only the most recent pulse, so react to changes (an effect keyed on `lastClientEvent`) rather than treating it as a log.
+
+`useBroadcastEvent(store)` is the same send helper on a room store. Use `useEventListener(store, listener)` when you need a callback instead of reading state.
+
+Prefix **`client-ephemeral-*`** skips webhooks. Other `client_event` names are rate-limited (**10/min** per sender) and may fire webhooks.
 
 ## vs Presence vs Storage
 

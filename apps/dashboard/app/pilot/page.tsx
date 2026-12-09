@@ -27,7 +27,7 @@ export default function PilotPage() {
         <li>A hosted tenant room stack (Worker + Durable Objects + D1) with the same SDK as self-host.</li>
         <li>Migration help from PartyKit (hosted shut down Oct 2026), Pusher, Ably, Stream, or Liveblocks — including the room-id and auth mapping.</li>
         <li>Written pilot agreement: usage limits, support response targets, retention, and export-on-exit. Numbers are agreed per pilot, in writing, before you depend on them.</li>
-        <li>Direct line to the founder for the cohort's duration.</li>
+        <li>Direct line to the founder for the cohort&apos;s duration.</li>
       </ul>
 
       <h2 className="mt-10 font-heading text-xl font-semibold">What pilots do not get (yet)</h2>

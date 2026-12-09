@@ -77,6 +77,7 @@ export {
   type FluxyMessageTemplate,
   type FluxySendMessageOptions,
   type FluxyPresenceIntent,
+  type FluxyCorePresenceIntent,
   type FluxyProjectActivity,
 } from './message-template';
 
@@ -88,9 +89,14 @@ export {
   type FluxyWaitForOptions,
 } from './room-connection';
 
+export { createRnPlatform, rnPlatform, type RnAppState, type RnPlatformOptions } from './platform';
+
 export {
   createFluxyRoomStore,
   syncRoomConnectionState,
+  FLUXY_USE_CHAT_PARITY_ACTIONS,
+  FLUXY_USE_CHAT_PARITY_STATE_KEYS,
+  type FluxyUseChatParityAction,
   type FluxyRoomStore,
   type FluxyRoomStoreState,
   type FluxyUseChatConnectionStatus,
@@ -99,19 +105,36 @@ export {
 
 export { FluxyMessageStream, type FluxyMessageStreamOptions } from './message-stream';
 
-export { useFluxyChat, useFluxyChatOptional, type FluxyRealtimeContextValue } from './use-fluxy-chat';
-export { useFluxyRoomStore, useFluxyRoomStoreState } from './use-fluxy-room-store';
+export { FluxyRealtimeContext, useFluxyChat, useFluxyChatOptional, type FluxyRealtimeContextValue } from './use-fluxy-chat';
+export { useFluxyRoomStore, useFluxyRoomStoreState, INERT_FLUXY_ROOM_SNAPSHOT } from './use-fluxy-room-store';
 export { FluxyRealtimeProvider, type FluxyRealtimeProviderProps, type FluxyAuthTokenResult } from './realtime-provider';
 
-export { useChat, type UseChatOptions, type UseChatHistoryReplay } from './use-chat';
+export { useChat, type UseChatOptions, type UseChatResult, type UseChatHistoryReplay, type UseChatReadOn } from './use-chat';
+
+/** Shared room-session engine from `@fluxy-chat/core` (same session the web SDK runs). */
+export {
+  startFluxyRoomSession,
+  createFluxyRoomSession,
+  type StartFluxyRoomSessionOptions,
+} from '@fluxy-chat/core/room-session';
+export {
+  acquireFluxyRoomSession,
+  FLUXY_ROOM_SESSION_GRACE_MS,
+  resetFluxyRoomSessionHandlesForTests,
+} from '@fluxy-chat/core/room-session-handle';
 export { useUserChannel, type UseUserChannelOptions, type UseUserChannelState } from './use-user-channel';
 export { useRooms } from './use-rooms';
 export { useNotifications } from './use-notifications';
 export { useWebPush, type WebPushPermissionState, type UseWebPushOptions } from './use-web-push';
 
-export { FluxyChatClient } from './client';
-export { ApiClient } from './api-client';
-export { WebSocketClient, type ConnectionStatus } from './websocket-client';
+/** The shared client kernel from `@fluxy-chat/core`. */
+export { FluxyChatClient } from '@fluxy-chat/core/client';
+/** @deprecated Legacy RN REST client (its `/api/rooms` endpoints are not served by the worker). Use `FluxyChatClient`. */
+export { ApiClient } from './legacy/api-client';
+/** @deprecated Legacy RN socket client (`/ws?roomId=` is gone). Use `FluxyChatClient.connectRoom`. */
+export { WebSocketClient, type ConnectionStatus } from './legacy/websocket-client';
+/** @deprecated Legacy RN client kept for 1.x migration only; removed in 2.0. */
+export { FluxyChatClient as LegacyFluxyChatClient } from './legacy/client';
 
 export type {
   FluxyChatConfig,

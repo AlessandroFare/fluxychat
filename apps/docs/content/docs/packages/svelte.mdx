@@ -1,0 +1,49 @@
+---
+title: "@fluxy-chat/svelte"
+description: Svelte 5 readable store with the same useChat actions and state as the React binding.
+---
+
+# @fluxy-chat/svelte
+
+Svelte 5 binding for FluxyChat rooms. It exposes one export, `useChat`, which returns a readable store with the same action surface and state as the React `useChat` (see [useChat](/docs/core/use-chat) for the canonical parity lists).
+
+```bash
+pnpm add @fluxy-chat/svelte @fluxy-chat/sdk
+```
+
+Prerequisites: Svelte >= 5 and `zustand` 5+. The React binding's provider has no Svelte equivalent here: there is no provider component, no `publishableKey`/`authTokenProvider` handling, and no `connectUrl` session fetch. You create a `FluxyChatClient` yourself and pass it in — `useChat` without a `client` returns an idle store.
+
+**Status:** repo version 0.1.6. Its peer range names `@fluxy-chat/sdk ^0.8.0`. The parity claim below covers the `useChat` actions and state, not provider-style session handling.
+
+## Minimal component
+
+```svelte
+<script lang="ts">
+  import { useChat } from "@fluxy-chat/svelte";
+  import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+  const client = new FluxyChatClient({
+    baseUrl: workerUrl,
+    userId: "ada",
+    token: memberJwt, // member JWT minted on your server, see /docs/rooms/auth
+  });
+
+  const chat = useChat({ roomId: "general", client });
+</script>
+
+<p>{$chat.connected ? "Live" : "Connecting…"}</p>
+<ul>
+  {#each $chat.messages as m (m.id ?? m.clientMessageId)}
+    <li>{m.content}</li>
+  {/each}
+</ul>
+<button type="button" on:click={() => chat.sendMessage("Hello")}>Send</button>
+```
+
+Actions are available twice: on the subscribed state (`$chat.sendMessage(…)`) and as top-level delegates on the returned store (`chat.sendMessage(…)`). `roomReactions`, `pendingMessages`, and `failedMessages` are live getters over the current store state, not snapshots taken at creation.
+
+## Actions and state
+
+Actions mirror the React hook exactly: `sendMessage`, `loadHistory`, `loadMore()` (resolves to `Promise<boolean>`), `setTyping` (intents `composing | away | viewing_thread | idle`), `editMessage`, `sendReaction`, `sendRoomReaction`, `sendReadReceipt`, `deleteMessage`, `invokeAgent`, `stopAgentStream`, `retryMessage`. State includes `messages`, `hasMore`, `connectionStatus`, `connectionError`, `typingUsers`, and `online`. The session starts when `useChat` is called with a client and releases when the last subscriber unsubscribes.
+
+The canonical action/state lists are `FLUXY_USE_CHAT_PARITY_ACTIONS` and `FLUXY_USE_CHAT_PARITY_STATE_KEYS` from `@fluxy-chat/sdk` — see [useChat](/docs/core/use-chat) for the full reference and the React provider flow.

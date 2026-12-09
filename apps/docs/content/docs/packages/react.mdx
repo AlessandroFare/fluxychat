@@ -13,7 +13,7 @@ React hooks and providers for [FluxyChat](https://github.com/AlessandroFare/flux
 pnpm add @fluxy-chat/react @fluxy-chat/sdk
 ```
 
-`FluxyRealtimeProvider` uses `workerUrl` plus **`publishableKey`** (`pk_` for public rooms), **`authTokenProvider`** (JWT string or async mint), or hosted **`connectUrl`**. It does not take `token` or `config.baseUrl`. Pass `userId` when the JWT has no `sub`. `FluxyYjsProvider` takes **`token`**.
+`FluxyRealtimeProvider` uses `workerUrl` plus **`publishableKey`** (`pk_` for public rooms), **`authTokenProvider`** (JWT string or async mint), or hosted **`connectUrl`**. It does not take `token` or `config.baseUrl`. Pass `userId` when the JWT has no `sub`. `FluxyYjsProvider` accepts either **`token`** (a JWT string) or **`authTokenProvider`** (a JWT string or async function), the same shapes as `FluxyRealtimeProvider`, and inherits the token when nested under one.
 
 When the provider owns the session, omit `client` on `useChat`. A standalone `FluxyChatClient` is still valid if you pass it into hooks.
 
@@ -28,6 +28,19 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 
 function Room() {
   const { messages, sendMessage } = useChat({ roomId: "general" });
+
+  return (
+    <div>
+      <ul>
+        {messages.map((m) => (
+          <li key={m.id ?? m.clientMessageId}>{m.content}</li>
+        ))}
+      </ul>
+      <button type="button" onClick={() => sendMessage("Hello")}>
+        Send
+      </button>
+    </div>
+  );
 }
 ```
 
@@ -58,9 +71,30 @@ function Room({ roomId }: { roomId: string }) {
 }
 
 function InboxPanel() {
-  const { items, unseen, onItem } = useInbox({ client, onItem: (item) => console.log(item) });
+  const { items, unseen, markInboxNotificationAsRead } = useInbox({
+    client,
+    onItem: (item) => console.log(item),
+  });
+
+  return (
+    <div>
+      <p>{unseen} unseen</p>
+      <ul>
+        {items.map((item) => (
+          <li key={item.id}>
+            {item.preview ?? item.roomId}
+            <button type="button" onClick={() => void markInboxNotificationAsRead(item.id)}>
+              Mark read
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 ```
+
+`connectUrl="/api/fluxy/connect"` expects a route you own: the provider POSTs `{}` to it and reads `{ memberJwt, memberUserId? }` from the JSON response. Hosted deployments provide that route for you; on your own backend, return the same shape from your mint endpoint, or pass `authTokenProvider` instead and skip `connectUrl`.
 
 ## Inbox demo
 
@@ -71,11 +105,16 @@ function InboxPanel() {
 Try it in the hosted console: open **Inbox** after onboarding, or run the [inbox parity E2E smoke](https://github.com/AlessandroFare/fluxychat/blob/main/e2e/inbox-parity.smoke.spec.ts) locally.
 
 ```tsx
-const { items, unseen, markRead } = useInbox({
+const { items, unseen, markInboxNotificationAsRead } = useInbox({
   client,
   onItem: (item) => showToast(item.preview),
 });
+
+// later, when the user opens an item:
+await markInboxNotificationAsRead(items[0].id);
 ```
+
+There is no `markRead` on `useInbox`. The mark-read helpers are `markInboxNotificationAsRead(itemId)`, `markAllInboxNotificationsAsRead()`, and `deleteInboxNotification(itemId)`.
 
 ## Exports
 
@@ -91,11 +130,9 @@ const { items, unseen, markRead } = useInbox({
 | `FluxyRealtimeProvider` | Shared client. `publishableKey`, `authTokenProvider`, or `connectUrl` |
 | `useFluxyChat` / `useFluxyChatOptional` | Access provider client |
 
-## Note on the transitional split
+## Importing hooks
 
-During the transitional split, this package re-exports React APIs implemented in `@fluxy-chat/sdk`. **New apps should import hooks from here**; the monolithic SDK export remains for backward compatibility.
-
-Legacy imports via `@fluxy-chat/sdk/react` continue to work during the split.
+The hooks are implemented in `@fluxy-chat/sdk` and re-exported here. **New apps should import hooks from `@fluxy-chat/react`**; the `@fluxy-chat/sdk` export remains for backward compatibility, and legacy imports via `@fluxy-chat/sdk/react` continue to work.
 
 ## Related packages
 

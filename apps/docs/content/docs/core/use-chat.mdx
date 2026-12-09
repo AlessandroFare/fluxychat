@@ -115,6 +115,17 @@ await invokeAgent("Summarize this thread", { agentId: "agt_…" });
 
 Mention-based invoke (`@assistant …`) is handled by the Worker when agents have handles configured.
 
+## Binding parity (React, Vue, Svelte, React Native)
+
+Every `useChat` binding exposes the same top-level actions and derived state, with the exact core signatures:
+
+- Actions: `sendMessage(content, replyTo?, attachments?, options?, existingClientMessageId?)`, `loadHistory()`, `loadMore()`, `setTyping(isTyping, intent?, partialText?, parentId?)`, `editMessage`, `sendReaction`, `sendRoomReaction`, `sendReadReceipt`, `deleteMessage`, `invokeAgent(content, { agentId?, replyTo? }?)`, `stopAgentStream(targetUserId?)`, `retryMessage(clientMessageId)`.
+- State: `pendingMessages` / `failedMessages` (derived from `messages[].deliveryStatus`) and `roomReactions`.
+- `loadMore()` resolves to `Promise<boolean>` (`true` when an older page was loaded) in every binding.
+- `setTyping` intents are the wire-valid `composing | away | viewing_thread | idle` (`FluxyPresenceIntent`); the legacy React Native values (`chat | compose`) are deprecated.
+
+The canonical lists are exported from `@fluxy-chat/sdk` as `FLUXY_USE_CHAT_PARITY_ACTIONS` and `FLUXY_USE_CHAT_PARITY_STATE_KEYS`; each binding's tests iterate them, so a dropped action fails CI. In Vue the values are refs/computed (`messages.value`, `pendingMessages.value`); in Svelte they are on the readable store state (`$chat.messages`) and as top-level delegates/getters on the returned store.
+
 ## Vanilla (no React)
 
 ```ts

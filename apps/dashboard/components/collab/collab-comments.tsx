@@ -78,6 +78,7 @@ export default function CollabComments({ roomId }: { roomId: string }) {
   }, [request]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     loadThreads();
   }, [loadThreads]);
 
@@ -154,7 +155,7 @@ export default function CollabComments({ roomId }: { roomId: string }) {
   };
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex items-center gap-2 border-b px-4 py-2">
         <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
         <h3 className="text-xs font-semibold text-muted-foreground">

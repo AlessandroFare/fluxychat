@@ -1,6 +1,6 @@
 {
     "name":  "@fluxy-chat/create-fluxy-chat",
-    "version": "0.5.28",
+    "version": "0.5.29",
     "description":  "Scaffold a new FluxyChat bot project with a single command",
     "type":  "module",
     "main":  "./dist/index.js",
@@ -20,6 +20,7 @@
                     "build":  "tsup src/index.ts --format esm",
                     "prepare":  "node -e \"try{require('fs').accessSync('dist/index.js')}catch{require('child_process').execSync('pnpm run build',{stdio:'inherit'})}\"",
                     "dev":  "tsup src/index.ts --format esm --watch",
+                    "test":  "vitest run",
                     "typecheck":  "tsc --noEmit",
                     "prepublishOnly":  "pnpm run build"
                 },
@@ -30,7 +31,8 @@
     "devDependencies":  {
                             "@types/node":  "^22.0.0",
                             "tsup":  "^8.3.5",
-                            "typescript":  "^5.6.0"
+                            "typescript":  "^5.6.0",
+                            "vitest":  "^4.1.11"
                         },
     "repository":  {
                        "type":  "git",

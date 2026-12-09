@@ -47,6 +47,7 @@ export function ForwardMessageDialog({
   React.useEffect(() => {
     if (!open || !client) return;
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setLoading(true);
     setError(null);
     setQuery("");

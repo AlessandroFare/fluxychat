@@ -42,6 +42,7 @@ export function MessageHistoryDialog({
   React.useEffect(() => {
     if (!open || !client || messageId == null || !roomId) return;
     let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setVersions(null);
     setError(null);
     client

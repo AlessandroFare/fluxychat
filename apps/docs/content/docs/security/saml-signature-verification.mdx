@@ -1,19 +1,63 @@
 ---
 title: SAML SSO
-description: How FluxyChat verifies SAML assertions on the Worker when SSO is on.
+description: Turn on SAML_SSO_ENABLED, configure the IdP (/saml/config), publish SP metadata (/saml/metadata), and let the Worker verify assertions at /saml/acs.
 ---
 
-FluxyChat can verify SAML responses from your IdP on the Worker. The dashboard page is **Settings → Identity**. The Worker module is `sso-saml.js`.
+FluxyChat can verify SAML responses from your IdP on the Worker (`apps/worker/src/lib/sso-saml.js`, routes in `identity-access-http.js`). There is no click-through IdP wizard: you configure the IdP (Okta, Microsoft Entra ID, Google), then give the Worker the entity IDs, ACS URL, and signing certificate.
 
-This is not a click-through IdP wizard. You still configure the IdP (Okta, Azure AD, Google) and paste ACS URL, entity ID, and certificate into the Worker secrets / identity settings.
+Turn this on only after JWT auth works. SSO sits on top of the same rooms and member tokens.
 
-What the Worker checks:
+## Gate: SAML_SSO_ENABLED (hosted)
 
-- XML signature on the assertion
-- Audience and recipient match your tenant ACS
-- Assertion is not expired
-- NameID (or configured attribute) maps to a FluxyChat user
+On hosted deployments, SAML login is **off** until `SAML_SSO_ENABLED=true` in the Worker environment. While off, `POST /saml/acs`, `GET /saml/metadata`, and `POST /saml/config` return `503 { "error": "saml_disabled" }`. `GET /saml/config` still answers with `{ "configured": false, "hostedDisabled": true }`. Self-host is unchanged; the flag only gates the hosted login path (see [Status and limits](/docs/learn/status-and-limits)).
 
-Turn it on only after JWT auth works. SSO sits on top of the same rooms and member tokens.
+## Step 1: Save the IdP configuration (admin)
+
+Prerequisite: an admin JWT (owner/admin role) for the project.
+
+```bash
+curl -X POST "$WORKER_URL/saml/config" \
+  -H "Authorization: Bearer $ADMIN_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "idp_entity_id": "https://idp.example.com/metadata",
+    "idp_sso_url": "https://idp.example.com/sso",
+    "idp_certificate": "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----",
+    "sp_entity_id": "fluxychat:<projectId>",
+    "sp_acs_url": "https://<your-worker>/saml/acs",
+    "name_id_format": "persistent",
+    "attribute_mapping": { "email": "mail", "name": "displayName" },
+    "default_role": "member"
+  }'
+```
+
+Required by the Worker: `idp_entity_id`, `idp_sso_url`, `idp_certificate`, `sp_acs_url`. Missing any returns `400`. Response: `{ "ok": true, "id": "…" }`. `GET /saml/config` returns the stored config without the certificate.
+
+## Step 2: Publish SP metadata to the IdP (admin)
+
+```bash
+curl "$WORKER_URL/saml/metadata" -H "Authorization: Bearer $ADMIN_JWT"
+```
+
+Returns the SP metadata XML built from `sp_entity_id` + `sp_acs_url`. Paste the ACS URL and entity ID into your IdP application. `404 { "error": "SAML not configured" }` means step 1 has not saved a config yet.
+
+## Step 3: Assertion arrives at the ACS
+
+The IdP posts the form field `SAMLResponse` (base64 assertion) to your `sp_acs_url`. `RelayState` must be JSON containing at least `{ "projectId": "…" }`; a missing or malformed value returns `400`.
+
+What the Worker checks before creating a session:
+
+- XML signature against the configured `idp_certificate`
+- Audience matches `sp_entity_id`
+- Recipient/ACS matches `sp_acs_url`
+- Assertion timing is valid (300s default clock skew)
+- Assertion has not been replayed (single-use recorded on success)
+- NameID (or the attribute named in `attribute_mapping`) resolves to a FluxyChat user, provisioned with `default_role` when new
+
+Pitfalls:
+
+- Wrong `RelayState` project, expired assertion, or IdP clock drift are the three common failures. All surface as `400` with a reason; fix the IdP side, do not retry blindly.
+- The certificate in step 1 must be the IdP signing cert for the assertions, not the TLS cert and not the metadata URL.
+- Keep JWT fallback working while you roll this out. Disabling password/JWT login before every admin has SSO working locks you out of step 1.
 
 Related: [Auth JWT](/docs/guides/auth-jwt), [Production setup](/docs/operations/production-setup), [Agent tool exfiltration](/docs/security/agent-tool-exfiltration).

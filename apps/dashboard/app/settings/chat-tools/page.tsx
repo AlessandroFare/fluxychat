@@ -5,6 +5,7 @@ import { Loader2, Smile, Users, Bell } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { Banner, Button, Panel, Section, SkeletonCard } from "../../components/ui";
+import { ConfirmDialog } from "../../components/confirm-dialog";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
 import {
@@ -39,6 +40,9 @@ export default function ChatToolsSettingsPage() {
   const [emojis, setEmojis] = useState<CustomEmojiItem[]>([]);
   const [emojiName, setEmojiName] = useState("");
   const [emojiUrl, setEmojiUrl] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<
+    { kind: "group"; group: UserGroupItem } | { kind: "emoji"; emoji: CustomEmojiItem } | null
+  >(null);
 
   const load = useCallback(async () => {
     if (!token) {
@@ -64,6 +68,7 @@ export default function ChatToolsSettingsPage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void load();
   }, [load]);
 
@@ -186,9 +191,7 @@ export default function ChatToolsSettingsPage() {
                       className="text-muted-foreground hover:text-destructive"
                       aria-label={`Delete group ${group.name}`}
                       disabled={busy}
-                      onClick={() =>
-                        void run(() => deleteUserGroup(token, group.id), `Deleted @group:${group.name}.`)
-                      }
+                      onClick={() => setPendingDelete({ kind: "group", group })}
                     >
                       ×
                     </button>
@@ -255,9 +258,7 @@ export default function ChatToolsSettingsPage() {
                       className="text-muted-foreground hover:text-destructive"
                       aria-label={`Delete emoji ${emoji.name}`}
                       disabled={busy}
-                      onClick={() =>
-                        void run(() => deleteCustomEmoji(token, emoji.id), `Deleted :${emoji.name}:.`)
-                      }
+                      onClick={() => setPendingDelete({ kind: "emoji", emoji })}
                     >
                       ×
                     </button>
@@ -301,6 +302,35 @@ export default function ChatToolsSettingsPage() {
           </Section>
         </>
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={
+          pendingDelete?.kind === "group"
+            ? `Delete @group:${pendingDelete.group.name}?`
+            : pendingDelete
+              ? `Delete :${pendingDelete.emoji.name}:?`
+              : ""
+        }
+        description={
+          pendingDelete?.kind === "group"
+            ? "The group can no longer be mentioned. Members are not removed from any room. This cannot be undone."
+            : "The emoji is removed from the picker and stops rendering in messages. This cannot be undone."
+        }
+        confirmLabel="Delete"
+        variant="destructive"
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          if (pendingDelete.kind === "group") {
+            const { group } = pendingDelete;
+            void run(() => deleteUserGroup(token, group.id), `Deleted @group:${group.name}.`);
+          } else {
+            const { emoji } = pendingDelete;
+            void run(() => deleteCustomEmoji(token, emoji.id), `Deleted :${emoji.name}:.`);
+          }
+        }}
+      />
     </ConsoleShell>
   );
 }

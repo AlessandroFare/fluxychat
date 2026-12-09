@@ -29,6 +29,7 @@
     "room-export",
     "scheduled-workflows",
     "thread-summary",
-    "webhook-secret-migration"
+    "webhook-secret-migration",
+    "admin-api-overview"
   ]
 }

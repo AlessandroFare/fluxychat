@@ -18,7 +18,11 @@ const e2eEnv = {
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: isCi ? "**/*.smoke.spec.ts" : undefined,
+  // CI runs the smoke suite plus the public-page axe a11y suite (a11y.axe.spec.ts
+  // needs only the dashboard webServer below, no extra services).
+  // The admin axe suite (a11y.admin.integrated.spec.ts) needs E2E_ADMIN_JWT and
+  // stays in the integrated config.
+  testMatch: isCi ? ["**/*.smoke.spec.ts", "**/a11y.axe.spec.ts"] : undefined,
   testIgnore: ["**/deal-room-capture.spec.ts"],
   fullyParallel: false,
   forbidOnly: isCi,

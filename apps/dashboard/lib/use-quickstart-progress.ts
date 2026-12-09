@@ -12,6 +12,7 @@ export function useQuickstartProgress(userKey: string | null | undefined): Quick
   const [progress, setProgress] = useState<QuickstartProgress>(() => read());
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setProgress(read());
   }, [read]);
 

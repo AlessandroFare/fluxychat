@@ -1,57 +1,81 @@
 ---
-title: "GDPR compliance and data retention"
-description: "Export, anonymize, and delete user data to comply with GDPR and privacy regulations."
+title: "GDPR export and erasure"
+description: "Export a user's data with GET /gdpr/export. Erase it with DELETE /gdpr/delete (owner or admin). No manual SQL."
 ---
 
-# GDPR compliance and data retention
+# GDPR export and erasure
 
-Export, anonymize, and delete user data to comply with GDPR and privacy regulations.
+FluxyChat stores messages, reactions, read receipts, mentions, room memberships, moderation events, and attachments (R2 objects plus D1 rows) per project. Two endpoints handle data-subject requests. Both act on the **calling user's** data in the **calling user's project**: the user and project come from the JWT, not from a path parameter. There is no `/users/:id/export` and no `DELETE /users/:id`.
 
-## GDPR in FluxyChat
+Run export first, keep the file, then erase. Erasure has no dry-run or confirmation payload in the API today. The role check below is the guard, so confirm you have the right JWT before you call it.
 
-FluxyChat stores user data in Cloudflare D1 (messages, reactions, room memberships) and R2 (attachments, voice messages, AI-generated images). To comply with GDPR, you must be able to export, anonymize, and delete user data on request.
+## Export
 
-## Data export
-
-- GET /users/\:userId/export returns all user data as JSON
-- Includes messages, reactions, room memberships, and file metadata
-- Attachments can be downloaded via their R2 URLs
-- Export is rate-limited to once per 24 hours per user
+Prerequisites: a member JWT (`fc_` session or member token) for the user whose data you export.
 
 ```bash
 curl -sS -H "Authorization: Bearer $MEMBER_JWT" \
-  "$FLUXY_BASE_URL/gdpr/export"
+  "$FLUXY_BASE_URL/gdpr/export" \
+  -o gdpr-export.json
 ```
 
-Starter hosted plans include export. Erasure:
+The response is a JSON attachment named `gdpr-export-<userId>-<timestamp>.json`:
+
+```json
+{
+  "exportedAt": "2026-12-08T10:00:00.000Z",
+  "projectId": "proj_123",
+  "userId": "user_456",
+  "data": {
+    "messages": [],
+    "reactions": [],
+    "readReceipts": [],
+    "moderationEvents": [],
+    "roomMemberships": [],
+    "mentions": []
+  }
+}
+```
+
+Each collection is capped at 10,000 rows in the export query. Before collecting, the Worker flushes pending write-behind messages for the user's rooms (best effort), so the export reflects D1. The export writes a `gdpr.export` audit event.
+
+## Erasure
+
+Prerequisites: an **owner or admin** JWT. Member JWTs get `403 { "error": "only owner/admin can request data erasure" }`.
 
 ```bash
+# Save the export first (previous step). Erasure cannot be undone.
 curl -sS -X DELETE -H "Authorization: Bearer $OWNER_JWT" \
   "$FLUXY_BASE_URL/gdpr/delete"
 ```
 
-Also `GET /users/:userId/export` with a member JWT for a JSON dump of that user's messages and memberships.
+Response:
 
-## Right to be forgotten
+```json
+{ "ok": true, "message": "All personal data for this user has been redacted/removed in this project.", "partial_erasure": false }
+```
 
-DELETE /users/\:userId permanently deletes all user data. This operation is irreversible:
+If some records survive, the response includes `"partial_erasure": true` and `remaining_counts` for messages, room members, and reactions. Treat that as a failed request to investigate, not as success.
 
-- Soft-deletes all messages (content replaced, deleted_at set)
-- Hard-deletes all reactions and read receipts
-- Removes user from all room memberships
-- Deletes user's attachments from R2
-- Anonymizes the user record (name, avatar, metadata cleared)
-- Preserves audit trail (user_id retained for compliance, but no PII)
+What erasure does, in order:
 
-## Data retention policies
+- Message bodies are replaced with `[REDACTED BY GDPR ERASURE REQUEST]` and `edited_at` is set. The rows stay, so threads and counts remain coherent.
+- Reactions, read receipts, mentions, and moderation events for the user are deleted.
+- Room memberships for the user are removed.
+- Attachment objects in R2 are deleted, then their D1 rows.
+- Pending webhooks mentioning the user are cancelled, and the user's identifiers in `automation_events` and `webhook_deliveries` payloads are redacted.
+- Agent runs in the rooms the user belonged to are deleted.
+- Prior operational audit events with the user as actor are deleted, then a `gdpr.erasure` audit event records the erasure itself.
 
-Configure retention via the dashboard or API:
+Do not run manual `DELETE` statements against D1 to simulate erasure. You would skip R2 cleanup, webhook payload redaction, and the audit record, and you can break room history for everyone else. Use the endpoint.
 
-- Set message_expires_at on individual messages for ephemeral chats
-- Use AUTO_ROOM_SUMMARY_ENABLED to summarize old messages (reduces storage)
-- Run scheduled cleanup via cron: DELETE FROM messages WHERE deleted_at IS NOT NULL AND deleted_at < datetime('now', '-30 days')
-- R2 objects can be configured with lifecycle rules for auto-expiration
+## Compliance report and audit log
 
-## Audit trail
+There is no `GET /admin/audit-log`. Use:
 
-FluxyChat logs all admin actions (user deletion, key rotation, config changes) with timestamps and actor IDs. Access audit logs via GET /admin/audit-log.
+- `GET /compliance/report` (owner/admin): counts of audit events and webhooks, retention policies in force, plan, and agent counts.
+- [DLP and audit export](/docs/guides/enterprise/dlp-audit-export): filtered audit events, streaming export, scheduled exports (`/admin/audit-export/*`).
+
+## Retention
+
+Configure retention in the dashboard instead of deleting rows by hand. The active policies for a project are visible in the `/compliance/report` response (`gdpr.retentionPolicies`). For short-lived messages, set expiry when you send (SDK `createMessage` accepts `expiresInSeconds` / `expiresAt` options). For R2, use bucket lifecycle rules on the attachments bucket. Keep the export file from the export step with your request record before you erase anything.

@@ -21,7 +21,7 @@ export const SETTINGS_CATALOG: SettingsCatalogGroup[] = [
     label: "Project & usage",
     items: [
       { href: "/settings/usage", label: "Usage", description: "Quotas and plan usage" },
-      { href: "/settings/status", label: "Status page", description: "Public uptime" },
+      { href: "/settings/status", label: "Public status page", description: "Public uptime" },
       { href: "/custom-domains", label: "Custom domains", description: "White-label hostnames" },
     ],
   },
@@ -49,8 +49,7 @@ export const SETTINGS_CATALOG: SettingsCatalogGroup[] = [
   {
     label: "Channels",
     items: [
-      { href: "/settings/integrations", label: "Integrations", description: "Turnstile, SMS, WhatsApp" },
-      { href: "/settings/integrations", label: "Automation", description: "Activepieces no-code flows" },
+      { href: "/settings/integrations", label: "Integrations", description: "Turnstile, SMS, WhatsApp · Activepieces flows" },
       { href: "/settings/telephony", label: "Telephony", description: "Voice / PSTN handoff" },
       { href: "/settings/crm", label: "CRM", description: "CRM adapters" },
       { href: "/settings/support", label: "Support", description: "Support routing" },

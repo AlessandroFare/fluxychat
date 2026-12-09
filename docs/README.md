@@ -9,10 +9,11 @@ Contributor-oriented documentation for the monorepo. **Integrators should use [d
 | Topic | Link |
 |-------|------|
 | Local development | [local-development.md](./local-development.md) |
-| Production setup | [operations/production-setup.md](./operations/production-setup.md) |
+| Production setup | [PRODUCTION-SETUP.md](./PRODUCTION-SETUP.md) |
 | Dashboard integration | [dashboard-integration.md](./dashboard-integration.md) |
 | Features overview | [features-overview.md](./features-overview.md) |
 | Troubleshooting | [troubleshooting.md](./troubleshooting.md) |
+| Testing (contributor) | [testing-guide.md](./testing-guide.md) |
 
 ## Use cases
 
@@ -32,7 +33,7 @@ Contributor-oriented documentation for the monorepo. **Integrators should use [d
 ## Realtime parity and reference
 
 - [Pusher Channels parity](./pusher-channels-parity.md)
-- [Messaging parity checklist](./reference/messaging-parity-checklist.md) (if moved, see apps/docs)
+- [Messaging parity checklist](https://docs.fluxychat.com/docs/reference/messaging-parity-checklist)
 - [Daily AI digest](./daily-ai-digest.md)
 - [AI agent handoff](./ai-agent-handoff.md)
 - [Custom domain white-label](./custom-domain-white-label.md)

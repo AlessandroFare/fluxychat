@@ -60,8 +60,11 @@ describe("MCP room server (PH-100)", () => {
             bind(...args) {
               return {
                 async first() {
-                  if (sql.includes("FROM room_members WHERE room_id = ? AND user_id = ?")) {
-                    return args[0] === "room_1" && args[1] === "user_1" ? { ok: 1 } : null;
+                  if (sql.includes("FROM room_members rm JOIN rooms r")) {
+                    // args: projectId, roomId, userId
+                    return args[0] === "proj_1" && args[1] === "room_1" && args[2] === "user_1"
+                      ? { ok: 1 }
+                      : null;
                   }
                   if (sql.includes("SELECT id FROM rooms WHERE id = ?")) {
                     return args[0] === "room_1" ? { id: "room_1" } : null;

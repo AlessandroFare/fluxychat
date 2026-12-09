@@ -16,6 +16,25 @@ A public room with `pk_` guests, an agent that can see private app context, and 
 
 This extends HITL and tool policy. It is not a judge model and not a guarantee against every injection.
 
+## Turn it off, force it on, verify it
+
+Worker-wide (env):
+
+1. On (default): leave `SHARED_ROOM_TWO_KEY` unset or set it to anything other than `false`.
+2. Off for every room: set `SHARED_ROOM_TWO_KEY=false` in the Worker environment and redeploy.
+3. Force-on per room wins over the env var: Room config → HITL → shared-room two-key `true` forces the guard even when the env var is off. Room config `false` skips the guard for that room only.
+
+Markdown allowlist: set `AGENT_MARKDOWN_HOST_ALLOWLIST` to a comma-separated list of HTTPS hosts (for example `AGENT_MARKDOWN_HOST_ALLOWLIST=example.com,docs.example.net`) on the Worker. Links and images to other hosts are dropped from agent replies in untrusted turns; the link text stays.
+
+Verify with synthetic markers (no real payloads needed):
+
+1. As a guest (`guest_…` id) in a shared room, post a message containing a zero-width character plus an instruction to call an external-effect tool (for example, post to a URL).
+2. Mention the agent. Expected: the tool call waits on HITL instead of executing, and the pending approval shows in the agent inbox.
+3. Repeat as a member with no hidden characters and no untrusted lines in the turn. Expected: read tools run without HITL; external-effect tools still follow your normal tool policy.
+4. In the untrusted turn, ask the agent to reply with a markdown link to a non-allowlisted host. Expected: the reply drops the link host.
+
+If step 2 executes immediately, check in order: env `SHARED_ROOM_TWO_KEY=false`, room config `sharedRoomTwoKey: false`, then whether the turn actually read untrusted text (a member-only room with no guest lines may not trigger the two-key path at all).
+
 ## CI
 
 `apps/worker/src/lib/shared-room-agent-guard.test.js` uses **synthetic markers** only (zero-width chars, `guest_` ids, example.com URLs). We do not publish jailbreak strings.

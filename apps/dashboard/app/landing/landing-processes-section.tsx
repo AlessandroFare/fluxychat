@@ -23,6 +23,7 @@ export function LandingProcessesSection() {
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setReduce(mq.matches);
     const onChange = () => setReduce(mq.matches);
     mq.addEventListener("change", onChange);

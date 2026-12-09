@@ -18,11 +18,44 @@ export function AskAiSidebar() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // null = status not known yet; false = server has no AI provider configured.
+  const [configured, setConfigured] = useState<boolean | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/chat")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) setConfigured(Boolean(data?.configured));
+      })
+      .catch(() => {
+        if (!cancelled) setConfigured(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 100);
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") close();
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
@@ -46,15 +79,16 @@ export function AskAiSidebar() {
         }),
       });
 
-      if (res.status === 501) {
-        const body = await res.json();
-        setError(body.error || "AI is not configured.");
-        setLoading(false);
-        return;
-      }
-
       if (!res.ok) {
-        setError(`Request failed (${res.status}).`);
+        const body = await res.json().catch(() => null);
+        if (body?.code === "ai_not_configured") {
+          setConfigured(false);
+          setError("Ask AI is not configured yet.");
+        } else if (typeof body?.error === "string") {
+          setError(body.error);
+        } else {
+          setError(`Request failed (${res.status}).`);
+        }
         setLoading(false);
         return;
       }
@@ -96,9 +130,11 @@ export function AskAiSidebar() {
     <>
       {!open && (
         <button
+          ref={triggerRef}
           type="button"
           onClick={() => setOpen(true)}
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border bg-fd-card px-4 py-2.5 text-sm font-medium shadow-lg transition hover:bg-fd-accent/60"
+          aria-expanded={open}
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full border bg-fd-card px-4 py-2.5 text-sm font-medium text-fd-card-foreground shadow-lg transition hover:bg-fd-accent/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring"
         >
           <SparklesIcon className="size-4 text-fd-primary" />
           Ask AI
@@ -108,17 +144,19 @@ export function AskAiSidebar() {
       {open && (
         <div
           className="fixed inset-0 z-40 bg-black/25 backdrop-blur-[1px]"
-          onClick={() => setOpen(false)}
+          onClick={close}
           aria-hidden
         />
       )}
 
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l bg-fd-background shadow-2xl transition-transform duration-300",
+          "fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-fd-border bg-fd-card text-fd-foreground shadow-2xl transition-transform duration-300",
           open ? "translate-x-0" : "translate-x-full",
         )}
         aria-label="Ask AI"
+        aria-hidden={!open}
+        inert={!open}
       >
         <header className="flex items-center justify-between border-b px-4 py-3">
           <div className="flex items-center gap-2">
@@ -132,8 +170,8 @@ export function AskAiSidebar() {
           </div>
           <button
             type="button"
-            onClick={() => setOpen(false)}
-            className="rounded-md p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground"
+            onClick={close}
+            className="rounded-md p-1.5 text-fd-muted-foreground hover:bg-fd-accent hover:text-fd-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring"
             aria-label="Close"
           >
             <XIcon className="size-4" />
@@ -145,7 +183,9 @@ export function AskAiSidebar() {
             <div className="flex flex-col items-center gap-4 py-10 text-center">
               <MessageCircleIcon className="size-8 text-fd-muted-foreground/60" />
               <p className="max-w-xs text-sm text-fd-muted-foreground">
-                Ask anything about FluxyChat — SDK, Worker API, agents, or deployment.
+                {configured === false
+                  ? "Ask AI is not configured yet. Browse the guides meanwhile."
+                  : "Ask anything about FluxyChat — SDK, Worker API, agents, or deployment."}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
@@ -153,7 +193,8 @@ export function AskAiSidebar() {
                     key={s}
                     type="button"
                     onClick={() => send(s)}
-                    className="rounded-full border px-3 py-1 text-xs text-fd-muted-foreground transition hover:bg-fd-accent hover:text-fd-accent-foreground"
+                    disabled={configured === false || loading}
+                    className="rounded-full border px-3 py-1 text-xs text-fd-muted-foreground transition hover:bg-fd-accent hover:text-fd-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {s}
                   </button>
@@ -199,12 +240,20 @@ export function AskAiSidebar() {
           ))}
         </div>
 
+        {configured === false && (
+          <p className="border-t px-4 py-2 text-center text-xs text-fd-muted-foreground" role="status">
+            Ask AI is not configured on this deployment yet.
+          </p>
+        )}
+
         <form onSubmit={handleSubmit} className="border-t bg-fd-card/50 p-4">
           <div className="flex items-end gap-2 rounded-xl border bg-fd-background px-3 py-2 shadow-sm focus-within:ring-2 focus-within:ring-fd-ring">
             <textarea
               ref={inputRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
+              disabled={configured === false}
+              aria-label="Ask AI a question"
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
@@ -217,8 +266,8 @@ export function AskAiSidebar() {
             />
             <button
               type="submit"
-              disabled={loading || !input.trim()}
-              className="rounded-lg bg-fd-primary p-2 text-fd-primary-foreground disabled:opacity-40"
+              disabled={loading || !input.trim() || configured === false}
+              className="rounded-lg bg-fd-primary p-2 text-fd-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fd-ring disabled:opacity-40"
               aria-label="Send"
             >
               <SendIcon className="size-4" />

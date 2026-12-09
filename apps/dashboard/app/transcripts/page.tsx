@@ -6,7 +6,8 @@ import { createTranscriptsApi } from "@fluxy-chat/sdk";
 import type { TranscriptEntry } from "@fluxy-chat/sdk";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
-import { Button, Input, Panel } from "../components/ui";
+import { ConfirmDialog } from "../components/confirm-dialog";
+import { Button, EmptyState, Input, Panel, SkeletonCard } from "../components/ui";
 import { useDashboardSession } from "../components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -21,6 +22,7 @@ export default function TranscriptsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<number | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const api = React.useMemo(
     () =>
@@ -54,7 +56,6 @@ export default function TranscriptsPage() {
 
   async function handleDelete() {
     if (!api || !userKey.trim()) return;
-    if (!confirm(`Delete all transcripts for "${userKey.trim()}"?`)) return;
     setLoading(true);
     try {
       const result = await api.delete({ userKey: userKey.trim() });
@@ -96,7 +97,7 @@ export default function TranscriptsPage() {
             <Search className="mr-1.5 h-4 w-4" />
             Search
           </Button>
-          <Button variant="destructive" onClick={handleDelete} disabled={loading || !api || !userKey.trim()}>
+          <Button variant="destructive" onClick={() => setDeleteOpen(true)} disabled={loading || !api || !userKey.trim()}>
             <Trash2 className="mr-1.5 h-4 w-4" />
             Delete
           </Button>
@@ -111,7 +112,7 @@ export default function TranscriptsPage() {
 
       {deleted !== null && (
         <Panel className="mt-4 border-green-500/30 bg-green-500/10 p-3 text-sm text-green-400">
-          Deleted {deleted} transcript entries for "{userKey}".
+          Deleted {deleted} transcript entries for &quot;{userKey}&quot;.
         </Panel>
       )}
 
@@ -123,10 +124,19 @@ export default function TranscriptsPage() {
       )}
 
       <div className="mt-4 space-y-2">
+        {loading && entries.length === 0 && (
+          <>
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
+        )}
         {entries.length === 0 && !loading && userKey && count === 0 && (
-          <Panel className="p-6 text-center text-sm text-muted-foreground">
-            No transcript entries found for this user key.
-          </Panel>
+          <EmptyState
+            compact
+            icon={Users}
+            title="No transcript entries"
+            description={`Nothing is stored for “${userKey}”. Entries appear after your app appends transcripts via the SDK.`}
+          />
         )}
         {entries.map((entry) => (
           <Panel key={entry.id} className="p-4">
@@ -155,6 +165,20 @@ export default function TranscriptsPage() {
           </Panel>
         ))}
       </div>
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={`Delete all transcripts for “${userKey.trim()}”?`}
+        description={
+          count !== null
+            ? `${count} entr${count === 1 ? "y" : "ies"} will be permanently deleted. This cannot be undone.`
+            : "Every transcript entry for this user key will be permanently deleted. This cannot be undone."
+        }
+        confirmLabel="Delete all transcripts"
+        variant="destructive"
+        onConfirm={() => void handleDelete()}
+      />
     </ConsoleShell>
   );
 }

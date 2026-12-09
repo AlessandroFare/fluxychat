@@ -51,10 +51,25 @@ Self-host without a `pk_` row: `FluxyChatClient.joinPublicRoomAsGuest(workerUrl,
 
 Drop-in widget:
 
+```bash
+pnpm add @fluxy-chat/ui-kit
+```
+
 ```tsx
 import { FluxyChatWidget } from "@fluxy-chat/ui-kit";
 
-<FluxyChatWidget workerUrl={workerUrl} roomId="general" guest publishableKey="pk_..." />
+const workerUrl = "https://api.example.com";
+
+export function Widget() {
+  return (
+    <FluxyChatWidget
+      workerUrl={workerUrl}
+      roomId="general"
+      guest
+      publishableKey="pk_..."
+    />
+  );
+}
 ```
 
 ## B. CLI (hosted)

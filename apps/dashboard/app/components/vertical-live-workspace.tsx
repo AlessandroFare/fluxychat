@@ -121,6 +121,7 @@ export function VerticalLiveWorkspace({
   }, [capabilityClient, roomId, verticalId]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setHybridEventId(null);
     setLiveEventId(null);
     setWhipUrl(null);

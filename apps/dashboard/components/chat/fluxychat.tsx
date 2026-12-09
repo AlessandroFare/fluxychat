@@ -51,6 +51,7 @@ import { mentionPrefixForAgent, normalizeAgentHandle, projectIdFromAssistantRoom
 import { ensureAssistantRoom } from "@/lib/ensure-assistant-room";
 import { createMemberFluxyClient } from "@/lib/fluxy-member-client";
 import {
+  humanizeAgentRunError,
   normalizeAgentRun,
   type AgentRunDisplay,
   type AgentToolCallDisplay,
@@ -466,7 +467,7 @@ export function FluxyChat({
   const showVoiceRecorder = variant === "full" || variant === "demo" || variant === "onboarding";
   const showTemplates = variant === "full";
   const showCopilotConfirm = variant === "full";
-  const showPresenceStrip = variant === "full";
+  const showPresenceStrip = variant === "full" || variant === "demo";
   const showHandoffBanner = variant === "full";
   const showCatchUpBanner = variant === "full";
   const showReplySuggestions = variant === "full";
@@ -914,6 +915,7 @@ export function FluxyChat({
     presenceInfo,
     onServerEvent: handleAutoTranslated,
     onAnyEvent: (ev) => {
+      demoScene?.recordWireEvent?.(ev);
       if (ev.type === "decision_updated" && ev.messageId != null && ev.decision) {
         setDecisionOverrides((prev) => ({
           ...prev,
@@ -1459,7 +1461,7 @@ export function FluxyChat({
     if (run.input_tokens != null || run.output_tokens != null) {
       parts.push(`tokens ${run.input_tokens ?? 0}/${run.output_tokens ?? 0}`);
     }
-    if (run.status === "failed" && run.error) parts.push(run.error);
+    if (run.status === "failed" && run.error) parts.push(humanizeAgentRunError(run.error));
     else if (run.status === "completed") parts.push("completed");
     setRunFeedback(parts.join(" · "));
     if (runFeedbackTimerRef.current) clearTimeout(runFeedbackTimerRef.current);
@@ -1551,7 +1553,7 @@ export function FluxyChat({
         refreshMessagesRef.current();
       }
       if (run.status === "failed") {
-        setInvokeError(run.error || "Agent run failed");
+        setInvokeError(humanizeAgentRunError(run.error));
       }
       showRunFeedback(run);
     };
@@ -1575,7 +1577,7 @@ export function FluxyChat({
       refreshMessagesAfterAgentRun();
     }
     if (run.status === "failed") {
-      setInvokeError(run.error || "Agent run failed");
+      setInvokeError(humanizeAgentRunError(run.error));
     }
     showRunFeedback(run);
   }, [lastAgentRun, activeRoomId, refreshMessagesAfterAgentRun]);
@@ -1672,7 +1674,7 @@ export function FluxyChat({
       const status = String((runRaw as Record<string, unknown>).status ?? "");
       if (status === "failed") {
         const err = (runRaw as Record<string, unknown>).error;
-        setInvokeError(err != null ? String(err) : "Agent run failed");
+        setInvokeError(humanizeAgentRunError(err != null ? String(err) : null));
       }
       showRunFeedback(normalizeAgentRun(runRaw as Record<string, unknown>));
     }
@@ -1738,6 +1740,13 @@ export function FluxyChat({
     }
 
     function clearComposer() {
+      // Demo mission engine: only reached after a successful sendMessage.
+      demoScene?.recordSend?.(
+        tool?.type === "deep-research" ||
+          tool?.type === "web-search" ||
+          textNeedsMentionPrefix(text) ||
+          Boolean(agentId && !templateSend && tool?.type !== "image"),
+      );
       setTyping(false);
       setDraft("");
       setPendingAttachments((prev) => {
@@ -3281,14 +3290,14 @@ export function FluxyChat({
                                             key={emoji}
                                             type="button"
                                             onClick={() => m.id != null && toggleReaction(m.id, emoji)}
-                                            className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] text-slate-700 transition-colors hover:bg-slate-100"
+                                            className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[13px] text-slate-700 transition-colors hover:bg-slate-100 dark:text-foreground dark:hover:bg-muted"
                                           >
                                             {customUrl ? (
                                               <img src={customUrl} alt={emoji} className="size-4" />
                                             ) : (
                                               <span>{emoji}</span>
                                             )}
-                                            <span className="text-slate-500">{count}</span>
+                                            <span className="text-slate-500 dark:text-muted-foreground">{count}</span>
                                           </button>
                                         );
                                       })}
@@ -3349,6 +3358,7 @@ export function FluxyChat({
                   onDecided={(decision) => {
                     demoScene?.setDecision(decision === "approve" ? "approved" : "rejected");
                   }}
+                  onPendingChange={(pending) => demoScene?.setLiveApprovalPending?.(pending)}
                 />
               ) : null}
 
@@ -4534,6 +4544,7 @@ function ImagePreviewDialog({
         })
         .catch(() => {});
     } else if (src.startsWith("blob:") || src.startsWith("data:")) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setBlobUrl(src);
     }
     return () => {
@@ -4700,6 +4711,7 @@ function AuthedAudioAttachment({
 
   React.useEffect(() => {
     if (!authToken) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setBlobUrl(null);
       setLoading(false);
       return;
@@ -4748,7 +4760,6 @@ function AuthedAudioAttachment({
       </button>
       <div className="min-w-0 flex-1">
         {name ? <div className="truncate text-xs font-medium">{name}</div> : null}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
         <audio
           ref={audioRef}
           controls

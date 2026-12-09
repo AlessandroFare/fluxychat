@@ -90,6 +90,7 @@ export function PublicShareLiveView() {
 
   useEffect(() => {
     if (!isShareableToken(shareToken)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setMetaError("That share link is not valid.");
       setMeta(null);
       return;
@@ -132,6 +133,7 @@ export function PublicShareLiveView() {
   useEffect(() => {
     if (!meta?.ok) return;
     if (!meta.guestEnabled) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setJoinError("Public guest join is off on this Worker.");
       return;
     }

@@ -230,12 +230,12 @@ export function LandingRoomAtlas() {
       <div className={styles.sectionHead} data-fx-rise>
         <span className={styles.label}>Optional modules</span>
         <h2 className={styles.h2}>
-          <SplitText text="Same room. Optional modules." />
+          <SplitText text="Live events, games, devices, fleet — same room." />
         </h2>
         <p className={styles.sectionLead}>
-          Chat core ships on every plan. Everything below is an optional module on the same
-          Worker — attach it when you need it, ignore it when you don&apos;t. Each card opens a
-          terminal preview, then a page with the real API and the honest limit.
+          Broadcast with chat overlay, server-authoritative game ticks, device shadows over HTTP
+          ingest, live GPS trips: modules on the same Worker and room. Attach what you need;
+          every card states what it is not.
         </p>
       </div>
 
@@ -257,6 +257,7 @@ export function LandingRoomAtlas() {
               </span>
               <h3 className={styles.atlasName}>{room.name}</h3>
               <p className={styles.atlasSummary}>{room.summary}</p>
+              <p className={styles.atlasSummary}>{room.surfaces[0]}</p>
               <span className={styles.atlasOpen}>
                 Preview <ArrowUpRight aria-hidden="true" />
               </span>

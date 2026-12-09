@@ -16,6 +16,9 @@ interface ToolApprovalPanelProps {
   enabled?: boolean;
   token?: string;
   onDecided?: (decision: "approve" | "reject") => void;
+  /** Reports whether a real pending approval exists (polled list), so hosts
+   * can suppress duplicate fallback UI while the user can decide here. */
+  onPendingChange?: (pending: boolean) => void;
 }
 
 export function ToolApprovalPanel({
@@ -23,6 +26,7 @@ export function ToolApprovalPanel({
   enabled = true,
   token: tokenProp,
   onDecided,
+  onPendingChange,
 }: ToolApprovalPanelProps) {
   const { adminJwt, memberJwt } = useDashboardSession();
   const token = (tokenProp || adminJwt || memberJwt).trim();
@@ -30,6 +34,14 @@ export function ToolApprovalPanel({
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const disabledRef = useRef(false);
+  const onPendingChangeRef = useRef(onPendingChange);
+  onPendingChangeRef.current = onPendingChange;
+
+  useEffect(() => {
+    onPendingChangeRef.current?.(pending.length > 0);
+  }, [pending.length]);
+
+  useEffect(() => () => onPendingChangeRef.current?.(false), []);
 
   const load = useCallback(async () => {
     if (!enabled || disabledRef.current || !token || !roomId) return;

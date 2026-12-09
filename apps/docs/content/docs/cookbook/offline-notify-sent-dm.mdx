@@ -35,7 +35,7 @@ In the operator console (or `POST /webhooks`), subscribe to at least:
 - `message.created` — new message persisted
 - Optionally `mention.created` if you add a custom automation; today mentions are in the message payload and in-app notifications.
 
-Store the signing secret; verify `X-Fluxy-Signature` on your consumer (see [`webhook-delivery.js`](../../apps/worker/src/lib/webhook-delivery.js)).
+Store the signing secret; verify `X-Fluxy-Signature` on your consumer (see [`webhook-delivery.js`](https://github.com/AlessandroFare/fluxychat/blob/main/apps/worker/src/lib/webhook-delivery.js)).
 
 ## Built-in option (FluxyChat Worker)
 
@@ -68,7 +68,7 @@ Content-Type: application/json
 
 Register a Sent.dm template `chat_notify` with parameters: `sender`, `preview`, `room_id`, and optionally `media_url`, `media_name`, and `media_type` (`image`, `video`, or `document`) for MMS or WhatsApp media. Define a media template variable in Sent.dm pointing at `media_url`.
 
-Implementation: [`offline-notify-sent.js`](../../apps/worker/src/lib/offline-notify-sent.js) (hooked from `schedulePostMessageAutomations`).
+Implementation: [`offline-notify-sent.js`](https://github.com/AlessandroFare/fluxychat/blob/main/apps/worker/src/lib/offline-notify-sent.js) (hooked from `schedulePostMessageAutomations`).
 
 ---
 
@@ -176,7 +176,7 @@ Log FluxyChat `webhook_deliveries` id alongside Sent message id in your support 
 ## Related
 
 - [Public demo hardening](/docs/cookbook/public-demo-hardening) — Turnstile + origin allowlist for guest demos
-- [In-app notifications](../../apps/worker/src/lib/in-app-notifications.js) — mention/DM rows in D1
+- [In-app notifications](https://github.com/AlessandroFare/fluxychat/blob/main/apps/worker/src/lib/in-app-notifications.js) — mention/DM rows in D1
 - [Transport fallback](/docs/cookbook/transport-fallback) — WS → SSE when mobile backgrounded
 - [Compare: telco vs in-app](https://fluxychat.com/compare) — positioning
 

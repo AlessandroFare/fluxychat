@@ -67,7 +67,7 @@ ${inputs}
       type="button"
       onClick={handleClick}
       disabled={loading}
-      className="group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-600 transition-all hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50"
+      className="group inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-medium text-slate-600 transition-all hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:hover:border-blue-400/40 dark:hover:bg-white/10 dark:hover:text-blue-300"
     >
       {loading ? (
         <Loader2 className="size-4 animate-spin" />

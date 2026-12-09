@@ -25,7 +25,7 @@ function createMockD1() {
       const [projectId, roomId] = args;
       return mockRooms.get(`${projectId}:${roomId}`) ?? null;
     }
-    if (/SELECT 1 as ok FROM room_members WHERE room_id = \? AND user_id = \?/.test(sql)) {
+    if (/SELECT 1 as ok FROM room_members rm JOIN rooms r ON r\.id = rm\.room_id AND r\.project_id = \?/.test(sql)) {
       return { ok: 1 };
     }
     if (/SELECT id, type FROM rooms WHERE id = \? AND project_id = \?/.test(sql)) {

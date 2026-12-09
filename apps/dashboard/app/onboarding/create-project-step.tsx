@@ -116,6 +116,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
                 )}
               </div>
 
+              {/* eslint-disable react-hooks/refs -- the wizard hook result carries projectNameInputRef; the compiler treats every property of that object as ref-like */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Input
                   data-testid="project-name-input"
@@ -181,6 +182,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
           Setting up your chat room...
         </p>
       )}
+      {/* eslint-enable react-hooks/refs */}
     </div>
   );
 }

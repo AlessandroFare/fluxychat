@@ -52,6 +52,7 @@ export default function IotPage() {
   const [ruleValue, setRuleValue] = useState("30");
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (!roomId && lastRoom?.id) setRoomId(lastRoom.id);
   }, [lastRoom?.id, roomId]);
 
@@ -90,10 +91,12 @@ export default function IotPage() {
   }, [token, sensor]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadDevices();
   }, [loadDevices]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     if (selectedId) void loadDeviceDetail(selectedId);
   }, [selectedId, loadDeviceDetail]);
 
@@ -177,7 +180,7 @@ export default function IotPage() {
   return (
     <ConsoleShell>
       <ConsolePageHeader
-        title="IoT"
+        title="FluxyIoT"
         description="Register a device, post readings over HTTP, keep a desired/reported shadow. If you bind a room, readings show up as iot.reading events."
         icon={Radio}
       />

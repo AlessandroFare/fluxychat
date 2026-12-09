@@ -144,7 +144,7 @@
   --shadow-modal: var(--shadow-5);
   --text-tertiary: #8b8e88;
 
-  --fluxy-bubble-sent-bg: #ff7a2f;
+  --fluxy-bubble-sent-bg: #c2410c;
   --fluxy-bubble-sent-text: #ffffff;
   --fluxy-bubble-received-bg: #1b1f1b;
   --fluxy-bubble-received-border: #2c302c;
@@ -745,24 +745,6 @@ code {
     "Liberation Mono", "Courier New", monospace;
 }
 
-/* Button styles matching template */
-.btn {
-  @apply px-6 py-3 rounded-lg font-medium transition-all duration-200;
-  letter-spacing: 0.02em;
-}
-
-.btn-primary {
-  @apply bg-foreground text-background hover:opacity-90;
-}
-
-.btn-secondary {
-  @apply bg-transparent text-brand border border-brand hover:bg-brand-light;
-}
-
-.btn-transparent {
-  @apply bg-transparent text-brand hover:bg-brand-light;
-}
-
 /* Typography matching template */
 .heading-h1 {
   @apply text-5xl md:text-6xl font-bold tracking-tight;
@@ -896,7 +878,7 @@ code {
 
 /* Dark mode surface overrides */
 .dark .card {
-  @apply bg-surface-card dark:bg-dark-mode-card;
+  @apply bg-surface-card;
   border-color: var(--border);
 }
 

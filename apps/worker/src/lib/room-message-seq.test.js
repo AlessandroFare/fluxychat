@@ -19,16 +19,23 @@ function makeEnv() {
                     seqState.set(key, next);
                   }
                   if (sql.includes("INSERT INTO room_message_events")) {
+                    const seq = sql.includes("SELECT last_seq")
+                      ? seqState.get(`${binds[0]}:${binds[1]}`)
+                      : binds[2];
                     events.push({
                       project_id: binds[0],
                       room_id: binds[1],
-                      seq: binds[2],
-                      message_id: binds[3],
-                      event_type: binds[4],
-                      version: binds[5],
-                      payload_json: binds[6],
-                      created_at: binds[7],
+                      seq,
+                      message_id: binds[sql.includes("SELECT last_seq") ? 4 : 3],
+                      event_type: binds[sql.includes("SELECT last_seq") ? 5 : 4],
+                      version: binds[sql.includes("SELECT last_seq") ? 6 : 5],
+                      payload_json: binds[sql.includes("SELECT last_seq") ? 7 : 6],
+                      created_at: binds[sql.includes("SELECT last_seq") ? 8 : 7],
                     });
+                  }
+                  if (sql.startsWith("SELECT last_seq")) {
+                    const key = `${binds[0]}:${binds[1]}`;
+                    return { results: [{ last_seq: seqState.get(key) ?? 0 }] };
                   }
                   return { meta: { changes: 1 } };
                 },
@@ -71,6 +78,11 @@ function makeEnv() {
             },
           };
         },
+      },
+      async batch(statements) {
+        const out = [];
+        for (const statement of statements) out.push(await statement.run());
+        return out;
       },
     },
   };

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useClerkUser } from "@/lib/clerk-user";
 import { ArrowRight, CheckCircle2, Circle, ExternalLink, KeyRound, MinusCircle, UserPlus } from "lucide-react";
 import { Button } from "~/components/ui/button";
@@ -79,7 +79,11 @@ export default function DashboardOverviewPage() {
     adminJwt.trim().length >= 12 &&
     Boolean(activeProject?.id);
   const consoleReady = quickstartComplete || selfHostConsoleReady;
-  const checklistDoneCount = CHECKLIST.filter((item) => checklistDone[item.key]).length;
+  // install/invite have no verifiable signal in the console: they are optional
+  // tips, not required steps, so they never block the counter reaching full.
+  const checklistDoneCount = CHECKLIST.filter(
+    (item) => item.key !== "install" && item.key !== "invite" && checklistDone[item.key],
+  ).length;
 
   const primaryCta = consoleReady
     ? { href: "/rooms", label: "Open rooms" }
@@ -132,7 +136,7 @@ export default function DashboardOverviewPage() {
           <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
             <span>Setup checklist</span>
             <span className="font-mono text-[11px]">
-              {checklistDoneCount}/{CHECKLIST.length}
+              {checklistDoneCount}/4 required steps
             </span>
           </summary>
           <ul className="mt-3 space-y-2">
@@ -148,6 +152,12 @@ export default function DashboardOverviewPage() {
               !unknown &&
               CHECKLIST.findIndex((c) => c.key === item.key) === firstOpenIndex;
             return (
+              <Fragment key={item.key}>
+              {item.key === "install" ? (
+                <li className="px-2 pt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  Optional tips — not counted above
+                </li>
+              ) : null}
               <li
                 key={item.key}
                 className={cn(
@@ -176,6 +186,7 @@ export default function DashboardOverviewPage() {
                     )}
                   >
                     {item.label}
+                    {unknown ? <span className="text-xs text-muted-foreground"> (optional)</span> : null}
                   </span>
                 </div>
                 {item.key === "install" ? (
@@ -199,6 +210,7 @@ export default function DashboardOverviewPage() {
                   </Button>
                 ) : null}
               </li>
+              </Fragment>
             );
           })}
           </ul>

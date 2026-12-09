@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
+  evaluateAllOperationalAlerts,
   evaluateOperationalAlerts,
   dispatchOperationalAlertEvent,
 } from "./operational-alerts.js";
@@ -69,6 +70,44 @@ describe("operational-alerts", () => {
   it("returns zero when projectId is missing", async () => {
     const result = await evaluateOperationalAlerts({ DB: createMockDb() }, null);
     expect(result).toEqual({ checkedRules: 0, triggered: 0 });
+  });
+
+  it("evaluates every project that has enabled rules", async () => {
+    const queriedProjects = [];
+    const env = {
+      DB: {
+        prepare(sql) {
+          const all = async (args = []) => {
+            if (sql.includes("DISTINCT project_id")) {
+              return { results: [{ project_id: "p1" }, { project_id: "p2" }] };
+            }
+            if (sql.includes("operational_alert_rules")) {
+              queriedProjects.push(args[0]);
+              return { results: [] };
+            }
+            return { results: [] };
+          };
+          return {
+            all: () => all(),
+            bind(...args) {
+              return {
+                all: () => all(args),
+                async first() {
+                  return null;
+                },
+                async run() {
+                  return { meta: { changes: 1 } };
+                },
+              };
+            },
+          };
+        },
+      },
+    };
+
+    const result = await evaluateAllOperationalAlerts(env);
+    expect(result).toEqual({ projects: 2, checkedRules: 0, triggered: 0 });
+    expect(queriedProjects).toEqual(["p1", "p2"]);
   });
 
   it("triggers alert when metric crosses gte threshold", async () => {

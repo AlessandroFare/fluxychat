@@ -30,6 +30,18 @@ const STATUS_CONFIG: Record<string, { label: string; color: string; icon: Lucide
   cancelled: { label: "Cancelled", color: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300", icon: AlertCircle },
 };
 
+const StatCard = ({ label, value, icon: Icon, color }: { label: string; value: string; icon: LucideIcon; color: string }) => (
+  <div className="rounded-xl border bg-white p-4 dark:bg-card">
+    <div className="flex items-start justify-between">
+      <div>
+        <p className="text-xs text-muted-foreground">{label}</p>
+        <p className="mt-1 text-sm font-semibold">{value}</p>
+      </div>
+      <div className={cn("rounded-lg p-2", color)}><Icon className="h-4 w-4" /></div>
+    </div>
+  </div>
+);
+
 export default function ProjectOverview({ roomId }: { roomId: string }) {
   const { adminJwt, memberJwt } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
@@ -62,6 +74,7 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
     } catch { /* ignore */ }
   }, [roomId, token]);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
   useEffect(() => { loadMeta(); }, [loadMeta]);
 
   const updateMeta = async (key: string, value: any) => {
@@ -75,18 +88,6 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
       setMeta((prev) => ({ ...prev, [key]: value }));
     } catch { /* ignore */ }
   };
-
-  const StatCard = ({ label, value, icon: Icon, color }: { label: string; value: string; icon: LucideIcon; color: string }) => (
-    <div className="rounded-xl border bg-white p-4 dark:bg-gray-900">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className="mt-1 text-sm font-semibold">{value}</p>
-        </div>
-        <div className={cn("rounded-lg p-2", color)}><Icon className="h-4 w-4" /></div>
-      </div>
-    </div>
-  );
 
   const status = STATUS_CONFIG[meta.project_status] || STATUS_CONFIG.planning;
   const StatusIcon = status.icon;
@@ -131,7 +132,7 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
       </div>
 
       {/* Progress bar */}
-      <div className="rounded-xl border bg-white p-4 dark:bg-gray-900">
+      <div className="rounded-xl border bg-white p-4 dark:bg-card">
         <div className="mb-2 flex items-center justify-between text-xs">
           <span className="font-semibold">Project Progress</span>
           <span className="text-muted-foreground">{elapsedDays}d elapsed / {totalDays}d total</span>
@@ -142,7 +143,7 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
       </div>
 
       {/* Goal editor */}
-      <div className="rounded-xl border bg-white p-4 dark:bg-gray-900">
+      <div className="rounded-xl border bg-white p-4 dark:bg-card">
         <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold"><Target className="h-4 w-4 text-indigo-500" /> Project Goal</h3>
         {editing === "goal" ? (
           <div className="flex gap-2">
@@ -156,18 +157,19 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
             />
           </div>
         ) : (
-          <p
-            className="cursor-pointer text-sm leading-relaxed text-muted-foreground hover:text-foreground"
+          <button
+            type="button"
+            className="w-full cursor-pointer text-left text-sm leading-relaxed text-muted-foreground hover:text-foreground"
             onClick={() => { setEditValue(meta.project_goal || ""); setEditing("goal"); }}
           >
             {meta.project_goal || "Click to set your project goal..."}
-          </p>
+          </button>
         )}
       </div>
 
       {/* Budget + Timeline */}
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border bg-white p-4 dark:bg-gray-900">
+        <div className="rounded-xl border bg-white p-4 dark:bg-card">
           <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold"><DollarSign className="h-4 w-4 text-green-500" /> Budget</h3>
           {editing === "budget" ? (
             <input
@@ -189,7 +191,7 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
           )}
         </div>
 
-        <div className="rounded-xl border bg-white p-4 dark:bg-gray-900">
+        <div className="rounded-xl border bg-white p-4 dark:bg-card">
           <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold"><Calendar className="h-4 w-4 text-blue-500" /> Timeline</h3>
           <div className="flex gap-2 text-sm">
             <div>
@@ -208,7 +210,7 @@ export default function ProjectOverview({ roomId }: { roomId: string }) {
       <RoomInsightsPanel roomId={roomId} token={token} />
 
       {/* Project tools quick links */}
-      <div className="rounded-xl border bg-white p-4 dark:bg-gray-900">
+      <div className="rounded-xl border bg-white p-4 dark:bg-card">
         <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold">Quick Access</h3>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[

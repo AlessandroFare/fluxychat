@@ -8,6 +8,7 @@ import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
 import { RoomPicker } from "../../components/room-picker";
 import { Button, Input, Panel, Section } from "../../components/ui";
+import { docsSiteHref } from "@/lib/hosted-product";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -95,6 +96,7 @@ export default function MatrixBridgesPage() {
   );
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadAll();
   }, [loadAll]);
 
@@ -263,7 +265,7 @@ export default function MatrixBridgesPage() {
       />
 
       <p className="text-xs text-muted-foreground">
-        Docs: <Link href="/docs/guides/matrix-bridge" className="font-medium underline-offset-2 hover:underline">Matrix bridge guide</Link>
+        Docs: <Link href={docsSiteHref("guides/matrix-bridge")} className="font-medium underline-offset-2 hover:underline">Matrix bridge guide</Link>
         {" · "}
         <a href="https://github.com/AlessandroFare/fluxychat/blob/main/docs/MATRIX_SYNAPSE_RUNBOOK.md" className="font-medium underline-offset-2 hover:underline">Synapse runbook</a>
       </p>

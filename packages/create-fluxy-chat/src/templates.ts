@@ -8,7 +8,7 @@ export function generatePackageJson(
   config: ProjectConfig,
 ): Record<string, unknown> {
   const deps: Record<string, string> = {
-    "@fluxy-chat/sdk": "^0.7.0",
+    "@fluxy-chat/sdk": "^0.8.0",
   };
 
   const devDeps: Record<string, string> = {

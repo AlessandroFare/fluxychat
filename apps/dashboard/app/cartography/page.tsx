@@ -71,6 +71,7 @@ export default function CartographyPage() {
 
   useEffect(() => {
     if (!roomId.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setMap(null);
       return;
     }

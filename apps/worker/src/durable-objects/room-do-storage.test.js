@@ -128,7 +128,7 @@ describe("RoomDurableObject storage (hibernation recovery)", () => {
       reason: "boot_crash_loop",
       crashes: 2,
     });
-    const roomDo = new RoomDurableObject(state, { DB: {} });
+    const roomDo = new RoomDurableObject(state, { DB: {}, NODE_ENV: "test" });
     await roomDo.ensureStorageHydrated();
 
     const streamRes = await roomDo.fetch(

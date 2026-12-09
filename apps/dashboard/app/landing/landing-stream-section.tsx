@@ -92,6 +92,7 @@ export function LandingStreamSection() {
   React.useEffect(() => {
     if (!visible) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (reduce) { setLineIdx(LIVE_LINES.length - 1); setChatVisible(CHAT_MSGS.length); return; }
 
     let cancelled = false;

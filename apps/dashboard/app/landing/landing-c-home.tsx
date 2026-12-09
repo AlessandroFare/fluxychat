@@ -11,6 +11,7 @@ import {
   isClerkClientConfigured,
 } from "@/lib/hosted-product";
 import { FREE_TIER_LIMITS, landingPlanEntries } from "@/lib/plan-catalog";
+import { parityCostsForMau } from "@/lib/compare-parity-costs";
 import { CloudflareCostTable } from "~/components/marketing/cloudflare-cost-table";
 import { SpotlightCard } from "~/components/marketing/spotlight-card";
 import { cMono, cSans } from "./c-fonts";
@@ -22,6 +23,7 @@ import { LandingIntro } from "./landing-intro";
 import { LandingLiveRoom } from "./landing-live-room";
 import { LandingMotion } from "./landing-motion";
 import { LandingRoomAtlas } from "./landing-room-atlas";
+import { LandingStructuredData } from "./landing-structured-data";
 import { ScrubText, SplitText } from "./landing-text";
 import styles from "./landing-c.module.css";
 
@@ -86,36 +88,55 @@ export default function LandingHomePage() {
   const clerkOn = isClerkClientConfigured();
   const startHref = clerkOn ? HOSTED_PATHS.signUp : HOSTED_PATHS.getStarted;
   const plans = landingPlanEntries();
+  const parity10k = parityCostsForMau(10_000);
+  const stream10k = parity10k.find((row) => row.vendor.startsWith("Stream"));
+  const ably10k = parity10k.find((row) => row.vendor.startsWith("Ably"));
+  const fluxy10k = parity10k.find((row) => row.vendor.startsWith("FluxyChat"));
+  const usd = (value: number | null | undefined) =>
+    value == null ? "Custom" : `$${value.toLocaleString("en-US")}`;
 
   return (
-    <div className={`${styles.root} ${cSans.variable} ${cMono.variable}`}>
+    <div className={`${styles.root} ${styles.themeable} ${cSans.variable} ${cMono.variable}`}>
+      <LandingStructuredData />
       <a className={styles.skipLink} href="#main">
         Skip to content
       </a>
       <LandingIntro />
       <div className={styles.progress} aria-hidden="true" />
       <LandingMotion />
-      <LandingHeader startHref={startHref} accountHref={consoleEntryHref()} />
+      <LandingHeader startHref={startHref} accountHref={consoleEntryHref()} themeToggle />
 
       <main id="main" tabIndex={-1}>
         <section className={`${styles.wrap} ${styles.hero}`}>
           <div className={styles.heroCopy}>
-            <span className={styles.label}>In-app chat for SaaS — from $20/mo, not $399</span>
-            <h1 className={styles.display}>One room, one machine.</h1>
+            <span className={styles.label}>
+              In-app chat + AI agents on Cloudflare · MIT self-host or hosted free
+            </span>
+            <h1 className={styles.display}>Humans and agents in the same room.</h1>
             <p className={styles.lead}>
-              Every room runs as a single Durable Object on Cloudflare:{" "}
-              <strong>state, presence and history in one place</strong>. Humans and agents on the
-              same WebSocket. MIT when you want it on your own account. Priced per persisted
-              message, not per connected user.
+              Rooms, presence, history and streaming agent replies on one WebSocket. Replay from
+              D1 after a reconnect, approve every agent write before it runs, and pay per
+              persisted message — not per seat. Free tier, no card. Self-host the MIT Worker on
+              your Cloudflare account.
             </p>
             <div className={styles.actions}>
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
-                Open a demo room
+                Open the live room — no signup
               </Link>
-              <a href={docsSiteHref("getting-started/quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
-                Read the quickstart
-              </a>
+              <Link href="/get-started" className={`${styles.btn} ${styles.btnGhost}`}>
+                Read the 2-minute quickstart
+              </Link>
             </div>
+            <p className={styles.note}>
+              Free: {formatNumber(FREE_TIER_LIMITS.messageLimitMonthly)} messages/mo · Hosted
+              beta · MIT on your account · Stream Start lists {usd(stream10k?.monthlyUsd)}/mo at
+              the same volume —{" "}
+              <Link href="/compare#parity-costs">see the parity table</Link>
+            </p>
+            <p className={styles.note}>
+              In the playground: approve a tool call, recover from a disconnect —{" "}
+              <Link href="/demo">guided missions, no signup →</Link>
+            </p>
             <p className={styles.install}>
               <span className={styles.prompt}>$</span>
               <code>pnpm add @fluxy-chat/react</code>
@@ -147,8 +168,11 @@ export default function LandingHomePage() {
             </section>
             <section className={styles.spec}>
               <span className={styles.label}>Client</span>
-              <p className={styles.specValue}>@fluxy-chat/sdk · react</p>
-              <p className={styles.specText}>one WebSocket, typed events</p>
+              <p className={styles.specValue}>React · Vue · Svelte · React Native</p>
+              <p className={styles.specText}>
+                on a unified core · Flutter in repo (git) — one WebSocket, typed
+                events
+              </p>
             </section>
             <section className={styles.spec}>
               <span className={styles.label}>Licence</span>
@@ -158,6 +182,29 @@ export default function LandingHomePage() {
           </div>
         </section>
 
+        <section className={`${styles.section} ${styles.wrap}`} id="live-room" data-fx>
+          <div className={styles.sectionHead} data-fx-rise>
+            <span className={styles.label}>Live</span>
+            <h2 className={styles.h2}>
+              <SplitText text="Try the room here. Then open the real one." />
+            </h2>
+            <p className={styles.sectionLead}>
+              Presence, fan-out, agent replies and replay from D1 — simulated in your browser.
+              The real room runs the same path on a Worker, with no signup.
+            </p>
+          </div>
+          <div className={styles.liveWrap} data-fx-rise>
+            <LandingLiveRoom />
+          </div>
+          <div className={styles.actions} data-fx-rise>
+            <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
+              Open the real room — no signup
+            </Link>
+          </div>
+        </section>
+
+        <LandingRoomAtlas />
+
         <section className={`${styles.section} ${styles.wrap}`} id="mechanism" data-fx>
           <div className={styles.chapterScenes} data-chapters>
             <div className={styles.chapterSticky}>
@@ -166,12 +213,13 @@ export default function LandingHomePage() {
                   <div data-fx-rise>
                     <span className={styles.label}>Kernel</span>
                     <h2 className={styles.h2}>
-                      <SplitText text="The room is the unit." />
+                      <SplitText text="Every room is one Durable Object." />
                     </h2>
                     <p className={styles.sectionLead}>
-                      A message, a cursor, a tool call: they land in the same Durable Object. The
-                      SDK replays from D1 after a reconnect. You do not keep a socket fleet alive
-                      at 3am.
+                      Chat, presence, agent streams and tool calls land in the same room object.
+                      Quiet rooms hibernate — the next message wakes them with state intact.
+                      After a disconnect, the SDK resumes from a D1 cursor instead of an empty
+                      screen.
                     </p>
                   </div>
                   <div className={styles.chapterDeck} aria-label="How a room runs">
@@ -212,10 +260,43 @@ export default function LandingHomePage() {
                       </code>
                     </pre>
                   </SpotlightCard>
+                  <p className={styles.note}>
+                    Your first room: provider + useChat. Copy, run, send a message.
+                  </p>
                 </div>
               </div>
             </div>
           </div>
+        </section>
+
+        <section className={`${styles.section} ${styles.wrap}`} id="quickstart" data-fx>
+          <div className={styles.sectionHead} data-fx-rise>
+            <span className={styles.label}>Quickstart</span>
+            <h2 className={styles.h2}>
+              <ScrubText text="Chat in two commands." />
+            </h2>
+            <p className={styles.sectionLead}>
+              Scaffold a public room, or install the SDK into the app you already have. Expected:
+              your first message live in the room. Public rooms take a publishableKey (
+              <code>pk_</code>); private rooms take a member JWT minted on your server.
+            </p>
+          </div>
+          <p className={styles.install}>
+            <span className={styles.prompt}>$</span>
+            <code>npx @fluxy-chat/create-fluxy-chat@latest my-room --example shared-ai-room</code>
+            <CopyButton
+              text="npx @fluxy-chat/create-fluxy-chat@latest my-room --example shared-ai-room"
+              label="Copy scaffold command"
+            />
+          </p>
+          <p className={styles.install}>
+            <span className={styles.prompt}>$</span>
+            <code>pnpm add @fluxy-chat/react</code>
+            <CopyButton text="pnpm add @fluxy-chat/react" label="Copy install command" />
+          </p>
+          <p className={styles.note}>
+            Full steps → <Link href="/get-started">/get-started</Link>
+          </p>
         </section>
 
         <section className={`${styles.section} ${styles.wrap}`} id="use-cases" data-fx>
@@ -259,21 +340,18 @@ export default function LandingHomePage() {
 
         <section className={`${styles.section} ${styles.wrap}`} id="operations" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
-            <span className={styles.label}>Operations</span>
+            <span className={styles.label}>HITL — human in the loop</span>
             <h2 className={styles.h2}>
-              <ScrubText text="Agents do the reading. People sign the write." />
+              <ScrubText text="Agents draft. Humans approve every write." />
             </h2>
             <p className={styles.sectionLead}>
-              Agent steps read the systems you enable; search hits must cite their source or the
-              step fails. The run holds state, budgets and audit; every write waits for a named
-              approver.
+              Agent steps read only the tools you declare, and search hits must cite their source
+              or the step fails. Anything that writes — a refund, a message, a deploy — stops in
+              the timeline until a named person approves it. Every call lands in the audit.
             </p>
             <div className={styles.actions}>
-              <Link href="/operations" className={`${styles.btn} ${styles.btnPrimary}`}>
-                AI agents for operations
-              </Link>
-              <Link href="/ops" className={`${styles.btn} ${styles.btnGhost}`}>
-                Open Processes
+              <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
+                Try the approval in the live room
               </Link>
             </div>
           </div>
@@ -310,22 +388,82 @@ export default function LandingHomePage() {
           </div>
         </section>
 
-        <LandingRoomAtlas />
-
-        <section className={`${styles.section} ${styles.wrap}`} id="live-room" data-fx>
+        <section className={`${styles.section} ${styles.wrap}`} id="connect" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
-            <span className={styles.label}>Live</span>
+            <span className={styles.label}>Connect your stack</span>
             <h2 className={styles.h2}>
-              <SplitText text="Click inside the room." />
+              <ScrubText text="Wire webhooks, MCP, and agents into the room." />
             </h2>
             <p className={styles.sectionLead}>
-              Presence, fan-out, agent and replay, simulated in your browser. Move the pointer: Sam
-              is already in the room. Click to drop a note and every client sees it, exactly what
-              the Worker does for real.
+              The room is not chat-only: events leave signed, agents enter over MCP, and every
+              tool call stays on the record.
             </p>
           </div>
-          <div className={styles.liveWrap} data-fx-rise>
-            <LandingLiveRoom />
+          <div className={styles.specsGrid} data-fx-rise>
+            <article className={styles.spec}>
+              <span className={styles.label}>Webhooks</span>
+              <p className={styles.specValue}>Signed + retries</p>
+              <p className={styles.specText}>
+                Every delivery carries an <code>X-Fluxy-Signature</code> (HMAC-SHA256) your server
+                can verify, with retries on failure.
+              </p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>MCP</span>
+              <p className={styles.specValue}>Room MCP server</p>
+              <p className={styles.specText}>
+                Point an MCP client at a room (<code>POST /mcp/rooms/:roomId</code>) — tools/list
+                and tools/call on the same timeline. FluxyChat also acts as an MCP client,
+                converting external tools to LLM function calls.
+              </p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>Agent events</span>
+              <p className={styles.specValue}>One timeline</p>
+              <p className={styles.specText}>
+                <code>tool_call</code> and <code>tool_result</code> ride the same WebSocket as user
+                messages — replay one timeline instead of guessing what the agent did. AG-UI on{" "}
+                <code>/ag-ui/run</code>: streamed events, client tools, interrupt/resume on the
+                same room bus.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section className={`${styles.section} ${styles.wrap}`} id="compare-mini" data-fx>
+          <div className={styles.sectionHead} data-fx-rise>
+            <span className={styles.label}>Compare</span>
+            <h2 className={styles.h2}>
+              <SplitText text="Pub/sub moves bytes. FluxyChat keeps the room." />
+            </h2>
+            <p className={styles.sectionLead}>
+              At 10K MAU chatting (200 persisted messages per MAU/month), Stream Start lists{" "}
+              {usd(stream10k?.monthlyUsd)}/mo and Ably Pro from {usd(ably10k?.monthlyUsd)}/mo;
+              FluxyChat Pro is {usd(fluxy10k?.monthlyUsd)}/mo at that message volume.{" "}
+              <Link href="/compare#parity-costs">Full parity table with sources →</Link>
+            </p>
+          </div>
+          <div className={styles.specsGrid} data-fx-rise>
+            <article className={styles.spec}>
+              <span className={styles.label}>Self-host</span>
+              <p className={styles.specValue}>MIT</p>
+              <p className={styles.specText}>the Worker and D1 run on your Cloudflare account</p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>Agents</span>
+              <p className={styles.specValue}>HITL on the timeline</p>
+              <p className={styles.specText}>approvals, tool calls, and audit in the same room</p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>History</span>
+              <p className={styles.specValue}>Replay from D1</p>
+              <p className={styles.specText}>cursors are not billed as messages</p>
+            </article>
+            <article className={styles.spec}>
+              <span className={styles.label}>Pricing model</span>
+              <p className={styles.specValue}>Per persisted message</p>
+              <p className={styles.specText}>not per MAU, not per seat</p>
+            </article>
           </div>
         </section>
 
@@ -336,10 +474,12 @@ export default function LandingHomePage() {
               <SplitText text="Free until the rooms get busy." />
             </h2>
             <p className={styles.sectionLead}>
-              Free includes {formatNumber(FREE_TIER_LIMITS.messageLimitMonthly)} persisted
-              messages, {formatNumber(FREE_TIER_LIMITS.agentInvokeLimitMonthly)} agent invokes and{" "}
+              Pay for persisted messages, agent invokes and webhook deliveries. Cursors and
+              presence are free; agents are invokes, not seats. Free includes{" "}
+              {formatNumber(FREE_TIER_LIMITS.messageLimitMonthly)} persisted messages,{" "}
+              {formatNumber(FREE_TIER_LIMITS.agentInvokeLimitMonthly)} agent invokes and{" "}
               {formatNumber(FREE_TIER_LIMITS.webhookDeliveryLimitMonthly)} webhook deliveries per
-              month. Agents are invokes, not seats. Hosted is beta; self-host is MIT.
+              month. Hosted is beta; self-host is MIT.
             </p>
           </div>
 
@@ -370,6 +510,11 @@ export default function LandingHomePage() {
                     <dd>{plan.webhooks === -1 ? "fair use" : formatNumber(plan.webhooks)}</dd>
                   </div>
                 </dl>
+                <ul className={styles.planList}>
+                  {plan.bullets.map((bullet) => (
+                    <li key={bullet}>{bullet}</li>
+                  ))}
+                </ul>
                 <Link
                   href={key === "free" ? startHref : clerkOn ? HOSTED_PATHS.signUp : HOSTED_PATHS.getStarted}
                   className={styles.planCta}
@@ -381,9 +526,9 @@ export default function LandingHomePage() {
           </div>
 
           <p className={styles.note}>
-            Self-serve Stripe checkout when the Worker has <code>STRIPE_SECRET_KEY</code>. If{" "}
-            <code>/health.paymentsEnabled</code> is false, pick a plan in the console or email us.
-            Cards will not charge. <Link href="/pricing">Full pricing</Link>.
+            Self-serve plans, hosted beta. Self-host is MIT on your Cloudflare account — you pay
+            Cloudflare for usage, metered by the same message counts.{" "}
+            <Link href="/pricing">Full pricing →</Link>
           </p>
         </section>
 
@@ -391,8 +536,9 @@ export default function LandingHomePage() {
           <div className={styles.sectionHead} data-fx-rise>
             <h2 className={styles.h2}>What does it actually cost on Cloudflare?</h2>
             <p className={styles.sectionLead}>
-              Estimate only. Cloudflare&apos;s chat Durable Object sample was dominated by
-              duration, not request count. We have not published idle-socket duration from a real
+              Cloudflare&apos;s own worked example (100 rooms × 100 connections) lands at
+              $20.65/mo with WebSocket hibernation vs $142.95/mo without — FluxyChat rooms
+              hibernate when idle. Treat the table below as a request-side estimate, not an
               invoice.{" "}
               <Link href={docsSiteHref("learn/status-and-limits")}>Status and limits</Link>.
             </p>
@@ -437,6 +583,8 @@ export default function LandingHomePage() {
             </Link>
             <a
               href={MARKETING_FINAL_CTA.secondaryHref}
+              target="_blank"
+              rel="noopener noreferrer"
               className={`${styles.btn} ${styles.btnGhost}`}
             >
               {MARKETING_FINAL_CTA.secondaryLabel}

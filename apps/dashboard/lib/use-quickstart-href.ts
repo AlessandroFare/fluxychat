@@ -20,6 +20,7 @@ export function useQuickstartHref(): string {
 
   useEffect(() => {
     if (!isClerkClientConfigured() || !isSignedIn || !userKey || !hasHydrated) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setHref(HOSTED_PATHS.onboarding);
       return;
     }

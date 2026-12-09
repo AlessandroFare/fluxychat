@@ -103,6 +103,7 @@ export default function EuAiActCompliancePage() {
   }, [token]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadAll();
   }, [loadAll]);
 
@@ -110,6 +111,7 @@ export default function EuAiActCompliancePage() {
     if (!selectedAgentId) return;
     const existing = profileByAgent.get(selectedAgentId);
     if (existing) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       setIntendedPurpose(existing.intendedPurpose);
       setEuRiskCategory(existing.euRiskCategory);
       setAnnexIIICategory(existing.annexIIICategory ?? "none");

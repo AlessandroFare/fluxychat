@@ -36,7 +36,9 @@ export function SceneApprovalCard({
       data-testid="scene-approval-card"
     >
       {demo ? (
-        <p className="text-[10px] font-medium uppercase tracking-wide text-amber-800/80">Demo scene</p>
+        <p className="text-[10px] font-medium uppercase tracking-wide text-amber-800/80">
+          SCENA DEMO — nessuna chiamata eseguita
+        </p>
       ) : null}
       <p className="mt-1 text-sm font-medium text-foreground">
         The agent wants to run <code className="text-xs">{toolLabel}</code> ({amountLabel}). It is

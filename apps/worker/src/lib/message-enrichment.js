@@ -47,6 +47,40 @@ function parseHtmlOgPreview(html, url) {
   return { title, description, imageUrl: image, url, source: "html_fetch" };
 }
 
+/** Cap on the HTML read for an OG preview: metadata lives in <head>. */
+export const OG_PREVIEW_MAX_BYTES = 256 * 1024;
+export const OG_PREVIEW_TIMEOUT_MS = 3_000;
+
+/**
+ * Read at most `maxBytes` of a response body instead of buffering all of it.
+ * @param {Response} response
+ * @param {number} maxBytes
+ */
+export async function readCappedText(response, maxBytes) {
+  const body = response.body;
+  if (!body || typeof body.getReader !== "function") {
+    return (await response.text()).slice(0, maxBytes);
+  }
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  let received = 0;
+  try {
+    while (received < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const remaining = maxBytes - received;
+      const chunk = value.byteLength > remaining ? value.subarray(0, remaining) : value;
+      text += decoder.decode(chunk, { stream: true });
+      received += chunk.byteLength;
+      if (chunk.byteLength < value.byteLength) break;
+    }
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+  return text + decoder.decode();
+}
+
 export async function fetchOgPreview(url, env, options = {}) {
   const projectId = options.projectId;
   const feature = options.feature || "og_preview";
@@ -79,10 +113,19 @@ export async function fetchOgPreview(url, env, options = {}) {
       }
     }
 
-    const fetched = await fetchUrlWithAudit(env, { url, projectId, feature });
+    const fetched = await fetchUrlWithAudit(env, {
+      url,
+      projectId,
+      feature,
+      init: {
+        signal: AbortSignal.timeout(
+          Number(env?.OG_PREVIEW_TIMEOUT_MS) || OG_PREVIEW_TIMEOUT_MS,
+        ),
+      },
+    });
     if (!fetched.ok || !fetched.response) return null;
 
-    const html = await fetched.response.text();
+    const html = await readCappedText(fetched.response, OG_PREVIEW_MAX_BYTES);
     const htmlPreview = parseHtmlOgPreview(html, url);
     if (htmlPreview.title || htmlPreview.description || htmlPreview.imageUrl) {
       return htmlPreview;

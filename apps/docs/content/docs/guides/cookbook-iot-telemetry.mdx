@@ -1,30 +1,50 @@
 ---
 title: "IoT telemetry starter"
-description: "HTTP ingest + room server_event (not MQTT)."
+description: "POST device readings to /rooms/:id/iot/events. The reading lands on the room timeline as a message with kind iot. No MQTT."
 ---
 
 # IoT telemetry
 
-Do **not** use MQTT. Post HTTP, listen on the room WebSocket.
+Do not use MQTT. Post HTTP, read the room timeline. Ingest writes a chat message with `kind: "iot"` and author `iot:<deviceId>`, fans it out over the room WebSocket, and can trigger ambient agents.
+
+Prerequisites: a member JWT with access to the target room.
+
+## Scaffold (optional)
 
 ```bash
 npx @fluxy-chat/create-fluxy-chat@latest my-iot --example iot-panel
 ```
 
+## Ingest a reading
+
 ```bash
-curl -X POST "$WORKER/rooms/$ROOM/iot/events" \
-  -H "Authorization: Bearer $JWT" \
+curl -X POST "$WORKER_URL/rooms/device-room/iot/events" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
   -H "Content-Type: application/json" \
   -d '{"deviceId":"sim-1","eventType":"telemetry","payload":{"temp":21}}'
 ```
 
-```tsx
-useChat({
-  roomId,
-  onServerEvent: (ev) => {
-    if (ev.name === "iot.reading") console.log(ev.data);
-  },
-});
+Body fields: `deviceId` (required; missing returns `400`), `eventType` or `type` (default `telemetry`), `payload` or `data` (default `{}`), optional `actorUserId`. Success returns `201`:
+
+```json
+{ "ok": true, "messageId": 991, "content": "[IoT sim-1] telemetry", "ambient": { "triggered": 0 } }
 ```
 
-See [IoT](/docs/platform/iot).
+The created message content is a summary: `[IoT <deviceId>] <eventType>` plus ` value=<n>` or ` reading=<n>` when `payload.value` / `payload.reading` is present. A `200`/non-ok result means validation failed (`missing_fields`), check the response body.
+
+## Read readings in the client
+
+Readings arrive as ordinary room messages with `kind: "iot"`. Filter on `kind`, do not wait for a dedicated IoT event name:
+
+```tsx
+const { messages } = useChat({ roomId, client });
+const readings = messages.filter((m) => m.kind === "iot");
+```
+
+Hook details: [IoT platform](/docs/platform/iot) and the JS SDK room hooks.
+
+## Pitfalls
+
+- The JWT must pass room access checks (`canAccessRoom`). A device-only key with no room membership gets `403`.
+- One HTTP POST per reading is one D1 row plus fan-out. Batch on the device if you sample faster than once a second.
+- Ambient agents may trigger on IoT messages. If you do not want agent responses in the device room, disable ambient policies for that room instead of filtering after the fact.

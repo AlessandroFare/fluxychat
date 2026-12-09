@@ -831,7 +831,7 @@ export default function DevToolsPage() {
               <div>
                 <span className="mb-1 block text-xs font-semibold text-foreground">Response</span>
                 {postableResponse.status === "idle" ? (
-                  <p className="text-xs text-muted-foreground">Fill in the fields and click "Post object".</p>
+                  <p className="text-xs text-muted-foreground">Fill in the fields and click &quot;Post object&quot;.</p>
                 ) : postableResponse.status === "loading" ? (
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" /> Posting…

@@ -71,6 +71,17 @@ function updateFrame(setKey, value) {
   return yjsFrame(1, Y.encodeStateAsUpdate(doc));
 }
 
+/** Merge the compacted snapshot with the un-compacted append log. */
+function persistedState(storageMap) {
+  const doc = new Y.Doc();
+  const snapshot = storageMap.get(`yjs_doc_state:${roomId}`);
+  if (snapshot) Y.applyUpdate(doc, new Uint8Array(snapshot));
+  for (const update of storageMap.get(`yjs_doc_updates:${roomId}`) ?? []) {
+    Y.applyUpdate(doc, update);
+  }
+  return Y.encodeStateAsUpdate(doc);
+}
+
 describe("RoomDurableObject Yjs binary transport", () => {
   it("relays a type-1 update to peers, not the sender, and persists to DO storage", async () => {
     const { roomDo, storageMap } = createRoomDo();
@@ -87,7 +98,7 @@ describe("RoomDurableObject Yjs binary transport", () => {
     expect(relayed).toHaveLength(1);
     expect(Array.from(relayed[0])).toEqual(Array.from(frame));
 
-    const persisted = storageMap.get(`yjs_doc_state:${roomId}`);
+    const persisted = persistedState(storageMap);
     expect(persisted).toBeTruthy();
     const restored = new Y.Doc();
     Y.applyUpdate(restored, new Uint8Array(persisted));

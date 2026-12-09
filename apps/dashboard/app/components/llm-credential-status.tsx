@@ -16,8 +16,8 @@ export function LlmCredentialStatus({ status, className }: LlmCredentialStatusPr
       className={cn(
         "inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium",
         ready
-          ? "bg-emerald-100 text-emerald-900"
-          : "bg-amber-100 text-amber-950",
+          ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300"
+          : "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-300",
         className,
       )}
       title={

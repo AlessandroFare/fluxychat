@@ -24,10 +24,10 @@ Checklist before `wrangler deploy`, dashboard deploy, and GitHub Actions secrets
 # Core (from onboarding / provision)
 JWT secrets, API keys, ALLOWED_ORIGINS=https://app.fluxychat.com,...
 
-# PG-ZB-7 MCP audit webhook (CI → Worker)
+# MCP audit webhook (CI → Worker)
 MARKETPLACE_AUDIT_HMAC_SECRET=<openssl rand -hex 32>
 
-# PG-ZB-10 LiveKit (see section 3)
+# LiveKit (see section 3)
 LIVEKIT_API_KEY=
 LIVEKIT_API_SECRET=
 LIVEKIT_URL=wss://...
@@ -172,11 +172,11 @@ gradle :shared:jvmTest
 5. GitHub secrets for MCP audit CI
 6. Dashboard deploy with env vars
 7. Smoke: `/compare`, `/marketplace` MCP tab, `/voice-ai`, `/settings/integrations`
-8. Phase 6 execution: [docs/operations/post-launch-checklist.md](/docs/operations/post-launch-checklist)
+8. Watch Worker logs and error rates for the first hour after deploy; roll back by redeploying the previous Worker version.
 
 ---
 
-## 8. What you do **not** need for Phase 2
+## 8. What you do **not** need for a first deploy
 
 | Service | Needed? |
 |---------|---------|

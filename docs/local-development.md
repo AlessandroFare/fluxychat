@@ -8,8 +8,8 @@ Everything you need to run FluxyChat locally â€” from fresh clone to sendin
 
 | Tool | Minimum | Notes |
 |------|---------|-------|
-| **Node.js** | 18.x (20+ recommended) | Required for all apps and scripts |
-| **pnpm** | 8.x | Monorepo package manager (`corepack enable && pnpm install -g pnpm`) |
+| **Node.js** | 22.x | Required for all apps and scripts (see `.nvmrc`) |
+| **pnpm** | 10.x | Monorepo package manager (`corepack enable && pnpm install -g pnpm`) |
 | **Git** | 2.x | |
 | **Cloudflare account** (optional) | â€” | Only needed for remote D1/R2 binding or deployment |
 | **Clerk account** (optional) | â€” | Only needed if you want auth UI; dashboard works without it |

@@ -63,6 +63,7 @@ export function FluxyStreamShowcasePanel({ session }: { session: ShowcaseSession
     if (!lastEvent) return;
     if (lastEvent.name === "live.viewer_joined" || lastEvent.name === "live.viewer_left") {
       const count = Number(lastEvent.data.viewerCount);
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
       if (Number.isFinite(count)) setViewers(count);
     }
     if (lastEvent.name === "live.event_live") setIsLive(true);

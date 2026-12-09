@@ -1,5 +1,9 @@
 # Changelog
 
+> **Deprecated (Dec 2026):** this root changelog stopped in July 2026 and is no longer maintained.
+> Per-package history lives in `packages/*/CHANGELOG.md` (and `apps/*/CHANGELOG.md` where present);
+> GitHub Releases carry the published notes.
+
 All notable changes to this project will be documented in this file.
 
 ## Unreleased

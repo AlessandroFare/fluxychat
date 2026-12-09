@@ -1,13 +1,14 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
-  "name": "io.github.alessandrofare/fluxychat",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AlessandroFare/fluxychat",
   "title": "FluxyChat room MCP",
   "description": "Room-scoped MCP tools on a FluxyChat tenant Durable Object. Auth is the project JWT.",
+  "websiteUrl": "https://fluxychat.com",
   "repository": {
     "url": "https://github.com/AlessandroFare/fluxychat",
     "source": "github"
   },
-  "version": "0.6.12",
+  "version": "1.0.1",
   "remotes": [
     {
       "type": "streamable-http",

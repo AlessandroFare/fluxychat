@@ -126,6 +126,44 @@ describe("verifyJwtAndGetContext", () => {
       roles: ["owner"],
     });
   });
+
+  it("caches the project secrets row per isolate for a short TTL", async () => {
+    let reads = 0;
+    const env = {
+      DB: {
+        prepare() {
+          return {
+            bind() {
+              return {
+                async first() {
+                  reads += 1;
+                  return { jwt_secret: "real-secret" };
+                },
+              };
+            },
+          };
+        },
+      },
+    };
+    const token = await signHs256Jwt(
+      {
+        sub: "user_a",
+        tid: "proj_cached",
+        roles: ["member"],
+        jti: "jti_cached",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      },
+      "real-secret"
+    );
+    const request = () =>
+      new Request("https://fluxy.local/ws/room/r1", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+    await verifyJwtAndGetContext(request(), env);
+    await verifyJwtAndGetContext(request(), env);
+    expect(reads).toBe(1);
+  });
 });
 
 describe("previous secret retirement (audit F-03)", () => {

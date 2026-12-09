@@ -1,0 +1,97 @@
+---
+title: "@fluxy-chat/core"
+description: Framework-agnostic client kernel shared by the SDK and React Native SDK.
+---
+
+# @fluxy-chat/core
+
+`@fluxy-chat/core` (repo version 0.1.0) is the framework-agnostic kernel behind `@fluxy-chat/sdk` and `@fluxy-chat/react-native-sdk`: the `FluxyChatClient` class, room connections and stores, connection state, and the room-bag primitives (messages, presence, locks, cursors, members). React bindings stay in `@fluxy-chat/react`; Worker-side runtime helpers stay in `@fluxy-chat/sdk/worker-runtime`.
+
+**Publication status:** `@fluxy-chat/core` is published on npm at 0.1.0, and `@fluxy-chat/sdk` 0.8.0 builds on it. This page documents the kernel package: subpath map, compatibility shims, and how to migrate app code onto it.
+
+## Subpath map
+
+The core package exposes its surface as many small subpaths (see `exports` in `packages/core/package.json`). The groups app and SDK code import most often:
+
+| Group | Subpaths | Contents |
+| --- | --- | --- |
+| Client kernel | `@fluxy-chat/core/client`, `./client-credentials`, `./client-connection` | `FluxyChatClient`, credentials, connection handling |
+| Room session & store | `./room-session`, `./room-session-handle`, `./room-store`, `./room-store-registry`, `./session-scope`, `./session-token-refresh` | Room sessions, Zustand stores, token refresh |
+| Room connection | `./room-connection`, `./fluxy-room`, `./fluxy-subscription` | WebSocket room connection and subscriptions |
+| Room bag | `./room-messages`, `./room-presence`, `./room-members`, `./room-locks`, `./room-typing`, `./room-reactions`, `./room-locations`, `./room-cursors`, `./room-status`, `./room-options`, `./room-objects` | The `room.*` primitives |
+| Presence & occupancy | `./presence-patch`, `./presence-avatars`, `./live-cursors`, `./occupancy` | Presence patches, avatars, cursors, occupancy |
+| History & delivery | `./message-history`, `./paginated-messages`, `./history-bound`, `./message-delivery`, `./message-template`, `./outbox`, `./offline-sync`, `./offline-event-log` | Paging, delivery status, offline outbox |
+| Platform & errors | `./platform`, `./connection-state`, `./errors`, `./structured-errors`, `./logger`, `./jwt-utils`, `./url-utils`, `./version` | Platform injection, typed errors, utilities |
+| Threads, feeds, inbox | `./chat-threads`, `./comment-threads`, `./room-feeds`, `./inbox-filter`, `./inbox-items`, `./room-rest` | Thread registries, feeds, inbox shaping |
+| Transport helpers | `./ws-inbound`, `./streaming-edit-batcher`, `./stream-offset`, `./seq-resume`, `./resume-gap`, `./capability-realtime`, `./server-realtime`, `./client-event-guard` | Replay, resume, streaming edits |
+| AI & verticals | `./agent-outbound`, `./agent-debate`, `./cards`, `./voice-stage`, `./messages-to-ai`, `./vertical-platform`, `./room-e2e`, `./message-crdt-yjs`, `./concurrency` | Agent outbound, cards, voice stage, E2E |
+
+The SDK keeps its own subpaths for the parts that are not kernel: `@fluxy-chat/sdk` (barrel), `/react`, `/yjs`, `/ai-sdk`, `/markdown`, `/chat`, `/room`, `/edu`, `/event`, `/finance`, `/health`, `/continuity`, `/verticals`, `/testing`, and `/worker-runtime` (server-only).
+
+## Compatibility shim
+
+`FluxyChatClient` is implemented once in `@fluxy-chat/core/client`. Both published surfaces re-export it:
+
+- `@fluxy-chat/sdk`: `packages/sdk/src/fluxy-chat-client.ts` is a one-line shim — `export * from "@fluxy-chat/core/client"`.
+- `@fluxy-chat/react-native-sdk`: re-exports `FluxyChatClient` from `@fluxy-chat/core/client` (its legacy clients are named `LegacyFluxyChatClient`).
+
+So existing code importing the client from `@fluxy-chat/sdk` keeps working; the shim moves with the kernel.
+
+## Before / after
+
+```ts
+// Before — published SDK (works today)
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+// After — repo kernel (once @fluxy-chat/core is published)
+import { FluxyChatClient } from "@fluxy-chat/core/client";
+
+const client = new FluxyChatClient({
+  baseUrl: workerUrl,
+  userId: "ada",
+  token: memberJwt,
+});
+
+const room = client.room("lobby");
+await room.attach();
+```
+
+Constructor options are unchanged — the class is the same implementation.
+
+## Platform injection
+
+Every platform capability is optional. `FluxyChatClientOptions.platform` (`FluxyPlatform`) and the `socketFactory` option fill the gaps that browser defaults cannot cover off-browser:
+
+| Capability | Browser default | Inject when |
+| --- | --- | --- |
+| `createWebSocket(url)` / `socketFactory` | Global `WebSocket` | React Native, Node, or when you want partysocket reconnect |
+| `storage` | `localStorage` | Guest `guestKey` persistence (AsyncStorage, any key/value store) |
+| `base64` / `textCodec` | `btoa`/`atob`, `TextEncoder`/`TextDecoder` | Hermes and other non-DOM runtimes |
+| `crypto.subtle` | `globalThis.crypto.subtle` | Room E2E (AES-GCM); missing capability is reported, not silently skipped |
+| `isHidden` / `onVisibilityChange` | `document.visibilityState` | React Native AppState |
+
+```ts
+const client = new FluxyChatClient({
+  baseUrl: workerUrl,
+  userId: "ada",
+  token: memberJwt,
+  platform: {
+    storage: asyncStorageAdapter, // { getItem, setItem, removeItem? }
+    createWebSocket: (url) => new WebSocket(url),
+  },
+});
+```
+
+The core has no partysocket dependency itself — pass a partysocket-backed factory through `socketFactory` or `platform.createWebSocket` if you want its reconnect behavior. `connectSSE()` additionally needs the browser `EventSource` API, and `sendVoiceMessage()` needs the `File` constructor (polyfill on React Native).
+
+Core runtime dependencies are `@fluxy-chat/protocol`, `yjs`, and `zustand` (plus `react` 18+ / `zustand` 5+ peers where the hooks are used).
+
+## Migration checklist
+
+1. Install `@fluxy-chat/sdk@^0.8.0`. Add `@fluxy-chat/core@^0.1.0` directly only if you need the kernel subpaths (transport, platform, session) without the browser defaults.
+2. When the kernel publishes: change client imports from `@fluxy-chat/sdk` to `@fluxy-chat/core/client` (or a narrower subpath from the map above). Keep React hook imports from `@fluxy-chat/react`.
+3. Check peer ranges after the move — for example `@fluxy-chat/react` declares a peer on `@fluxy-chat/sdk`, so update it together with the kernel.
+4. Where a runtime lacks WebSocket, storage, codecs, or `crypto.subtle`, inject them through `FluxyPlatform` (above) instead of adding polyfill globals.
+5. Run your typecheck, then compare the `useChat` surface against the canonical `FLUXY_USE_CHAT_PARITY_ACTIONS` / `FLUXY_USE_CHAT_PARITY_STATE_KEYS` lists exported from `@fluxy-chat/sdk` (see [useChat](/docs/core/use-chat)).
+
+See [SDK](/docs/packages/sdk) for the published client surface and [Client setup](/docs/getting-started/client-setup) for provider wiring.

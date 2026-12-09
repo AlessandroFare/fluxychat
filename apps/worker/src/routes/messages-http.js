@@ -224,7 +224,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
     }
 
     const roomAccessRow = await env.DB.prepare(
-      "SELECT type FROM rooms WHERE project_id = ? AND id = ? LIMIT 1",
+      "SELECT type, name FROM rooms WHERE project_id = ? AND id = ? LIMIT 1",
     )
       .bind(authProjectId, roomId)
       .first();
@@ -250,6 +250,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
       roomId,
       userId: authUserId,
       jwtRoles: auth.roles ?? [],
+      roomRow: roomAccessRow,
     });
     if (!postPolicy.ok) {
       return json(
@@ -337,6 +338,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
         capabilities: authz.capabilities ?? {},
         replyTo: parseReplyParentId(body),
         env,
+        publishConfigRow: authz.publishConfigRow,
       },
     );
     if (!fluxyPipeline.ok) {
@@ -425,6 +427,11 @@ export async function dispatchMessagesRoutes(request, url, h) {
         }
       );
     }
+    // Start the room-DO presence hop now so it overlaps the slow-mode D1
+    // checks instead of sitting serially before the insert.
+    const liveUsersPromise = fetchAggregatedRoomLive(env, authProjectId, roomId)
+      .then((live) => live.users || [])
+      .catch(() => []);
     const { assertRoomSlowModeAllowed } = await import("../lib/room-config.js");
     const slowMode = await assertRoomSlowModeAllowed(env, {
       projectId: authProjectId,
@@ -441,14 +448,16 @@ export async function dispatchMessagesRoutes(request, url, h) {
       );
     }
 
+    // The preview fetch is network-bound: start it now and collect it before
+    // the insert so it overlaps the mention expansion below.
+    const firstUrl = extractFirstUrl(content);
+    const previewPromise =
+      firstUrl && env.OG_PREVIEW_ENABLED !== "false"
+        ? fetchOgPreview(firstUrl, env, { projectId: authProjectId })
+        : null;
+
     const mentionsRaw = extractMentions(content);
-    let onlineUserIds = [];
-    try {
-      const live = await fetchAggregatedRoomLive(env, authProjectId, roomId);
-      onlineUserIds = live.users || [];
-    } catch {
-      onlineUserIds = [];
-    }
+    const onlineUserIds = await liveUsersPromise;
     const expandedMentions = await expandMentions(env, {
       projectId: authProjectId,
       roomId,
@@ -462,11 +471,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
       authUserId,
       expandedMentions,
     );
-    const firstUrl = extractFirstUrl(content);
-    let preview = null;
-    if (firstUrl && env.OG_PREVIEW_ENABLED !== "false") {
-      preview = await fetchOgPreview(firstUrl, env);
-    }
+    const preview = previewPromise ? await previewPromise : null;
 
     const quotedMessageId = parseQuotedMessageId(body);
     const extras = mergeMessageExtras(
@@ -663,13 +668,22 @@ export async function dispatchMessagesRoutes(request, url, h) {
         .run();
 
       ctx.waitUntil(
-        deliverWebhooks(env, authProjectId, "mention", {
-          roomId,
-          fromUserId: authUserId,
-          toUserIds: mentions,
-          messageId,
-          createdAt,
-        }).catch((err) =>
+        deliverWebhooks(
+          env,
+          authProjectId,
+          "mention",
+          {
+            roomId,
+            fromUserId: authUserId,
+            toUserIds: mentions,
+            messageId,
+            createdAt,
+          },
+          {
+            waitUntil:
+              typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : undefined,
+          },
+        ).catch((err) =>
           logError("webhook.mention_delivery_failed", err, requestLogCtx)
         )
       );
@@ -726,12 +740,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
       })(),
     );
 
-    const roomRow = await env.DB.prepare(
-      "SELECT type, name FROM rooms WHERE project_id = ? AND id = ?",
-    )
-      .bind(authProjectId, roomId)
-      .first();
-    if (roomRow?.type === "dm") {
+    if (roomAccessRow?.type === "dm") {
       ctx.waitUntil(
         notifyDmRecipient(env, {
           projectId: authProjectId,
@@ -744,7 +753,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
         ),
       );
     }
-    if (roomRow?.type === "announcement") {
+    if (roomAccessRow?.type === "announcement") {
       ctx.waitUntil(
         notifyAnnouncementMembers(env, {
           projectId: authProjectId,
@@ -752,7 +761,7 @@ export async function dispatchMessagesRoutes(request, url, h) {
           fromUserId: authUserId,
           messageId,
           preview: content,
-          roomName: roomRow.name,
+          roomName: roomAccessRow.name,
         }).catch((err) =>
           logError("notifications.announcement_failed", err, requestLogCtx),
         ),
@@ -812,16 +821,25 @@ export async function dispatchMessagesRoutes(request, url, h) {
     });
 
     ctx.waitUntil(
-      deliverWebhooks(env, authProjectId, "message.created", {
-        message: {
-          id: messageId,
-          roomId,
-          senderId: authUserId,
-          content,
-          createdAt,
-          attachments: sanitizedAttachments,
+      deliverWebhooks(
+        env,
+        authProjectId,
+        "message.created",
+        {
+          message: {
+            id: messageId,
+            roomId,
+            senderId: authUserId,
+            content,
+            createdAt,
+            attachments: sanitizedAttachments,
+          },
         },
-      }).catch((err) =>
+        {
+          waitUntil:
+            typeof ctx?.waitUntil === "function" ? ctx.waitUntil.bind(ctx) : undefined,
+        },
+      ).catch((err) =>
         logError("webhook.message_created_delivery_failed", err, requestLogCtx)
       )
     );
@@ -854,8 +872,8 @@ export async function dispatchMessagesRoutes(request, url, h) {
         content,
         traceId,
         mentionedUserIds: mentions,
-        roomType: roomRow?.type ?? null,
-        roomName: roomRow?.name ?? null,
+        roomType: roomAccessRow?.type ?? null,
+        roomName: roomAccessRow?.name ?? null,
         attachments: sanitizedAttachments,
       }).catch(async (err) => {
         // Audit S-41: surface automation failures to the operator.

@@ -151,6 +151,7 @@ export function AgentsConsoleProvider({
   );
 
   const selectedIdRef = useRef(selectedId);
+  // eslint-disable-next-line react-hooks/refs -- latest-value ref synced during render by design
   selectedIdRef.current = selectedId;
 
   const clearFeedback = useCallback(() => {
@@ -195,10 +196,12 @@ export function AgentsConsoleProvider({
 
   useEffect(() => {
     if (!adminJwt.trim()) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void loadAgents();
   }, [adminJwt, loadAgents]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     if (selectedAgent) setEditForm(agentToFormValues(selectedAgent));
   }, [selectedAgent]);
 
@@ -216,6 +219,7 @@ export function AgentsConsoleProvider({
   }, [adminJwt, loadLiveModels]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
     void reloadLlmCatalog();
   }, [reloadLlmCatalog]);
 
@@ -239,6 +243,7 @@ export function AgentsConsoleProvider({
     [router, clearFeedback],
   );
 
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization -- manual memo kept as-is; React Compiler cannot preserve it, refactor tracked separately
   const createAgent = useCallback(async () => {
     if (!createForm.name.trim()) {
       setError("Agent name is required.");

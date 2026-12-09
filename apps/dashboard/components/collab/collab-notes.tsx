@@ -13,6 +13,7 @@ export default function CollabNotes() {
 
   useEffect(() => {
     if (!ytext) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
     setContent(ytext.toString());
     const observer = () => {
       if (syncingRef.current) return;
@@ -57,7 +58,7 @@ export default function CollabNotes() {
   }, [ytext, doc, content]);
 
   return (
-    <div className="flex h-full flex-col bg-white dark:bg-gray-900">
+    <div className="flex h-full flex-col bg-white dark:bg-card">
       <div className="flex items-center gap-1 border-b px-3 py-1.5">
         <button onClick={() => insertAtCursor("**", "**")} className="rounded p-1 hover:bg-muted" title="Bold"><Bold className="h-3.5 w-3.5" /></button>
         <button onClick={() => insertAtCursor("_", "_")} className="rounded p-1 hover:bg-muted" title="Italic"><Italic className="h-3.5 w-3.5" /></button>

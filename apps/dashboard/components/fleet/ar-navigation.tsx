@@ -107,8 +107,6 @@ export function ARNavigation({ vehicleHeading, destinationLat, destinationLng, v
     ctx.font = "10px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(`${Math.round(Math.abs(relativeAngle))}° ${relativeAngle > 0 ? "right" : "left"}`, cx, cy - 55);
-
-    requestAnimationFrame(drawCanvas);
   }, [relativeAngle]);
 
   useEffect(() => {

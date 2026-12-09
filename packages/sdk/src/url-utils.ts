@@ -1,6 +1,5 @@
-/** Strip trailing slashes without regex (avoids ReDoS on hostile URLs). */
-export function trimTrailingSlashes(url: string): string {
-  let out = url;
-  while (out.endsWith("/")) out = out.slice(0, -1);
-  return out;
-}
+/**
+ * Compatibility shim: the implementation lives in `@fluxy-chat/core/url-utils`.
+ * Kept at this path so existing imports keep working.
+ */
+export * from "@fluxy-chat/core/url-utils";
