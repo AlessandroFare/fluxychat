@@ -49,11 +49,31 @@ function existingTags(text) {
   return map;
 }
 
+function existingTagDefs(text) {
+  const map = new Map();
+  const lines = text.split(/\r?\n/);
+  let inTags = false;
+  let current = null;
+  for (const line of lines) {
+    if (/^tags:\s*$/.test(line)) { inTags = true; continue; }
+    if (!inTags) continue;
+    const name = line.match(/^ {2}- name:\s*(.+?)\s*$/);
+    if (name) {
+      current = name[1].replace(/^["']|["']$/g, "");
+      map.set(current, undefined);
+      continue;
+    }
+    const desc = line.match(/^ {4}description:\s*(.+?)\s*$/);
+    if (desc && current) map.set(current, desc[1].replace(/^["']|["']$/g, ""));
+  }
+  return map;
+}
+
 function humanTag(path) {
-  const seg = (path.split("/").filter(Boolean)[0] || "root").replace(
-    /[{}]/g,
-    "",
-  );
+  const seg = (path.split("/").filter(Boolean)[0] || "root")
+    .replace(/[{}]/g, "")
+    .replace(/^[._-]+/, "");
+  if (seg === "ag-ui") return "AG-UI";
   const words = seg
     .split(/[-_]+/)
     .filter(Boolean)
@@ -74,9 +94,11 @@ function main() {
     /\r\n/g,
     "\n",
   );
-  const prevTags = existsSync(docsSpecPath)
-    ? existingTags(readFileSync(docsSpecPath, "utf8"))
-    : new Map();
+  const prevText = existsSync(docsSpecPath)
+    ? readFileSync(docsSpecPath, "utf8")
+    : "";
+  const prevTags = existingTags(prevText);
+  const prevTagDefs = existingTagDefs(prevText);
 
   const cut = workerText.indexOf("\ncomponents:");
   if (cut < 0) throw new Error("worker spec has no top-level components:");
@@ -154,14 +176,35 @@ function main() {
     if (m && currentPath) {
       opCount += 1;
       if (!blockHasTags(lines, i + 1)) {
-        const tag =
+        const rawTag =
           prevTags.get(`${m[1]} ${currentPath}`) || humanTag(currentPath);
+        const tag = rawTag === ".well Known" ? "Well-Known" : rawTag.replace(/^\.+/, "");
         out.push("      tags:", `        - ${tag}`);
       }
     }
   }
 
-  const generated = `${header}${out.join("\n")}`.replace(/\n*$/, "\n");
+  // fumadocs-openapi groupBy:"tag" generates no pages without a top-level
+  // tags section — emit the used tags (previous order/descriptions first).
+  const usedTags = [...existingTags(out.join("\n")).values()];
+  const orderedNames = [];
+  for (const name of prevTagDefs.keys()) {
+    if (usedTags.includes(name) && !orderedNames.includes(name)) orderedNames.push(name);
+  }
+  for (const name of usedTags) {
+    if (!orderedNames.includes(name)) orderedNames.push(name);
+  }
+  const yamlScalar = (v) => (/^[A-Za-z0-9 ._-]+$/.test(v) ? v : JSON.stringify(v));
+  const tagsSection = orderedNames.length
+    ? `\ntags:\n${orderedNames
+        .map((n) => {
+          const d = prevTagDefs.get(n);
+          return `  - name: ${yamlScalar(n)}${d ? `\n    description: ${yamlScalar(d)}` : ""}`;
+        })
+        .join("\n")}\n`
+    : "";
+
+  const generated = `${header}${out.join("\n")}${tagsSection}`.replace(/\n*$/, "\n");
   writeFileSync(docsSpecPath, generated, "utf8");
   console.log(
     `openapi.docs.yaml regenerated from worker spec: ${pathCount} paths, ${opCount} operations`,

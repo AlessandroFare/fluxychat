@@ -83,7 +83,7 @@ paths:
   /.well-known/oauth-protected-resource:
     get:
       tags:
-        - .well Known
+        - Well-Known
       summary: OAuth protected resource metadata (RFC 9728)
       description: Unauthenticated discovery for MCP Bearer clients (`resource` is `/mcp`).
       security: []
@@ -93,7 +93,7 @@ paths:
   /.well-known/oauth-protected-resource/mcp:
     get:
       tags:
-        - .well Known
+        - Well-Known
       summary: OAuth protected resource metadata (MCP path suffix)
       description: Same document as `/.well-known/oauth-protected-resource` for clients that append the resource path.
       security: []
@@ -9181,3 +9181,45 @@ paths:
       responses:
         "200":
           description: Report received
+
+tags:
+  - name: Auth
+  - name: Tokens
+  - name: Client
+  - name: Public
+  - name: Admin
+  - name: Users
+  - name: Billing
+  - name: Privacy
+  - name: System
+  - name: Agents
+  - name: Api
+  - name: Events
+  - name: Messages
+  - name: Voice Ai
+  - name: AI
+  - name: Notifications
+  - name: Export
+  - name: Search
+  - name: Inbox
+  - name: Agent Queue
+  - name: Handoff
+  - name: Rooms
+  - name: Presence
+  - name: Polls
+  - name: Push
+  - name: Moderation
+  - name: Stats
+  - name: Automation
+  - name: Bots
+  - name: Ag Ui
+  - name: Durable Streams
+  - name: Upload
+  - name: Webhooks
+  - name: Integrations
+  - name: Games
+  - name: Iot
+  - name: Fleet
+  - name: Overlays
+  - name: Forms
+  - name: Well-Known
