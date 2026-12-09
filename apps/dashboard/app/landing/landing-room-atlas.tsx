@@ -235,7 +235,8 @@ export function LandingRoomAtlas() {
         <p className={styles.sectionLead}>
           Broadcast with chat overlay, server-authoritative game ticks, device shadows over HTTP
           ingest, live GPS trips: modules on the same Worker and room. Attach what you need;
-          every card states what it is not.
+          every card states what it is not. Each card opens a terminal preview, then a page with
+          the real API and the honest limit.
         </p>
       </div>
 

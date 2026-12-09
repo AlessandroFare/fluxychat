@@ -116,7 +116,8 @@ export default function LandingHomePage() {
             <p className={styles.lead}>
               Rooms, presence, history and streaming agent replies on one WebSocket. Replay from
               D1 after a reconnect, approve every agent write before it runs, and pay per
-              persisted message — not per seat. Free tier, no card. Self-host the MIT Worker on
+              persisted message — not per seat. Hosted from $20/mo, not $399. Free tier, no
+              card. Self-host the MIT Worker on
               your Cloudflare account.
             </p>
             <div className={styles.actions}>
@@ -353,6 +354,12 @@ export default function LandingHomePage() {
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
                 Try the approval in the live room
               </Link>
+              <Link href="/operations" className={`${styles.btn} ${styles.btnGhost}`}>
+                AI agents for operations
+              </Link>
+              <Link href="/ops" className={`${styles.btn} ${styles.btnGhost}`}>
+                Open Processes
+              </Link>
             </div>
           </div>
           <div className={`${styles.specsGrid} ${styles.opsSpecs}`} data-fx-rise>
@@ -527,7 +534,10 @@ export default function LandingHomePage() {
 
           <p className={styles.note}>
             Self-serve plans, hosted beta. Self-host is MIT on your Cloudflare account — you pay
-            Cloudflare for usage, metered by the same message counts.{" "}
+            Cloudflare for usage, metered by the same message counts. Self-serve Stripe checkout
+            runs when the Worker has <code>STRIPE_SECRET_KEY</code>; if{" "}
+            <code>/health.paymentsEnabled</code> is false, cards will not charge — pick a plan in
+            the console or email us.{" "}
             <Link href="/pricing">Full pricing →</Link>
           </p>
         </section>
@@ -539,7 +549,8 @@ export default function LandingHomePage() {
               Cloudflare&apos;s own worked example (100 rooms × 100 connections) lands at
               $20.65/mo with WebSocket hibernation vs $142.95/mo without — FluxyChat rooms
               hibernate when idle. Treat the table below as a request-side estimate, not an
-              invoice.{" "}
+              invoice: Cloudflare&apos;s sample was dominated by duration, not request count, and
+              idle-socket duration from a real invoice is not published.{" "}
               <Link href={docsSiteHref("learn/status-and-limits")}>Status and limits</Link>.
             </p>
           </div>
