@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FluxychatMark } from "@/components/FluxychatLogo";
 import styles from "./landing-c.module.css";
 
-// Per JS context: a full reload replays the curtain, a client-side return skips it.
+// Fase 4A (F-09): the curtain plays once per session, not once per reload.
+const INTRO_SEEN_KEY = "fluxychat-intro-seen";
+// Per JS context: a client-side return within the session also skips it.
 let hasPlayed = false;
 
 /**
- * Landing-only curtain, once per document load. CSS runs the animation; the
- * effect only hides it at the end (and for reduced motion).
+ * Landing-only curtain, once per session (total animation <= 800ms). CSS runs
+ * the animation; the effect only hides it at the end (and for reduced motion).
  */
 export function LandingIntro() {
   const ref = useRef<HTMLDivElement>(null);
@@ -21,12 +23,28 @@ export function LandingIntro() {
     const el = ref.current;
     if (!el) return;
 
+    let seen = false;
+    try {
+      seen = window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1";
+    } catch {
+      seen = false;
+    }
+    if (seen) {
+      el.dataset.skip = "true";
+      return;
+    }
+
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.dataset.skip = "true";
       return;
     }
 
     const hide = () => {
+      try {
+        window.sessionStorage.setItem(INTRO_SEEN_KEY, "1");
+      } catch {
+        // Storage unavailable (private mode): fall back to once per load.
+      }
       el.dataset.skip = "true";
     };
     const onEnd = (event: AnimationEvent) => {

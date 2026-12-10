@@ -24,7 +24,6 @@ import { LandingLiveRoom } from "./landing-live-room";
 import { LandingMotion } from "./landing-motion";
 import { LandingRoomAtlas } from "./landing-room-atlas";
 import { LandingStructuredData } from "./landing-structured-data";
-import { ScrubText, SplitText } from "./landing-text";
 import styles from "./landing-c.module.css";
 
 export const metadata: Metadata = PAGE_METADATA.landing;
@@ -113,9 +112,9 @@ export default function LandingHomePage() {
             <h1 className={styles.display}>Humans and agents in the same room.</h1>
             <p className={styles.lead}>
               Presence, history and streaming agent replies on one WebSocket. Reconnects replay
-              history from D1, agent writes wait for a named person&apos;s approval, and you pay
-              per persisted message, not per seat. Hosted from $20/mo, or self-host the MIT
-              Worker on your Cloudflare account.
+              from D1. Agent writes wait for a named person&apos;s approval. Pay per persisted
+              message, not per seat: hosted from $20/mo, or self-host the MIT Worker on your
+              Cloudflare account.
             </p>
             <div className={styles.actions}>
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
@@ -131,11 +130,12 @@ export default function LandingHomePage() {
               the same volume: <Link href="/compare#parity-costs">see the parity table</Link>.
             </p>
           </div>
+          <div className={styles.heroEvidence}>
+            <LandingConsole />
+          </div>
         </section>
 
-        <LandingConsole />
-
-        <section className={styles.specs} aria-label="Stack">
+        <section className={`${styles.specs} ${styles.specsStrip}`} aria-label="Stack">
           <div className={`${styles.wrap} ${styles.specsGrid}`}>
             <section className={styles.spec}>
               <span className={styles.label}>Runtime</span>
@@ -165,9 +165,7 @@ export default function LandingHomePage() {
         <section className={`${styles.section} ${styles.wrap}`} id="live-room" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
             <span className={styles.label}>Live</span>
-            <h2 className={styles.h2}>
-              <SplitText text="Try the room here. Then open the real one." />
-            </h2>
+            <h2 className={styles.h2}>Try the room here. Then open the real one.</h2>
             <p className={styles.sectionLead}>
               Presence, fan-out, agent replies and replay from D1, simulated in your browser.
               The real room runs the same path on a Worker, with no signup.
@@ -190,75 +188,57 @@ export default function LandingHomePage() {
         <LandingRoomAtlas />
 
         <section className={`${styles.section} ${styles.wrap}`} id="mechanism" data-fx>
-          <div className={styles.chapterScenes} data-chapters>
-            <div className={styles.chapterSticky}>
-              <div className={styles.mechanism}>
-                <div className={styles.mechanismCopy}>
-                  <div data-fx-rise>
-                    <span className={styles.label}>Kernel</span>
-                    <h2 className={styles.h2}>
-                      <SplitText text="Every room is one Durable Object." />
-                    </h2>
-                    <p className={styles.sectionLead}>
-                      Chat, presence, agent streams and tool calls land in the same room object.
-                      Quiet rooms hibernate. The next message wakes them with state intact.
-                      After a disconnect, the SDK resumes from a D1 cursor instead of an empty
-                      screen.
-                    </p>
-                  </div>
-                  <div className={styles.chapterDeck} aria-label="How a room runs">
-                    {STEPS.map((step, index) => (
-                      <article key={step.term} className={styles.chapter} data-chapter>
-                        <span className={styles.chapterIndex}>0{index + 1}</span>
-                        <div>
-                          <h3 className={styles.chapterTerm}>{step.term}</h3>
-                          <p className={styles.chapterBody}>{step.body}</p>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                  <div className={styles.chapterRail} aria-hidden="true">
-                    <span className={styles.chapterRailTrack}>
-                      <span className={styles.chapterRailFill} />
-                    </span>
-                    <span className={styles.chapterRailText} data-chapter-current>
-                      01 / 03
-                    </span>
-                  </div>
-                </div>
-                <div className={styles.codePanel} data-fx-rise>
-                  <div className={styles.codeHead}>
-                    <span>app/room.tsx</span>
-                    <span className={styles.codeMeta}>
-                      <span>react</span>
-                      <CopyButton text={QUICKSTART_SNIPPET} label="Copy code" />
-                    </span>
-                  </div>
-                  <SpotlightCard
-                    className="rounded-none bg-transparent shadow-none backdrop-blur-none"
-                    spotlightColor="rgba(255, 106, 26, 0.12)"
-                  >
-                    <pre className={styles.codeBody}>
-                      <code>
-                        <HighlightedCode source={QUICKSTART_SNIPPET} />
-                      </code>
-                    </pre>
-                  </SpotlightCard>
-                  <p className={styles.note}>
-                    Your first room: provider + useChat. Copy, run, send a message.
-                  </p>
-                </div>
+          <div className={styles.mechanism}>
+            <div className={styles.mechanismCopy}>
+              <div data-fx-rise>
+                <span className={styles.label}>Kernel</span>
+                <h2 className={styles.h2}>Every room is one Durable Object.</h2>
+                <p className={styles.sectionLead}>
+                  Chat, presence, agent streams and tool calls land in the same room object.
+                  Quiet rooms hibernate. The next message wakes them with state intact. After a
+                  disconnect, the SDK resumes from a D1 cursor instead of an empty screen.
+                </p>
               </div>
+              <div className={styles.chapterDeck} aria-label="How a room runs">
+                {STEPS.map((step, index) => (
+                  <article key={step.term} className={styles.chapter}>
+                    <span className={styles.chapterIndex}>0{index + 1}</span>
+                    <div>
+                      <h3 className={styles.chapterTerm}>{step.term}</h3>
+                      <p className={styles.chapterBody}>{step.body}</p>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+            <div className={styles.codePanel} data-fx-rise>
+              <div className={styles.codeHead}>
+                <span>app/room.tsx</span>
+                <span className={styles.codeMeta}>
+                  <span>react</span>
+                  <CopyButton text={QUICKSTART_SNIPPET} label="Copy code" />
+                </span>
+              </div>
+              <SpotlightCard
+                className="rounded-none bg-transparent shadow-none backdrop-blur-none"
+                spotlightColor="rgba(255, 106, 26, 0.12)"
+              >
+                <pre className={styles.codeBody}>
+                  <code>
+                    <HighlightedCode source={QUICKSTART_SNIPPET} />
+                  </code>
+                </pre>
+              </SpotlightCard>
+              <p className={styles.note}>
+                Your first room: provider + useChat. Copy, run, send a message.
+              </p>
             </div>
           </div>
         </section>
 
         <section className={`${styles.section} ${styles.wrap}`} id="quickstart" data-fx>
-          <div className={styles.sectionHead} data-fx-rise>
-            <span className={styles.label}>Quickstart</span>
-            <h2 className={styles.h2}>
-              <ScrubText text="Chat in two commands." />
-            </h2>
+          <div className={styles.sectionHeadSplit} data-fx-rise>
+            <h2 className={styles.h2}>Chat in two commands.</h2>
             <p className={styles.sectionLead}>
               Scaffold a public room, or install the SDK into the app you already have. Expected:
               your first message live in the room. Public rooms take a publishableKey (
@@ -293,38 +273,24 @@ export default function LandingHomePage() {
         <section className={`${styles.section} ${styles.wrap}`} id="use-cases" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
             <span className={styles.label}>Use cases</span>
-            <h2 className={styles.h2}>
-              <ScrubText text="Three rooms teams build first." />
-            </h2>
-            <p className={styles.sectionLead}>
-              Each is the same kernel with a different scaffold. The cards stack as you scroll;
-              open one and change the copy.
-            </p>
+            <h2 className={styles.h2}>Three rooms teams build first.</h2>
           </div>
-          <div className={styles.stack}>
+          <div className={styles.useCaseList} data-fx-rise>
             {USE_CASES.map((item, index) => (
-              <Link key={item.href} href={item.href} className={styles.stackItem}>
-                <article className={styles.stackCard}>
-                  <div className={styles.stackTop}>
-                    <span className={styles.stackIndex}>0{index + 1}</span>
-                    <span className={styles.stackEyebrow}>{item.eyebrow}</span>
-                    <span className={styles.stackOpen}>
-                      Open{" "}
-                      <span className={styles.stackArrow} aria-hidden="true">
-                        →
-                      </span>
-                    </span>
-                  </div>
-                  <h3 className={styles.stackTitle}>{item.title}</h3>
-                  <p className={styles.stackBody}>{item.body}</p>
-                  <span className={styles.stackGhost} aria-hidden="true">
-                    0{index + 1}
-                  </span>
-                </article>
+              <Link key={item.href} href={item.href} className={styles.useCaseRow}>
+                <span className={styles.useCaseMeta}>
+                  0{index + 1} · {item.eyebrow}
+                </span>
+                <h3 className={styles.useCaseTitle}>{item.title}</h3>
+                <p className={styles.useCaseBody}>{item.body}</p>
+                <span className={styles.useCaseArrow} aria-hidden="true">
+                  →
+                </span>
               </Link>
             ))}
           </div>
-          <p className={styles.note}>
+          <p className={styles.note} data-fx-rise>
+            Each is the same kernel with a different scaffold. Open one and change the copy.
             More gallery apps in <Link href="/labs">Labs</Link>.
           </p>
         </section>
@@ -332,9 +298,7 @@ export default function LandingHomePage() {
         <section className={`${styles.section} ${styles.wrap}`} id="operations" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
             <span className={styles.label}>HITL: human in the loop</span>
-            <h2 className={styles.h2}>
-              <ScrubText text="Agents draft. Humans approve every write." />
-            </h2>
+            <h2 className={styles.h2}>Agents draft. Humans approve every write.</h2>
             <p className={styles.sectionLead}>
               Agent steps read only the tools you declare, and search hits must cite their source
               or the step fails. Anything that writes (a refund, a message, a deploy) stops in
@@ -352,7 +316,7 @@ export default function LandingHomePage() {
               </Link>
             </div>
           </div>
-          <div className={`${styles.specsGrid} ${styles.opsSpecs}`} data-fx-rise>
+          <div className={`${styles.opsSpecs} ${styles.opsList}`} data-fx-rise>
             <article className={styles.spec}>
               <span className={styles.label}>Agent step</span>
               <p className={styles.specValue}>Read-only</p>
@@ -387,16 +351,16 @@ export default function LandingHomePage() {
 
         <section className={`${styles.section} ${styles.wrap}`} id="connect" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
-            <span className={styles.label}>Connect your stack</span>
             <h2 className={styles.h2}>
-              <ScrubText text="Wire webhooks, MCP, and agents into the room." />
+              Wire webhooks, MCP, and agents into the{" "}
+              <span className={styles.h2Accent}>room.</span>
             </h2>
             <p className={styles.sectionLead}>
               The room is not chat-only: events leave signed, agents enter over MCP, and every
               tool call stays on the record.
             </p>
           </div>
-          <div className={`${styles.specsGrid} ${styles.specsGrid3}`} data-fx-rise>
+          <div className={styles.connectList} data-fx-rise>
             <article className={styles.spec}>
               <span className={styles.label}>Webhooks</span>
               <p className={styles.specValue}>Signed + retries</p>
@@ -429,10 +393,7 @@ export default function LandingHomePage() {
 
         <section className={`${styles.section} ${styles.wrap}`} id="compare-mini" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
-            <span className={styles.label}>Compare</span>
-            <h2 className={styles.h2}>
-              <SplitText text="Pub/sub moves bytes. FluxyChat keeps the room." />
-            </h2>
+            <h2 className={styles.h2}>Pub/sub moves bytes. FluxyChat keeps the room.</h2>
             <p className={styles.sectionLead}>
               At 10K MAU chatting (200 persisted messages per MAU/month), Stream Start lists{" "}
               {usd(stream10k?.monthlyUsd)}/mo and Ably Pro from {usd(ably10k?.monthlyUsd)}/mo;
@@ -440,7 +401,7 @@ export default function LandingHomePage() {
               <Link href="/compare#parity-costs">Full parity table with sources →</Link>
             </p>
           </div>
-          <div className={styles.specsGrid} data-fx-rise>
+          <div className={styles.compareFacts} data-fx-rise>
             <article className={styles.spec}>
               <span className={styles.label}>Self-host</span>
               <p className={styles.specValue}>MIT</p>
@@ -467,9 +428,7 @@ export default function LandingHomePage() {
         <section className={`${styles.section} ${styles.wrap}`} id="pricing" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
             <span className={styles.label}>Pricing</span>
-            <h2 className={styles.h2}>
-              <SplitText text="Free until the rooms get busy." />
-            </h2>
+            <h2 className={styles.h2}>Free until the rooms get busy.</h2>
             <p className={styles.sectionLead}>
               Pay for persisted messages, agent invokes and webhook deliveries. Cursors and
               presence are free; agents are invokes, not seats. Free includes{" "}
@@ -524,11 +483,8 @@ export default function LandingHomePage() {
 
           <p className={styles.note}>
             Self-serve plans, hosted beta. Self-host is MIT on your Cloudflare account. You pay
-            Cloudflare for usage, metered by the same message counts. Self-serve Stripe checkout
-            runs when the Worker has <code>STRIPE_SECRET_KEY</code>; if{" "}
-            <code>/health.paymentsEnabled</code> is false, cards will not charge. Pick a plan in
-            the console or email us.{" "}
-            <Link href="/pricing">Full pricing →</Link>
+            Cloudflare for usage, metered by the same message counts. Pick a plan in the console
+            or email us. <Link href="/pricing">Full pricing →</Link>
           </p>
         </section>
 
@@ -553,9 +509,7 @@ export default function LandingHomePage() {
           <div className={styles.faqGrid} data-fx-rise>
             <div className={styles.faqIntro}>
               <span className={styles.label}>FAQ</span>
-              <h2 className={styles.h2}>
-                <SplitText text="Straight answers." />
-              </h2>
+              <h2 className={styles.h2}>Straight answers.</h2>
               <p className={styles.sectionLead}>
                 What this is, what it is not, and where the hosted beta stops.
               </p>
@@ -573,7 +527,7 @@ export default function LandingHomePage() {
 
         <section className={`${styles.wrap} ${styles.finalCta}`} data-fx>
           <h2 className={styles.h2} data-fx-rise>
-            <SplitText text={MARKETING_FINAL_CTA.title} />
+            {MARKETING_FINAL_CTA.title}
           </h2>
           <p className={styles.sectionLead} data-fx-rise>
             {MARKETING_FINAL_CTA.body}

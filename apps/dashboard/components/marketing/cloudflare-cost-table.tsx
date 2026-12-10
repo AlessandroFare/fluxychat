@@ -115,11 +115,7 @@ export function CloudflareCostTable({ variant = "dark" }: { variant?: "dark" | "
         >
           Cloudflare&apos;s current pricing
         </Link>{" "}
-        for live numbers. Run{" "}
-        <code className={`rounded px-1 py-0.5 text-[11px] ${isDark ? "bg-white/5 text-slate-200" : "bg-muted text-muted-foreground"}`}>
-          pnpm run check:pricing
-        </code>{" "}
-        to verify your env assumptions match the published rates.
+        for live numbers.
       </p>
     </div>
   );
