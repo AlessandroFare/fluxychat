@@ -56,7 +56,7 @@ export default async function RoomPage({ params }: PageProps) {
       <LandingHeader startHref={startHref} accountHref={consoleEntryHref()} themeToggle />
 
       <div className={styles.wrap}>
-        <div className={styles.detailMain}>
+        <main className={`${styles.detailMain} ${styles.solutionPage}`}>
           <Link href="/#rooms" className={styles.backLink}>
             <span className={styles.backIcon} aria-hidden="true">
               <ArrowLeft />
@@ -71,7 +71,7 @@ export default async function RoomPage({ params }: PageProps) {
                 <span>{room.tag}</span>
                 <span>{ROOM_STATUS_LEGEND[room.status]}</span>
               </p>
-              <h1 className={styles.detailTitle}>{room.name}</h1>
+              <h1 className={`${styles.detailTitle} ${styles.pageTitle}`}>{room.name}</h1>
               <p className={styles.detailLede}>{room.lede}</p>
               <div className={styles.detailActions}>
                 {room.consoleHref ? (
@@ -167,7 +167,7 @@ export default async function RoomPage({ params }: PageProps) {
               </div>
             </aside>
           </section>
-        </div>
+        </main>
       </div>
 
       <LandingFooter />

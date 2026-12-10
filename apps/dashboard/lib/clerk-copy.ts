@@ -23,7 +23,7 @@ export const clerkLocalization = {
 
 export const clerkAuthAppearance = {
   variables: {
-    colorPrimary: "var(--clerk-primary)",
+    colorPrimary: "var(--brand-text)",
     colorPrimaryForeground: "var(--clerk-primary-foreground)",
     colorText: "var(--text-primary)",
     colorTextSecondary: "var(--text-muted)",
@@ -33,7 +33,8 @@ export const clerkAuthAppearance = {
     colorNeutral: "var(--clerk-border)",
     colorDanger: "var(--destructive)",
     colorSuccess: "var(--success)",
-    borderRadius: "0.75rem",
+    borderRadius: "var(--radius)",
+    fontFamily: "var(--fx-sans, system-ui, sans-serif)",
   },
   elements: {
     card: "w-full",

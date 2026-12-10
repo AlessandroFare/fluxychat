@@ -6130,3 +6130,156 @@ main.guidesPage h1.pageTitle {
     text-align: left;
   }
 }
+
+/* Remaining public pages only (Fase 4A): the solutions detail pages, the
+   public share view and the sign-in/sign-up shells. Shared .page* and
+   .detail* classes stay untouched elsewhere; every override sits under a
+   page wrapper. Room data, share access semantics and Clerk auth props are
+   unchanged; only type scale, marker/link colour roles and target sizes
+   move to the Fase 3 tokens. */
+main.solutionPage h1.pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.solutionPage .detailStatus {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+.solutionPage .backLink {
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.solutionPage .detailLede {
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.solutionPage .detailH2 {
+  font-size: var(--type-h2);
+  line-height: 1.11;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.solutionPage .detailSurfaces li {
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.solutionPage .detailSurfaces li::before {
+  color: var(--brand-text);
+}
+
+.solutionPage .detailNotFor {
+  font-size: var(--type-body);
+  line-height: 1.625;
+}
+
+.solutionPage .detailNotFor span {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+.solutionPage .detailFact {
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.solutionPage .detailSideNote {
+  line-height: 1.625;
+}
+
+.solutionPage .detailRelated a {
+  min-height: 44px;
+  align-items: center;
+  padding-block: 6px;
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+.solutionPage .detailRelated a:hover {
+  color: var(--brand-text);
+}
+
+.solutionPage .detailRelated span {
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+main.sharePage h1.pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+.shareEyebrow {
+  font-family: var(--fx-mono), ui-monospace, monospace;
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.shareBody {
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+.shareBody code {
+  font-size: max(0.82em, 12px);
+}
+
+.shareJoinError {
+  padding-left: 14px;
+  border-left: 2px solid var(--brand-text);
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+.sharePage .shareBackLink,
+.sharePage .shareSourceLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--brand-text);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+.sharePage .shareBackLink:hover,
+.sharePage .shareSourceLink:hover {
+  color: var(--ink);
+}
+
+.sharePage .shareBackLink:focus-visible,
+.sharePage .shareSourceLink:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.authPage {
+  min-width: 0;
+}
+
+.authPage :focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}

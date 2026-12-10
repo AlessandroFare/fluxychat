@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { MarketingShell } from "../../components/marketing-shell";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import { PublicShareLiveView } from "./public-share-live-view";
+import styles from "../../landing/landing-c.module.css";
 
 export const metadata: Metadata = buildPageMetadata({
   title: "Live room",
@@ -14,8 +15,8 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default function PublicSharePage() {
   return (
-    <MarketingShell className="max-w-3xl pb-16">
-      <Suspense fallback={<p className="text-sm text-muted-foreground">Loading share…</p>}>
+    <MarketingShell className={`max-w-3xl pb-16 ${styles.sharePage}`}>
+      <Suspense fallback={<p className={styles.shareBody}>Loading share…</p>}>
         <PublicShareLiveView />
       </Suspense>
     </MarketingShell>

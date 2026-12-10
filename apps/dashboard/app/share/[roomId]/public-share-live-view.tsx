@@ -9,6 +9,7 @@ import { applyFluxyTheme, ChatWindow, fluxyThemeClassName } from "@fluxy-chat/ui
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { isShareableToken } from "@/lib/public-share-url";
+import styles from "../../landing/landing-c.module.css";
 
 const WORKER = getPublicWorkerUrl();
 
@@ -172,12 +173,9 @@ export function PublicShareLiveView() {
   if (metaError) {
     return (
       <div className="max-w-xl">
-        <h1 className="font-heading text-2xl font-bold tracking-tight">Live room</h1>
-        <p className="mt-3 text-sm text-muted-foreground">{metaError}</p>
-        <Link
-          href={HOSTED_PATHS.landing}
-          className="mt-6 inline-block text-sm text-brand underline underline-offset-2"
-        >
+        <h1 className={styles.pageTitle}>Live room</h1>
+        <p className={`mt-3 ${styles.shareBody}`}>{metaError}</p>
+        <Link href={HOSTED_PATHS.landing} className={`mt-6 ${styles.shareBackLink}`}>
           Back to home
         </Link>
       </div>
@@ -186,7 +184,7 @@ export function PublicShareLiveView() {
 
   if (!meta) {
     return (
-      <p className="text-sm text-muted-foreground" role="status">
+      <p className={styles.shareBody} role="status">
         Loading share…
       </p>
     );
@@ -194,11 +192,9 @@ export function PublicShareLiveView() {
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        Public live view
-      </p>
-      <h1 className="mt-2 font-heading text-3xl font-bold tracking-tight">{meta.name}</h1>
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+      <p className={styles.shareEyebrow}>Public live view</p>
+      <h1 className={`mt-2 ${styles.pageTitle}`}>{meta.name}</h1>
+      <p className={`mt-3 ${styles.shareBody}`}>
         Spectator mode. You see the public timeline; this URL has no composer. Whispers, tool
         arguments, and <code>visibleTo</code> are not rendered here. Hosted is beta.
         {meta.guestReadOnly
@@ -206,23 +202,23 @@ export function PublicShareLiveView() {
           : " Other guest surfaces on this Worker may still allow writes."}
       </p>
       {joinError ? (
-        <p className="mt-6 text-sm text-amber-700 dark:text-amber-400">{joinError}</p>
+        <p className={`mt-6 ${styles.shareJoinError}`}>{joinError}</p>
       ) : null}
       {client ? (
         <div className="mt-8">
           <PublicShareChat roomId={meta.roomId} title={meta.name} client={client} />
         </div>
       ) : !joinError ? (
-        <p className="mt-6 text-sm text-muted-foreground" role="status">
+        <p className={`mt-6 ${styles.shareBody}`} role="status">
           Joining as guest…
         </p>
       ) : null}
-      <p className="mt-6 text-xs text-muted-foreground">
+      <p className={`mt-6 ${styles.shareBody}`}>
         <a
           href="https://github.com/AlessandroFare/fluxychat"
           target="_blank"
           rel="noreferrer"
-          className="text-brand underline underline-offset-2"
+          className={styles.shareSourceLink}
         >
           Source on GitHub
         </a>
