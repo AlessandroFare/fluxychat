@@ -11,6 +11,7 @@ import { Banner, Button, EmptyState, Input, Panel, SkeletonCard, Textarea } from
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
 import { formatDateTime } from "@/lib/format-datetime";
+import styles from "./templates.module.css";
 
 const WORKER_URL = getPublicWorkerUrl();
 
@@ -151,7 +152,7 @@ export default function TemplatesPage() {
   };
 
   return (
-    <ConsoleShell className="max-w-5xl">
+    <ConsoleShell className={`max-w-5xl ${styles.templatesPage}`}>
       <ConsolePageHeader
         title="Message templates"
         description={
@@ -161,7 +162,7 @@ export default function TemplatesPage() {
           </>
         }
         actions={
-          <Button variant="outline" onClick={() => void loadTemplates()} disabled={loading}>
+          <Button variant="outline" className="min-h-11" onClick={() => void loadTemplates()} disabled={loading}>
             <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
             Refresh
           </Button>
@@ -172,10 +173,10 @@ export default function TemplatesPage() {
       {error ? <Banner variant="error">{error}</Banner> : null}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-        <Panel className="rounded-2xl p-4">
+        <Panel className="p-4">
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="font-heading text-lg font-semibold">Templates</h2>
-            <Button variant="outline" size="sm" onClick={resetForm}>
+            <h2 className="font-heading text-lg leading-6 font-semibold">Templates</h2>
+            <Button variant="outline" size="sm" className="min-h-11" onClick={resetForm}>
               <Plus className="mr-1 h-4 w-4" aria-hidden />
               New
             </Button>
@@ -189,21 +190,18 @@ export default function TemplatesPage() {
               description="Create one to send structured messages via POST /messages with templateId."
             />
           ) : (
-            <ul className="flex flex-col gap-2">
+            <ul className={styles.templateList}>
               {templates.map((t) => (
                 <li key={t.id}>
                   <button
                     type="button"
                     onClick={() => setSelectedId(t.id)}
-                    className={`w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
-                      selectedId === t.id
-                        ? "border-brand/40 bg-brand/5"
-                        : "border-border/60 hover:bg-muted/40"
-                    }`}
+                    aria-pressed={selectedId === t.id}
+                    className={`${styles.templateRow} ${selectedId === t.id ? styles.templateRowSelected : ""}`}
                   >
-                    <div className="font-medium">{t.name}</div>
-                    <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
-                      {t.id} · {t.updatedAt ? formatDateTime(t.updatedAt) : "None"}
+                    <div className={styles.templateRowName}>{t.name}</div>
+                    <div className={styles.templateRowMeta}>
+                      {t.id} · {t.updatedAt ? formatDateTime(t.updatedAt) : "No date recorded"}
                     </div>
                   </button>
                 </li>
@@ -212,15 +210,15 @@ export default function TemplatesPage() {
           )}
         </Panel>
 
-        <Panel className="rounded-2xl p-4">
-          <h2 className="mb-4 font-heading text-lg font-semibold">
+        <Panel className="p-4">
+          <h2 className="mb-4 font-heading text-lg leading-6 font-semibold">
             {selectedId ? "Edit template" : "New template"}
           </h2>
           <div className="flex flex-col gap-3">
             <label className="text-xs text-muted-foreground">
               Name
               <Input
-                className="mt-1"
+                className="mt-1 min-h-11"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="welcome"
@@ -236,9 +234,9 @@ export default function TemplatesPage() {
               />
             </label>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={() => void saveTemplate()}>Save</Button>
+              <Button className="min-h-11" onClick={() => void saveTemplate()}>Save</Button>
               {selectedId ? (
-                <Button variant="outline" onClick={() => setDeleteId(selectedId)}>
+                <Button variant="outline" className="min-h-11" onClick={() => setDeleteId(selectedId)}>
                   <Trash2 className="mr-1 h-4 w-4" aria-hidden />
                   Delete
                 </Button>
@@ -250,16 +248,16 @@ export default function TemplatesPage() {
             <label className="text-xs text-muted-foreground">
               Preview vars (JSON)
               <Input
-                className="mt-1 font-mono text-xs"
+                className="mt-1 min-h-11 font-mono text-xs"
                 value={previewVars}
                 onChange={(e) => setPreviewVars(e.target.value)}
               />
             </label>
-            <Button variant="outline" onClick={() => void runPreview()}>
+            <Button variant="outline" className="min-h-11" onClick={() => void runPreview()}>
               Render preview
             </Button>
             {previewOut ? (
-              <pre className="rounded-lg border border-border/60 bg-muted/30 p-3 text-xs whitespace-pre-wrap">
+              <pre className="rounded-sm border border-border/60 bg-muted/30 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap">
                 {previewOut}
               </pre>
             ) : null}

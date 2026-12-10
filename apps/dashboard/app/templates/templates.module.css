@@ -1,0 +1,149 @@
+/* Fase 4A templates: console pages (Phase 3 tokens from globals.css).
+   Scoped per page so shared .page* landing classes and ConsolePageHeader
+   stay untouched elsewhere. The h1 selector needs the extra `main`
+   ancestor for specificity, same pattern as main.<wrapper> h1.pageTitle
+   on the marketing pages. */
+
+.templatesPage,
+.templatesCodePage {
+  --templates-rule: var(--border);
+}
+
+main .templatesPage h1,
+main .templatesCodePage h1 {
+  font-size: var(--type-console-h1);
+  line-height: 1.25;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.templatesPage :focus-visible,
+.templatesCodePage :focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Index: hairline rows instead of repeated cards (features index pattern). */
+.templateList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--templates-rule);
+}
+
+.templateRow {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--templates-rule);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.templateRow:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.templateRowSelected {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  box-shadow: inset 3px 0 0 var(--brand-text);
+}
+
+.templateRowName {
+  font-size: var(--type-console-body);
+  line-height: 1.43;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.templateRowSelected .templateRowName {
+  font-weight: 600;
+}
+
+.templateRowMeta {
+  margin-top: 2px;
+  font-family: var(--fx-mono), ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* Code page: same hairline row treatment for the template picker. */
+.codeTemplateList {
+  border-top: 1px solid var(--templates-rule);
+}
+
+.codeTemplateRow {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--templates-rule);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.codeTemplateRow:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, transparent);
+}
+
+.codeTemplateRowSelected {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  box-shadow: inset 3px 0 0 var(--brand-text);
+}
+
+.difficultyChip {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 6px;
+  border: 1px solid var(--templates-rule);
+  border-radius: 2px;
+  background: transparent;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.difficultyBeginner {
+  color: var(--accent-text);
+}
+
+.difficultyIntermediate {
+  color: var(--brand-text);
+}
+
+.difficultyAdvanced {
+  color: var(--destructive);
+}
+
+/* Code block: scroll stays inside the block, never the page. */
+.codeBlock {
+  max-width: 100%;
+  font-family: var(--fx-mono), ui-monospace, SFMono-Regular, monospace;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .templateRow,
+  .codeTemplateRow {
+    transition: none;
+  }
+}

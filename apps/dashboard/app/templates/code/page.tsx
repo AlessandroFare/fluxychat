@@ -5,6 +5,7 @@ import { ConsoleShell } from "@/app/components/console-shell";
 import { ConsolePageHeader } from "@/app/components/console-page-header";
 import { cn } from "@/lib/utils";
 import { Code2, Rocket, MessageSquare, MapPin, Copy, ExternalLink, Loader2 } from "lucide-react";
+import styles from "../templates.module.css";
 
 interface TemplateDef {
   id: string;
@@ -203,10 +204,10 @@ console.log("Location tracker running. Waiting for GPS updates...");
   },
 ];
 
-const DIFFICULTY_COLORS: Record<string, string> = {
-  beginner: "bg-green-500/10 text-green-600",
-  intermediate: "bg-amber-500/10 text-amber-600",
-  advanced: "bg-red-500/10 text-red-600",
+const DIFFICULTY_CLASSES: Record<string, string> = {
+  beginner: styles.difficultyBeginner,
+  intermediate: styles.difficultyIntermediate,
+  advanced: styles.difficultyAdvanced,
 };
 
 const TEMPLATE_ICONS: Record<string, React.ReactNode> = {
@@ -242,43 +243,46 @@ export default function TemplatesPage() {
   };
 
   return (
-    <ConsoleShell>
+    <ConsoleShell className={styles.templatesCodePage}>
       <ConsolePageHeader
         title="Code Templates"
         description="Runnable code snippets powered by StackBlitz. Open in browser, no setup required."
       />
 
-      <div className="flex flex-1 gap-4 p-4 pt-2">
+      <div className="flex min-w-0 flex-1 gap-4 p-4 pt-2">
         {/* Template list */}
-        <div className="w-72 shrink-0 space-y-2 max-lg:hidden">
+        <div className="w-72 shrink-0 max-lg:hidden">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Templates ({TEMPLATES.length})
           </h3>
+          <div className={styles.codeTemplateList}>
           {TEMPLATES.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setSelected(t)}
+              aria-pressed={selected.id === t.id}
               className={cn(
-                "flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-                selected.id === t.id ? "border-foreground bg-foreground/5" : "border-border bg-card hover:bg-muted",
+                styles.codeTemplateRow,
+                selected.id === t.id && styles.codeTemplateRowSelected,
               )}
             >
               <span className={cn(
-                "flex size-8 items-center justify-center rounded-lg",
+                "flex size-8 shrink-0 items-center justify-center rounded-sm",
                 selected.id === t.id ? "bg-foreground/10 text-foreground" : "bg-muted text-muted-foreground",
               )}>
                 {TEMPLATE_ICONS[t.id]}
               </span>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium">{t.title}</div>
-                <div className="text-[10px] text-muted-foreground">{t.description.slice(0, 60)}...</div>
-                <span className={cn("mt-1 inline-block rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase", DIFFICULTY_COLORS[t.difficulty])}>
+                <div className="text-sm leading-snug font-medium">{t.title}</div>
+                <div className="text-xs leading-relaxed text-muted-foreground">{t.description.slice(0, 60)}...</div>
+                <span className={cn(styles.difficultyChip, DIFFICULTY_CLASSES[t.difficulty])}>
                   {t.difficulty}
                 </span>
               </div>
             </button>
           ))}
+          </div>
         </div>
 
         {/* Template detail */}
@@ -286,9 +290,10 @@ export default function TemplatesPage() {
           {/* Mobile template selector */}
           <div className="mb-3 lg:hidden">
             <select
+              aria-label="Choose a template"
               value={selected.id}
               onChange={(e) => setSelected(TEMPLATES.find((t) => t.id === e.target.value) || TEMPLATES[0])}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              className="min-h-11 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
             >
               {TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>{t.title}</option>
@@ -298,16 +303,16 @@ export default function TemplatesPage() {
 
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-semibold">{selected.title}</h2>
-                <span className={cn("rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase", DIFFICULTY_COLORS[selected.difficulty])}>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg leading-6 font-semibold">{selected.title}</h2>
+                <span className={cn(styles.difficultyChip, DIFFICULTY_CLASSES[selected.difficulty])} style={{ marginTop: 0 }}>
                   {selected.difficulty}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-muted-foreground">{selected.description}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{selected.description}</p>
               <div className="mt-2 flex flex-wrap gap-1">
                 {selected.tags.map((tag) => (
-                  <span key={tag} className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-mono">{tag}</span>
+                  <span key={tag} className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-xs">{tag}</span>
                 ))}
               </div>
             </div>
@@ -318,40 +323,42 @@ export default function TemplatesPage() {
               type="button"
               onClick={handleOpenInStackBlitz}
               disabled={launching}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fluxy-cta-color)] px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              aria-label={`Open ${selected.title} in StackBlitz`}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm bg-[var(--fluxy-cta-color)] px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
             >
-              {launching ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" />}
+              {launching ? <Loader2 className="size-3.5 animate-spin" /> : <ExternalLink className="size-3.5" aria-hidden />}
               Open in StackBlitz
             </button>
             <button
               type="button"
               onClick={handleCopyCode}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted"
+              aria-label={`Copy code (${selected.mainFile})`}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-sm border border-border px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-muted"
             >
-              <Copy className="size-3.5" /> Copy code
+              <Copy className="size-3.5" aria-hidden /> Copy code
             </button>
           </div>
 
           {/* Code preview */}
-          <div className="overflow-hidden rounded-xl border border-border">
+          <div className="max-w-full overflow-hidden rounded-sm border border-border">
             <div className="flex items-center justify-between border-b border-border bg-muted/50 px-3 py-1.5">
-              <div className="flex items-center gap-2">
-                <Code2 className="size-3.5 text-muted-foreground" />
-                <span className="text-xs font-mono text-muted-foreground">{selected.mainFile}</span>
+              <div className="flex min-w-0 items-center gap-2">
+                <Code2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="truncate font-mono text-xs text-muted-foreground">{selected.mainFile}</span>
               </div>
-              <span className="text-[10px] text-muted-foreground">{selected.files[selected.mainFile].split("\n").length} lines</span>
+              <span className="shrink-0 text-xs text-muted-foreground">{selected.files[selected.mainFile].split("\n").length} lines</span>
             </div>
-            <pre className="max-h-96 overflow-auto bg-gray-950 p-4 text-xs text-gray-100">
+            <pre className={`${styles.codeBlock} max-h-96 overflow-auto bg-gray-950 p-4 font-mono text-xs text-gray-100`}>
               <code>{selected.files[selected.mainFile]}</code>
             </pre>
           </div>
 
           {/* Dependencies */}
-          <div className="mt-3 rounded-xl bg-card shadow-[var(--shadow-2)] p-3">
+          <div className="mt-3 rounded-sm border border-border bg-card p-3">
             <h4 className="mb-1 text-xs font-semibold">Dependencies</h4>
             <div className="flex flex-wrap gap-2">
               {Object.entries(selected.dependencies).map(([pkg, ver]) => (
-                <code key={pkg} className="rounded bg-muted px-2 py-0.5 text-[10px] font-mono">
+                <code key={pkg} className="rounded-sm bg-muted px-2 py-0.5 font-mono text-xs break-all">
                   {pkg}@{ver}
                 </code>
               ))}
