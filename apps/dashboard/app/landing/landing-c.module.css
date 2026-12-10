@@ -6003,3 +6003,130 @@ main.guidesPage h1.pageTitle {
     overflow-wrap: anywhere;
   }
 }
+
+/* Compare sub-routes only (Fase 4A): the mother .comparePage wrapper already
+   carries the h1/pageTitle selector, lede, h2 scale, inline link colour, table
+   header and hover, and the stacked mobile table. This block covers only what
+   the sub-pages add: breadcrumb, 16px body and lists, hairline price rows,
+   numeric price columns and the one-primary closing action. Vendor prices,
+   claims and hrefs unchanged. */
+.compareSubCrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.compareSubPage .compareSubCrumbLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--brand-text);
+  font-size: var(--type-body);
+  line-height: 1.5;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+.compareSubPage .compareSubCrumbLink:hover {
+  color: var(--ink);
+}
+
+.compareSubPage .compareSubCrumbLink:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.compareSubPara {
+  max-width: 68ch;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+.compareSubPage .compareSubInlineLink {
+  color: var(--brand-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+.compareSubPage .compareSubInlineLink:hover {
+  color: var(--ink);
+}
+
+.compareSubPage .compareSubInlineLink:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.compareSubList {
+  padding-left: 1.4rem;
+  list-style: disc;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.compareSubList li + li {
+  margin-top: 8px;
+}
+
+.compareSubList li::marker {
+  color: var(--brand-text);
+}
+
+.compareSubPriceList {
+  max-width: 68ch;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.compareSubPriceList li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.compareSubPriceList strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.compareSubPara strong {
+  color: var(--ink);
+}
+
+.compareSubTable {
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+.compareSubTable td:nth-child(n + 2) {
+  font-variant-numeric: tabular-nums;
+}
+
+.compareSubNums th:nth-child(n + 2),
+.compareSubNums td:nth-child(n + 2) {
+  text-align: right;
+}
+
+.compareSubFinal {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 640px) {
+  .compareSubNums th:nth-child(n + 2),
+  .compareSubNums td:nth-child(n + 2) {
+    text-align: left;
+  }
+}

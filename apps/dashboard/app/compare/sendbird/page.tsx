@@ -2,7 +2,9 @@ import Link from "next/link";
 import { SENDBIRD_CHAT_PRICES } from "@/lib/compare-vendor-prices";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { buildPageMetadata } from "@/lib/site-metadata";
+import { Button } from "~/components/ui/button";
 import { MarketingShell } from "../../components/marketing-shell";
+import styles from "../../landing/landing-c.module.css";
 
 export const metadata = buildPageMetadata({
   title: "FluxyChat vs Sendbird Chat pricing",
@@ -14,41 +16,39 @@ export const metadata = buildPageMetadata({
 export default function CompareSendbirdPage() {
   const prices = SENDBIRD_CHAT_PRICES;
   return (
-    <MarketingShell className="py-16">
-      <p className="text-sm text-muted-foreground">
-        <Link href={HOSTED_PATHS.compare} className="text-brand underline underline-offset-2">
+    <MarketingShell className={`${styles.comparePage} ${styles.compareSubPage}`}>
+      <nav aria-label="Breadcrumb" className={styles.compareSubCrumb}>
+        <Link href={HOSTED_PATHS.compare} className={styles.compareSubCrumbLink}>
           ← Compare
         </Link>
-      </p>
-      <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-        FluxyChat vs Sendbird Chat
-      </h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground">
+      </nav>
+      <h1 className={styles.pageTitle}>FluxyChat vs Sendbird Chat</h1>
+      <p className={styles.pageLede}>
         Sendbird sells Chat on monthly active users. FluxyChat sells a room: chat, presence, Yjs, and{" "}
-        <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">invokeAgent</code> on one Cloudflare Durable Object. Hosted FluxyChat is
+        <code>invokeAgent</code> on one Cloudflare Durable Object. Hosted FluxyChat is
         still beta. Self-host is MIT on your account.
       </p>
-      <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
+      <p className={`${styles.compareSubPara} mt-4`}>
         Numbers below are from{" "}
-        <a href={prices.sourceUrl} className="text-brand underline underline-offset-2">
+        <a href={prices.sourceUrl} className={styles.compareSubInlineLink}>
           sendbird.com/pricing/chat
         </a>{" "}
         as of {prices.asOf}. They change. Open that page before you sign anything.
       </p>
 
-      <h2 className="mt-10 font-heading text-xl font-semibold">Public Chat list price</h2>
-      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+      <h2 className="mt-10">Public Chat list price</h2>
+      <ul className={styles.compareSubPriceList}>
         {prices.rows.map((row) => (
           <li key={row.plan}>
-            <span className="font-medium text-foreground">{row.plan}.</span> {row.list}
+            <strong>{row.plan}.</strong> {row.list}
           </li>
         ))}
       </ul>
-      <p className="mt-4 max-w-2xl text-sm text-muted-foreground">{prices.mauNote}</p>
-      <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{prices.agentNote}</p>
+      <p className={`${styles.compareSubPara} mt-4`}>{prices.mauNote}</p>
+      <p className={`${styles.compareSubPara} mt-2`}>{prices.agentNote}</p>
 
-      <h2 className="mt-10 font-heading text-xl font-semibold">What you are actually buying</h2>
-      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+      <h2 className="mt-10">What you are actually buying</h2>
+      <ul className={`${styles.compareSubList} mt-4`}>
         <li>Sendbird: UI kits, moderation SKUs, Calls as a separate product, sales-led Enterprise.</li>
         <li>
           FluxyChat: tenant rooms on Workers + D1. Guest widget with a publishable key. Member JWT when you ship.
@@ -58,6 +58,15 @@ export default function CompareSendbirdPage() {
           HITL lives in the room (quorum, chain, HMAC from AI SDK 7). That is not a Chat MAU line item on their page.
         </li>
       </ul>
+
+      <div className={styles.compareSubFinal}>
+        <Button asChild>
+          <Link href={HOSTED_PATHS.getStarted}>Get started</Link>
+        </Button>
+        <p className={styles.compareFinalLinks}>
+          <Link href="/demo">Open the playground</Link>
+        </p>
+      </div>
     </MarketingShell>
   );
 }

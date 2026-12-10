@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
+import { Button } from "~/components/ui/button";
 import { MarketingShell } from "../../app/components/marketing-shell";
+import styles from "../../app/landing/landing-c.module.css";
 
 export interface VendorCompareContent {
   vendorName: string;
@@ -18,65 +20,72 @@ export interface VendorCompareContent {
 
 export function VendorComparePage({ content }: { content: VendorCompareContent }) {
   return (
-    <MarketingShell className="py-16">
-      <p className="text-sm text-muted-foreground">
-        <Link href={HOSTED_PATHS.compare} className="text-brand underline underline-offset-2">
+    <MarketingShell className={`${styles.comparePage} ${styles.compareSubPage}`}>
+      <nav aria-label="Breadcrumb" className={styles.compareSubCrumb}>
+        <Link href={HOSTED_PATHS.compare} className={styles.compareSubCrumbLink}>
           ← Compare
         </Link>
-      </p>
-      <h1 className="mt-4 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-        FluxyChat vs {content.vendorName}
-      </h1>
-      <p className="mt-3 max-w-2xl text-muted-foreground">{content.intro}</p>
-      <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
+      </nav>
+      <h1 className={styles.pageTitle}>FluxyChat vs {content.vendorName}</h1>
+      <p className={styles.pageLede}>{content.intro}</p>
+      <p className={`${styles.compareSubPara} mt-4`}>
         Numbers below are from{" "}
-        <a href={content.sourceUrl} className="text-brand underline underline-offset-2">
+        <a href={content.sourceUrl} className={styles.compareSubInlineLink}>
           {content.sourceLabel}
         </a>{" "}
         as of {content.asOf}. They change. Open that page before you sign anything.
       </p>
 
-      <h2 className="mt-10 font-heading text-xl font-semibold">Public list price</h2>
-      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+      <h2 className="mt-10">Public list price</h2>
+      <ul className={styles.compareSubPriceList}>
         {content.priceRows.map((row) => (
           <li key={row.plan}>
-            <span className="font-medium text-foreground">{row.plan}.</span> {row.list}
+            <strong>{row.plan}.</strong> {row.list}
           </li>
         ))}
       </ul>
       {content.notes.map((note) => (
-        <p key={note.slice(0, 32)} className="mt-4 max-w-2xl text-sm text-muted-foreground">
+        <p key={note.slice(0, 32)} className={`${styles.compareSubPara} mt-4`}>
           {note}
         </p>
       ))}
 
-      <h2 className="mt-10 font-heading text-xl font-semibold">What you are actually buying</h2>
-      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+      <h2 className="mt-10">What you are actually buying</h2>
+      <ul className={`${styles.compareSubList} mt-4`}>
         {content.buying.map((item) => (
           <li key={item.slice(0, 32)}>{item}</li>
         ))}
       </ul>
 
-      <h2 className="mt-10 font-heading text-xl font-semibold">When to stay with {content.vendorName}</h2>
-      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+      <h2 className="mt-10">When to stay with {content.vendorName}</h2>
+      <ul className={`${styles.compareSubList} mt-4`}>
         {content.stayWith.map((item) => (
           <li key={item.slice(0, 32)}>{item}</li>
         ))}
       </ul>
 
-      <h2 className="mt-10 font-heading text-xl font-semibold">Migration sketch</h2>
-      <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+      <h2 className="mt-10">Migration sketch</h2>
+      <ul className={`${styles.compareSubList} mt-4`}>
         {content.migration.map((item) => (
           <li key={item.slice(0, 32)}>{item}</li>
         ))}
       </ul>
-      <p className="mt-6 max-w-2xl text-sm text-muted-foreground">
+      <p className={`${styles.compareSubPara} mt-6`}>
         Worked example with the scenario math:{" "}
-        <Link href={HOSTED_PATHS.compare} className="text-brand underline underline-offset-2">
+        <Link href={HOSTED_PATHS.compare} className={styles.compareSubInlineLink}>
           the parity table on /compare
         </Link>
         .
       </p>
+
+      <div className={styles.compareSubFinal}>
+        <Button asChild>
+          <Link href={HOSTED_PATHS.getStarted}>Get started</Link>
+        </Button>
+        <p className={styles.compareFinalLinks}>
+          <Link href="/demo">Open the playground</Link>
+        </p>
+      </div>
     </MarketingShell>
   );
 }
