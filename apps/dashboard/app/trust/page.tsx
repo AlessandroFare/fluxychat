@@ -34,6 +34,11 @@ const LEGAL_LINKS = [
     note: "Worker /health. It is not a multi-region SLO.",
   },
   {
+    label: "Documentation",
+    href: HOSTED_PATHS.docs,
+    note: "Guides and reference.",
+  },
+  {
     label: "security.txt",
     href: "/.well-known/security.txt",
     note: "Use it if you found a hole.",
@@ -52,7 +57,7 @@ const LEGAL_LINKS = [
 
 export default function TrustPage() {
   return (
-    <MarketingShell className={styles.pageNarrow}>
+    <MarketingShell className={`${styles.pageNarrow} ${styles.trustPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Trust / hosted beta</span>
@@ -83,10 +88,13 @@ export default function TrustPage() {
           <h2 className={styles.pageH2}>Documents, not badges.</h2>
         </div>
         <div className={styles.pageBody}>
-          <ul>
+          <ul className={styles.trustDocList}>
             {LEGAL_LINKS.map((item) => (
-              <li key={item.label}>
-                <Link href={item.href}>{item.label}</Link>: {item.note}
+              <li key={item.label} className={styles.trustDocRow}>
+                <Link href={item.href} className={styles.trustDocLink}>
+                  {item.label}
+                </Link>
+                <span className={styles.trustDocNote}>{item.note}</span>
               </li>
             ))}
           </ul>
@@ -103,11 +111,29 @@ export default function TrustPage() {
           <h2 className={styles.pageH2}>TLS, envelopes, and the limit.</h2>
         </div>
         <div className={styles.pageBody}>
-          <p>
-            TLS on the wire. Optional room envelopes use a key wrapped by the Worker. Operators who
-            can read Worker secrets can unwrap. When <code>invokeAgent</code> runs, the model sees
-            plaintext for that turn. This is not customer KMS and not Proton-style zero-access.
-          </p>
+          <dl className={styles.trustRows}>
+            <div className={styles.trustRow}>
+              <dt>On the wire</dt>
+              <dd>TLS on the wire.</dd>
+            </div>
+            <div className={styles.trustRow}>
+              <dt>Room envelopes</dt>
+              <dd>
+                Optional room envelopes use a key wrapped by the Worker. Operators who can read
+                Worker secrets can unwrap.
+              </dd>
+            </div>
+            <div className={styles.trustRow}>
+              <dt>Agent turns</dt>
+              <dd>
+                When <code>invokeAgent</code> runs, the model sees plaintext for that turn.
+              </dd>
+            </div>
+            <div className={styles.trustRow}>
+              <dt>The limit</dt>
+              <dd>This is not customer KMS and not Proton-style zero-access.</dd>
+            </div>
+          </dl>
         </div>
       </section>
 
@@ -117,7 +143,7 @@ export default function TrustPage() {
           <h2 className={styles.pageH2}>The list is short because it matters.</h2>
         </div>
         <div className={styles.pageBody}>
-          <ul>
+          <ul className={styles.trustClaimList}>
             <li>Not a helpdesk, CRM, or social graph.</li>
             <li>Not end-to-end encrypted. Room envelopes are optional and operator-readable.</li>
             <li>Not a HIPAA service. Health demos are not HIPAA.</li>
@@ -133,16 +159,14 @@ export default function TrustPage() {
           <p className={styles.pageH2}>Read the contract before the brochure.</p>
           <p>Start with the DPA and subprocessors. Bring your own review.</p>
         </div>
-        <div className={styles.pageActions}>
+        <div className={`${styles.pageActions} ${styles.trustFinalActions}`}>
           <Link href={HOSTED_PATHS.dpa} className={`${styles.btn} ${styles.btnPrimary}`}>
             Read the DPA
           </Link>
-          <Link href={HOSTED_PATHS.forTeams} className={`${styles.btn} ${styles.btnGhost}`}>
-            For teams
-          </Link>
-          <Link href="/pricing" className={`${styles.btn} ${styles.btnGhost}`}>
-            Pricing
-          </Link>
+          <div className={styles.trustFinalLinks}>
+            <Link href={HOSTED_PATHS.forTeams}>For teams</Link>
+            <Link href="/pricing">Pricing</Link>
+          </div>
         </div>
       </div>
     </MarketingShell>

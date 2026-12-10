@@ -3594,6 +3594,164 @@
   }
 }
 
+/* Trust page only (Fase 4A): Fase 3 type tokens, hairline rows for documents
+   and claims, one primary final action. Scoped so the shared .page* classes
+   stay untouched elsewhere. */
+.trustPage .pageHero {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trustPage .pageEyebrow {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+.trustPage .pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.trustPage .pageLede {
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.trustPage .pageMeta {
+  justify-self: start;
+  width: 100%;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.trustPage .pageH2 {
+  font-size: var(--type-h2);
+  line-height: 1.11;
+}
+
+.trustPage .pageBody code {
+  font-size: max(0.82em, 12px);
+}
+
+.trustPage a:focus-visible,
+.trustPage .btnPrimary:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.trustPage .trustDocList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.trustPage .trustDocRow {
+  display: grid;
+  grid-template-columns: minmax(190px, 280px) minmax(0, 1fr);
+  gap: 4px 24px;
+  align-items: start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.trustPage .trustDocLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 500;
+}
+
+.trustPage .trustDocNote {
+  padding-top: 11px;
+}
+
+.trustPage .trustRows {
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.trustPage .trustRow {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.trustPage .trustRow dt {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.trustPage .trustRow dd {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.65;
+}
+
+.trustPage .trustClaimList {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.trustPage .trustClaimList li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  line-height: 1.65;
+}
+
+.trustFinalActions {
+  align-items: center;
+}
+
+.trustFinalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  align-items: center;
+}
+
+.trustFinalLinks a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 6px;
+  color: var(--brand-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.trustFinalLinks a:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .trustPage .trustDocRow,
+  .trustPage .trustRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .trustPage .trustDocNote {
+    padding-top: 0;
+  }
+}
+
 /* Old marketing pages are rendered inside .page while they are migrated; keep
    the same type scale and hairlines instead of their Tailwind card defaults. */
 .page :global(h1:not(.cl-headerTitle)) {
