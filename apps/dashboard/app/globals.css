@@ -59,10 +59,12 @@
   --shadow-subtle: inset 0 0 0 1px hsla(24, 12%, 12%, 0.08);
   --shadow-subtle-2: var(--shadow-2);
   --shadow-subtle-3: var(--shadow-3);
-  --shadow-card: var(--shadow-1);
-  --shadow-dropdown: var(--shadow-2);
+  --shadow-card: none;
+  --shadow-dropdown: 0 8px 24px rgba(27, 29, 27, 0.12);
   --shadow-modal: var(--shadow-5);
-  --text-tertiary: #6f716c;
+  /* Fase 3: #6f716c measured 4.02:1 on ground (below AA for small meta text);
+     aligned to the muted step. See REDESIGN-WEB/03-tokens.md. */
+  --text-tertiary: #595b57;
 
   --fluxy-logo-color: #ff6a1a;
   --fluxy-cta-color: #1e8c4e;
@@ -87,6 +89,20 @@
   --fluxy-banner-bg: rgba(30, 140, 78, 0.07);
   --fluxy-banner-border: rgba(30, 140, 78, 0.2);
   --fluxy-banner-text: #166b3c;
+
+  /* Fase 3, Direction 1 roles (REDESIGN-WEB/03-tokens.md): --brand-text is the
+     only orange allowed as text/focus ring; --accent-text is the AA text step
+     of signal green. Sizes/spacing below are tokens only (consumed in Fase 4). */
+  --brand-text: #8f3600;
+  --accent-text: #166b3c;
+  --type-console-h1: 24px;
+  --type-console-h2: 18px;
+  --type-console-body: 14px;
+  --type-meta: 12px;
+  --type-mono-data: 12px;
+  --console-panel-pad: 16px;
+  --console-row-h: 36px;
+  --radius-overlay: 4px;
 
   --clerk-primary: #c2410c;
   --clerk-primary-foreground: #ffffff;
@@ -139,8 +155,8 @@
   --shadow-subtle: inset 0 0 0 1px hsla(0, 0%, 100%, 0.08);
   --shadow-subtle-2: var(--shadow-2);
   --shadow-subtle-3: var(--shadow-3);
-  --shadow-card: var(--shadow-1);
-  --shadow-dropdown: var(--shadow-2);
+  --shadow-card: none;
+  --shadow-dropdown: 0 8px 24px rgba(0, 0, 0, 0.45);
   --shadow-modal: var(--shadow-5);
   --text-tertiary: #8b8e88;
 
@@ -165,6 +181,9 @@
   --fluxy-banner-bg: rgba(79, 212, 134, 0.08);
   --fluxy-banner-border: rgba(79, 212, 134, 0.22);
   --fluxy-banner-text: #4fd486;
+
+  --brand-text: #ffad7d;
+  --accent-text: #4fd486;
 
   --clerk-primary: #ff7a2f;
   --clerk-primary-foreground: #101210;
@@ -745,32 +764,40 @@ code {
     "Liberation Mono", "Courier New", monospace;
 }
 
-/* Typography matching template */
+/* Typography matching template — Fase 3: aligned to the console scale in
+   REDESIGN-WEB/03-tokens.md (no marketing clamps in console classes). */
 .heading-h1 {
-  @apply text-5xl md:text-6xl font-bold tracking-tight;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-}
-
-.heading-h2 {
-  @apply text-3xl md:text-4xl font-bold tracking-tight;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-}
-
-.heading-h3 {
-  @apply text-2xl md:text-3xl font-semibold tracking-tight;
+  font-size: var(--type-console-h1);
+  line-height: 1.25;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.heading-h4 {
-  @apply text-sm font-semibold uppercase tracking-wider text-text-muted;
-  letter-spacing: 0.1em;
+.heading-h2 {
+  font-size: var(--type-console-h2);
+  line-height: 1.333;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-/* Card styles */
+.heading-h3 {
+  font-size: var(--type-console-body);
+  line-height: 1.429;
+  font-weight: 600;
+}
+
+.heading-h4 {
+  font-size: var(--type-meta);
+  line-height: 1.333;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Card styles — Fase 3: flat hairline panel token (2px, no shadow). */
 .card {
-  @apply bg-white rounded-3xl p-6 shadow-sm border border-border;
+  @apply bg-surface-card rounded-sm p-4 border border-border;
 }
 
 /* Smooth transitions */
@@ -785,8 +812,8 @@ code {
   outline: none;
 }
 .am-focus:focus-visible {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--am-deep-indigo) 25%, transparent);
-  border-radius: 10px;
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
 }
 
 /* Subtle display text gradient (reference-like, but restrained) */
@@ -1317,7 +1344,7 @@ code {
 }
 
 .fc-console :where(a, button, input, textarea, select, summary):focus-visible {
-  outline: 2px solid var(--ring);
+  outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
 
@@ -1352,7 +1379,7 @@ code {
 
 .fc-console table thead {
   font-family: var(--fx-mono), ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--text-muted);

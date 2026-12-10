@@ -11,7 +11,18 @@
   --brand: #ff6a1a;
   --brand-text: #8f3600;
   --mx: clamp(20px, 5vw, 120px);
-  --display: clamp(3.25rem, 6vw, 5.5rem);
+  /* Fase 3, Direction 1 scale (REDESIGN-WEB/03-tokens.md): sizes only;
+     max-one-mono-label-per-section is an editorial rule, not CSS. */
+  --display: clamp(56px, 7vw, 88px);
+  --type-h1: 44px;
+  --type-h2: 36px;
+  --type-lead: 18px;
+  --type-body: 16px;
+  --type-label: 12px;
+  --section-y: clamp(96px, 10vw, 128px);
+  --radius-control: 2px;
+  --radius-overlay: 4px;
+  --shadow-overlay: 0 8px 24px rgba(27, 29, 27, 0.12);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
   min-height: 100dvh;
@@ -29,7 +40,8 @@
   text-decoration: none;
 }
 
-.root .skipLink {
+.root .skipLink,
+.chrome .skipLink {
   position: fixed;
   top: 12px;
   left: 12px;
@@ -44,8 +56,9 @@
   transition: transform 160ms var(--ease);
 }
 
-.root .skipLink:focus-visible {
-  outline: 2px solid var(--brand);
+.root .skipLink:focus-visible,
+.chrome .skipLink:focus-visible {
+  outline: 2px solid var(--brand-text);
   outline-offset: 2px;
   transform: translateY(0);
 }
@@ -76,6 +89,7 @@
   --accent: #4fd486;
   --brand: #ff7a2f;
   --brand-text: #ffad7d;
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 
@@ -87,8 +101,10 @@
   border-color: rgba(240, 240, 235, 0.45);
 }
 
-.root :focus-visible {
-  outline: 2px solid var(--accent);
+/* Fase 3 (fix F-01): focus ring identical under .root and .chrome. */
+.root :focus-visible,
+.chrome :focus-visible {
+  outline: 2px solid var(--brand-text);
   outline-offset: 3px;
 }
 
@@ -235,8 +251,9 @@
 .label {
   display: block;
   font-family: var(--fx-mono), ui-monospace, monospace;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
+  font-size: var(--type-label, 0.75rem);
+  line-height: 16px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--ink-2);
 }
@@ -411,9 +428,9 @@
   gap: 2px;
   padding: 8px;
   border: 1px solid var(--rule);
-  border-radius: 16px;
+  border-radius: var(--radius-overlay, 4px);
   background: var(--panel);
-  box-shadow: 0 18px 50px color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: var(--shadow-overlay, 0 8px 24px rgba(27, 29, 27, 0.12));
 }
 
 .menuPanel a {
@@ -421,7 +438,7 @@
   min-height: 44px;
   align-items: center;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control, 2px);
   font-size: 0.875rem;
 }
 
@@ -462,17 +479,17 @@
 .display {
   margin-top: 22px;
   font-size: var(--display);
-  font-weight: 400;
-  line-height: 0.96;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .lead {
   max-width: 54ch;
   margin-top: 24px;
-  font-size: 1.0625rem;
-  line-height: 1.56;
+  font-size: var(--type-lead, 1.125rem);
+  line-height: 1.5;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -506,13 +523,20 @@
     transform 150ms var(--ease);
 }
 
-.root .btnPrimary {
+/* Fase 3 (fix F-01): primary CTA identical under .root and .chrome
+   (the public header renders under .chrome only). */
+.root .btnPrimary,
+.chrome .btnPrimary {
   background: var(--ink);
   color: var(--panel);
 }
 
 .btnPrimary:hover {
-  transform: translateY(-2px);
+  background: color-mix(in srgb, var(--ink) 88%, var(--panel));
+}
+
+.btnPrimary:active {
+  transform: translateY(1px);
 }
 
 .btnGhost {
@@ -521,7 +545,6 @@
 
 .btnGhost:hover {
   border-color: color-mix(in srgb, var(--ink) 40%, transparent);
-  transform: translateY(-1px);
 }
 
 .btnSmall {
@@ -595,7 +618,7 @@
 }
 
 .copyBtn:focus-visible {
-  outline: 2px solid var(--brand);
+  outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
 
@@ -946,18 +969,18 @@
 
 .h2 {
   margin-top: 18px;
-  font-size: clamp(2rem, 4vw, 3.5rem);
-  font-weight: 400;
-  line-height: 1.02;
-  letter-spacing: -0.03em;
+  font-size: clamp(28px, 3.5vw, var(--type-h2, 36px));
+  font-weight: 500;
+  line-height: 1.11;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 .sectionLead {
   max-width: 62ch;
   margin-top: 20px;
-  font-size: 1rem;
-  line-height: 1.6;
+  font-size: var(--type-body, 1rem);
+  line-height: 1.625;
   color: var(--ink-2);
   text-wrap: pretty;
 }
@@ -2520,6 +2543,10 @@
   color: var(--ink);
 }
 
+.root .roomDialog .btnPrimary:hover {
+  background: color-mix(in srgb, var(--panel) 88%, var(--ink));
+}
+
 .root .roomDialog .btnGhost {
   border-color: rgba(243, 243, 240, 0.24);
   color: var(--panel);
@@ -3169,13 +3196,13 @@
 .page :global(input[type="radio"]) {
   width: 24px;
   height: 24px;
-  accent-color: var(--brand);
+  accent-color: var(--brand-text);
 }
 
 .page :global(input:focus-visible),
 .page :global(textarea:focus-visible),
 .page :global(select:focus-visible) {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
 
@@ -3817,7 +3844,8 @@
     transform: none;
   }
 
-  .root .skipLink {
+  .root .skipLink,
+  .chrome .skipLink {
     transition: none;
   }
 

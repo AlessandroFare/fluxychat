@@ -22,9 +22,19 @@ export function ConsoleChrome({ children }: { children: React.ReactNode }) {
   if (pathname.startsWith("/onboarding")) {
     return (
       <div className="fc-console min-h-dvh bg-background text-foreground">
+        <a
+          href="#console-main"
+          className="sr-only z-50 rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+        >
+          Skip to content
+        </a>
         <Suspense fallback={null}>
           <QuickstartGate>
-            <ConsoleAuthGate>{children}</ConsoleAuthGate>
+            <ConsoleAuthGate>
+              <div id="console-main" tabIndex={-1}>
+                {children}
+              </div>
+            </ConsoleAuthGate>
           </QuickstartGate>
         </Suspense>
       </div>
@@ -33,6 +43,12 @@ export function ConsoleChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="fc-console min-h-dvh bg-background text-foreground">
+      <a
+        href="#console-main"
+        className="sr-only z-50 rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
       <Suspense fallback={null}>
         <ConsoleCommandPaletteProvider>
           <QuickstartGate>
@@ -45,12 +61,6 @@ export function ConsoleChrome({ children }: { children: React.ReactNode }) {
                   <ConsoleProjectChip />
                 </div>
                 <ConsoleSurfaceBanner pathname={pathname} />
-                <a
-                  href="#console-main"
-                  className="sr-only z-50 rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
-                >
-                  Skip to content
-                </a>
                 {/* div, not <main>: the root layout <main> is the single main landmark (axe landmark-no-duplicate-main) */}
                 <div
                   id="console-main"

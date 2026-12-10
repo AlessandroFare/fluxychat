@@ -14,7 +14,7 @@ export function Panel({ children, title, className, ...rest }: PanelProps) {
         className,
       )}
     >
-      {title ? <h2 className="mb-4 text-sm font-semibold text-foreground">{title}</h2> : null}
+      {title ? <h2 className="mb-4 text-lg leading-6 font-semibold text-foreground">{title}</h2> : null}
       {children}
     </div>
   );

@@ -14,7 +14,14 @@ export function MarketingShell({
 }) {
   return (
     <div className={`${styles.root} ${styles.themeable} ${cSans.variable} ${cMono.variable}`}>
-      <main className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6", styles.page, className)}>
+      <a className={styles.skipLink} href="#main-content">
+        Skip to content
+      </a>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6", styles.page, className)}
+      >
         {children}
       </main>
       <LandingFooter />

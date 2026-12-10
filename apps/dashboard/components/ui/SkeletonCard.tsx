@@ -7,7 +7,7 @@ export function SkeletonCard() {
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="rounded-lg border border-border bg-surface-card p-4 dark:border-[#1f2937] dark:bg-[#020617]"
+      className="rounded-sm border border-border bg-surface-card p-4"
     >
       <Skeleton aria-hidden className="mb-2 h-4 w-1/3" />
       <Skeleton aria-hidden className="mb-1.5 h-3 w-1/2" />

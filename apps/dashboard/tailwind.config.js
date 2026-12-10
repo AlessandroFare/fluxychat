@@ -76,7 +76,7 @@ const config = {
         lg: "2px",
         xl: "2px",
         "2xl": "4px",
-        "3xl": "6px",
+        "3xl": "2px",
         full: "9999px",
       },
       boxShadow: {
