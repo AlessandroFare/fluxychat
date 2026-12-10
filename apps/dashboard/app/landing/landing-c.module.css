@@ -5671,3 +5671,335 @@ main.whyPage h1.pageTitle {
     animation: none;
   }
 }
+
+/* Guides index and article pages only (Fase 4A): Fase 3 type tokens, 68ch
+   reading column, hairline rows for breadcrumb and related guides, code
+   scrolls inside its block only. Scoped so the shared .page* classes, the
+   index hero/table elsewhere and the console stay untouched. Guide texts,
+   links and code are unchanged: presentation only. */
+.guidesPage .pageEyebrow {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+.guidesPage .pageMeta {
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.guidesPage .pageLede {
+  margin-top: 20px;
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+main.guidesPage h1.pageTitle {
+  margin-top: 18px;
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.guideArticle {
+  max-width: 68ch;
+}
+
+.guideCrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+.guidesPage .guideCrumbLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+.guidesPage .guideCrumbLink:hover {
+  color: var(--ink);
+}
+
+.guidesPage .guideCrumbLink:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.guideCrumbSep {
+  color: var(--ink-2);
+}
+
+.guideKicker {
+  margin-top: 26px;
+}
+
+.guideStackblitz {
+  margin-top: 22px;
+}
+
+.guideBody {
+  margin-top: 44px;
+}
+
+.guideSection {
+  margin-top: 40px;
+}
+
+.guideSection:first-child {
+  margin-top: 0;
+}
+
+.guidesPage .guideSectionTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+.guidePara {
+  margin: 14px 0 0;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+  overflow-wrap: break-word;
+}
+
+.guidePara strong {
+  color: var(--ink);
+}
+
+.guideList {
+  margin: 14px 0 0;
+  padding-left: 1.4rem;
+  list-style: disc;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.guideList li + li {
+  margin-top: 8px;
+}
+
+.guideList li::marker {
+  color: var(--brand-text);
+}
+
+.guidesPage .guideCode {
+  margin: 18px 0 0;
+  padding: 16px;
+  overflow-x: auto;
+  white-space: pre;
+  overflow-wrap: normal;
+  max-width: 100%;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--ink);
+  font-family: var(--fx-mono), ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.guidesPage .guideCode code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.guideSectionLink {
+  margin: 14px 0 0;
+  font-size: var(--type-body);
+  line-height: 1.625;
+}
+
+.guidesPage .guideSectionLink a {
+  color: var(--brand-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+.guidesPage .guideSectionLink a:hover {
+  color: var(--ink);
+}
+
+.guidesPage .guideSectionLink a:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.guideRelated {
+  margin-top: 56px;
+  padding-top: 22px;
+  border-top: 1px solid var(--rule);
+}
+
+.guidesPage .guideRelatedTitle {
+  margin: 0;
+  font-size: var(--type-body);
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.guideRelatedList {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.guideRelatedItem {
+  border-bottom: 1px solid var(--rule);
+}
+
+.guidesPage .guideRelatedLink {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 2px;
+  font-size: var(--type-body);
+  line-height: 1.5;
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+  overflow-wrap: anywhere;
+}
+
+.guidesPage .guideRelatedLink:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.guidesPage .guideRelatedLink:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.guideCta {
+  margin-top: 56px;
+  padding: clamp(20px, 3vw, 28px);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.guidesPage .guideCtaTitle {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.guideCtaText {
+  margin: 10px 0 0;
+  max-width: 62ch;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.guideCtaActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.guideMeta {
+  margin-top: 36px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-family: var(--fx-mono), ui-monospace, monospace;
+  font-size: var(--type-label);
+  line-height: 1.6;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.guideMeta p {
+  margin: 0;
+}
+
+.guideMeta p + p {
+  margin-top: 6px;
+}
+
+.guidesPage .pageTable {
+  font-size: var(--type-body);
+  line-height: 1.5;
+}
+
+.guidesPage .pageTable th {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+@media (max-width: 640px) {
+  .guidesPage .pageTableWrap {
+    overflow-x: visible;
+  }
+
+  .guidesPage .pageTable {
+    min-width: 0;
+  }
+
+  .guidesPage .pageTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .guidesPage .pageTable tbody,
+  .guidesPage .pageTable tr,
+  .guidesPage .pageTable td {
+    display: block;
+    width: 100%;
+  }
+
+  .guidesPage .pageTable tr {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .guidesPage .pageTable td {
+    padding: 2px 0;
+    border-bottom: 0;
+  }
+
+  .guidesPage .pageTable td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--fx-mono), ui-monospace, monospace;
+    font-size: var(--type-label);
+    line-height: 1.33;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+
+  .guidesPage .pageTable td code {
+    overflow-wrap: anywhere;
+  }
+}

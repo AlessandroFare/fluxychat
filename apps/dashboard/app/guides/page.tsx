@@ -16,7 +16,7 @@ export const metadata = buildPageMetadata({
 
 export default function GuidesIndexPage() {
   return (
-    <MarketingShell className={styles.pageNarrow}>
+    <MarketingShell className={`${styles.pageNarrow} ${styles.guidesPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Guides / edge chat</span>
@@ -75,13 +75,13 @@ export default function GuidesIndexPage() {
               <tbody>
                 {ALL_GUIDES.map((guide) => (
                   <tr key={guide.href}>
-                    <td>
+                    <td data-label="Guide">
                       <Link href={guide.href}>{guide.label}</Link>
                     </td>
-                    <td>
+                    <td data-label="Path">
                       <code>{guide.href}</code>
                     </td>
-                    <td>
+                    <td data-label="Docs">
                       <a href={guideDocsHref(guide.href)}>Read on docs</a>
                     </td>
                   </tr>
