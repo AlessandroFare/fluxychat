@@ -3752,6 +3752,219 @@ main.trustPage h1.pageTitle {
   }
 }
 
+/* Legal pages only (Fase 4A): reading column at Fase 3 type tokens, hairline
+   rows and a real table for subprocessors. Scoped so the shared .page*
+   classes and the console stay untouched elsewhere. Texts are unchanged:
+   presentation only (type scale, columns, table, anchors, spacing). */
+.legalPage .legalBody {
+  max-width: 68ch;
+  font-size: var(--type-body);
+}
+
+main.legalPage h1.pageTitle {
+  margin-top: 0;
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.legalPage .legalMeta {
+  margin-top: 18px;
+  font-family: var(--fx-mono), ui-monospace, monospace;
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.04em;
+  color: var(--ink-2);
+}
+
+.legalPage .pageLede {
+  margin-top: 20px;
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.legalPage .legalText {
+  margin-top: 28px;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.legalPage .legalText p + p {
+  margin-top: 16px;
+}
+
+.legalPage .legalText strong,
+.legalPage .legalClauses strong {
+  color: var(--ink);
+}
+
+.legalPage a {
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.16em;
+}
+
+.legalPage a:hover {
+  color: var(--ink);
+}
+
+.legalPage a:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.legalPage .legalBody code {
+  padding: 2px 5px;
+  border: 1px solid var(--rule);
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--panel) 60%, transparent);
+  font-family: var(--fx-mono), ui-monospace, monospace;
+  font-size: max(0.82em, 12px);
+}
+
+.legalPage .pageH2 {
+  margin-top: 44px;
+  font-size: var(--type-h2);
+  line-height: 1.11;
+}
+
+.legalPage .legalClauses {
+  margin: 28px 0 0;
+  padding-left: 1.6rem;
+  list-style: decimal;
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+.legalPage .legalClauses li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.legalPage .legalClauses li:first-child {
+  border-top: 1px solid var(--rule);
+}
+
+.legalPage .legalClauses li::marker {
+  color: var(--brand-text);
+}
+
+.legalPage .legalRows {
+  margin: 20px 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.legalPage .legalRow {
+  display: grid;
+  grid-template-columns: minmax(170px, 240px) minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.legalPage .legalRow dt {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.legalPage .legalRow dd {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.625;
+}
+
+.legalPage .legalTable {
+  width: 100%;
+  margin-top: 32px;
+  border-collapse: collapse;
+  border-top: 1px solid var(--rule);
+  font-size: var(--type-body);
+  line-height: 1.625;
+}
+
+.legalPage .legalTable th {
+  padding: 10px 24px 10px 0;
+  border-bottom: 1px solid var(--rule);
+  font-family: var(--fx-mono), ui-monospace, monospace;
+  font-size: var(--type-label);
+  font-weight: 400;
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.legalPage .legalTable td {
+  padding: 14px 24px 14px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.legalPage .legalTable td:first-child {
+  width: 34%;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.legalPage .legalClosing {
+  margin-top: 36px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--type-body);
+  line-height: 1.625;
+  color: var(--ink-2);
+}
+
+@media (max-width: 640px) {
+  .legalPage .legalRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+
+  .legalPage .legalTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .legalPage .legalTable tbody,
+  .legalPage .legalTable tr,
+  .legalPage .legalTable td {
+    display: block;
+    width: 100%;
+  }
+
+  .legalPage .legalTable tr {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .legalPage .legalTable td {
+    padding: 2px 0;
+    border-bottom: 0;
+  }
+
+  .legalPage .legalTable td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--fx-mono), ui-monospace, monospace;
+    font-size: var(--type-label);
+    line-height: 1.33;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+  }
+}
+
 /* Features index and realtime only (Fase 4A): Fase 3 type tokens, hairline
    rows instead of identical cards, public realtime evidence. Scoped so the
    shared .page* classes and console stay untouched elsewhere. */
