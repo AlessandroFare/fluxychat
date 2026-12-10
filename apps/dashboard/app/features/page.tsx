@@ -462,21 +462,21 @@ const STATUS_COUNTS = FEATURE_ITEMS.reduce<Record<FeatureStatus, number>>(
 
 export default function FeaturesPage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.featuresPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Features / readiness</span>
           <h1 className={styles.pageTitle}>What runs today. At what level.</h1>
           <p className={styles.pageLede}>
             A hand-written capability list with an honest readiness label. Production means Worker
-            persistence, auth, tenancy, and tests, not a hosted SLA. Cards open the console surface
+            persistence, auth, tenancy, and tests, not a hosted SLA. Links open the console surface
             where one exists.
           </p>
           <div className={styles.pageActions}>
             <Link href={HOSTED_PATHS.getStarted} className={`${styles.btn} ${styles.btnPrimary}`}>
               Get started
             </Link>
-            <Link href="/pricing" className={`${styles.btn} ${styles.btnGhost}`}>
+            <Link href="/pricing" className={styles.textLink}>
               Pricing
             </Link>
           </div>
@@ -509,10 +509,10 @@ export default function FeaturesPage() {
           </div>
           <div className={styles.pageBody}>
             <p>{group.intro}</p>
-            <div className={styles.pageCards}>
+            <ul className={styles.featuresRows}>
               {group.items.map((item) => (
-                <div key={item.title} className={styles.pageCard}>
-                  <div className={styles.pageCardHead}>
+                <li key={item.title} className={styles.featuresRow}>
+                  <div className={styles.featuresRowHead}>
                     <h3>{item.title}</h3>
                     <span
                       className={styles.statusChip}
@@ -521,15 +521,15 @@ export default function FeaturesPage() {
                       {FEATURE_STATUS_LABEL[FEATURE_STATUS[item.title]]}
                     </span>
                   </div>
-                  <p>{item.description}</p>
+                  <p className={styles.featuresRowDesc}>{item.description}</p>
                   {item.href ? (
-                    <Link href={item.href} className={styles.pageCardLink}>
+                    <Link href={item.href} className={styles.featuresRowLink}>
                       {item.hrefLabel ?? "Open"}
                     </Link>
                   ) : null}
-                </div>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         </section>
       ))}
@@ -542,8 +542,8 @@ export default function FeaturesPage() {
         </div>
         <div className={styles.pageActions}>
           <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>Open the playground</Link>
-          <Link href="/why" className={`${styles.btn} ${styles.btnGhost}`}>Why FluxyChat</Link>
-          <Link href="/guides" className={`${styles.btn} ${styles.btnGhost}`}>Guides</Link>
+          <Link href="/why" className={styles.textLink}>Why FluxyChat</Link>
+          <Link href="/guides" className={styles.textLink}>Guides</Link>
         </div>
       </div>
     </MarketingShell>

@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
-import { ConsoleProjectRoomBar } from "../../components/console-project-room-bar";
+import styles from "../../landing/landing-c.module.css";
 import { cn } from "@/lib/utils";
 import { useShowcaseSession } from "@/components/showcase/use-showcase-session";
 import { InAppChatShowcase } from "@/components/showcase/in-app-chat-showcase";
@@ -31,27 +31,52 @@ export default function RealtimeFeaturesPage() {
 
   return (
     <ConsoleShell>
+      <div className={styles.featuresRealtimePage}>
       <ConsolePageHeader
         title="Realtime features"
         description="Live SDK demos for chat, streaming, location, collab, game, IoT, fleet, spatial, and omnichannel against your Worker demo room or guest session."
       />
 
-      <ConsoleProjectRoomBar
-        preferRoom
-        hint="Uses the Worker /demo/session guest room when not signed in; sign in and pick a project to exercise your own rooms."
-      />
+      <dl className={styles.featuresEvidence}>
+        <div className={styles.featuresEvidenceRow}>
+          <dt>Presence</dt>
+          <dd>
+            Presence counts update on the same room WebSocket, with no separate pub/sub service.
+            Rooms, presence, threads, and reactions ride one Durable Object.
+          </dd>
+        </div>
+        <div className={styles.featuresEvidenceRow}>
+          <dt>Seq resume</dt>
+          <dd>
+            On reconnect the client sends lastSeq and the server replays room_message_events with
+            seq greater than lastSeq.
+          </dd>
+        </div>
+        <div className={styles.featuresEvidenceRow}>
+          <dt>Offset replay</dt>
+          <dd>
+            Durable AI sessions use offset-based event replay. Sessions survive disconnect and
+            device switch; the offset is the contract, not ephemeral UI state.
+          </dd>
+        </div>
+      </dl>
+      <p className={styles.featuresEvidenceNote}>
+        Reconnect and history: the room socket reconnects and REST history merges.
+        Refresh-during-stream is not a published E2E guarantee.
+      </p>
 
-      <p className="mt-3 text-xs text-muted-foreground">
-        Same SDK as production. No-signup version:{" "}
-        <Link href="/demo" className="text-brand underline underline-offset-2">
-          Playground
+      <p className="mt-5 text-sm text-muted-foreground">
+        Same SDK as production. No sign-up needed for the guest demo room; the seeded stream UI is
+        in Labs.
+      </p>
+      <div className={styles.featuresDemoRow}>
+        <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
+          Open the playground
         </Link>
-        ; seeded stream UI in Labs:{" "}
-        <Link href="/stream/demo" className="text-brand underline underline-offset-2">
+        <Link href="/stream/demo" className={styles.textLink}>
           Stream studio
         </Link>
-        .
-      </p>
+      </div>
 
       <div
         role="tablist"
@@ -78,7 +103,7 @@ export default function RealtimeFeaturesPage() {
             tabIndex={tab === item.id ? 0 : -1}
             onClick={() => setTab(item.id)}
             className={cn(
-              "-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+              "-mb-px min-h-11 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-text)] focus-visible:ring-offset-2",
               tab === item.id
                 ? "border-[var(--fluxy-cta-color)] text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",
@@ -109,6 +134,7 @@ export default function RealtimeFeaturesPage() {
         {tab === "spatial" ? <VerticalRealtimeShowcase featureId="spatial" session={session} /> : null}
         {tab === "edu-live" ? <VerticalRealtimeShowcase featureId="edu-live" session={session} /> : null}
         {tab === "omnichannel" ? <VerticalRealtimeShowcase featureId="omnichannel" session={session} /> : null}
+      </div>
       </div>
     </ConsoleShell>
   );
