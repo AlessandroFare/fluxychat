@@ -50,6 +50,8 @@ export interface UseChatOptions {
   /** Default `on` — Pusher-style cache replay on connect (Portal C-7). */
   e2eKey?: string;
   e2eAutoFetch?: boolean;
+  /** Confidential E2EE client bound to this room (fail-closed seal/open). */
+  confidential?: import("./confidential-room").ConfidentialRoomClient;
   /** Overlapping agent invoke strategy (Portal B-4). Default debounce 300ms. */
   concurrency?: import("./concurrency").ConcurrencyConfig;
   /** Yjs message-list merge on history load (default on). */
@@ -82,6 +84,7 @@ export function useChat({
   wsCache = "on",
   e2eKey,
   e2eAutoFetch,
+  confidential,
   concurrency = { strategy: "debounce", debounceMs: 300 },
   crdtMessageList = true,
   onAnyEvent,
@@ -135,6 +138,7 @@ export function useChat({
         wsCache,
         e2eKey,
         e2eAutoFetch,
+        confidential,
         crdtMessageList,
         concurrency: concurrencyRef.current,
         onAnyEvent: (event) => onAnyEventRef.current?.(event),
@@ -161,6 +165,7 @@ export function useChat({
     wsCache,
     e2eKey,
     e2eAutoFetch,
+    confidential,
     crdtMessageList,
     autoConnect,
   ]);

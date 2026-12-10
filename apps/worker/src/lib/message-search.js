@@ -1,4 +1,5 @@
 import { canAccessRoom } from "./room-access.js";
+import { getRoomEncryptionMode } from "./confidential-rooms.js";
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
@@ -65,59 +66,92 @@ export async function searchMessages(env, input) {
     }
   }
 
-  const params = [];
-  let sql = `
+  // Confidential rooms never surface in global search (their FTS rows are
+  // excluded by migration 0270; this filter also covers pre-0270 indexed
+  // rows and any cache drift). The filter needs rooms.encryption_mode, so
+  // a pre-0269 database retries the same query without it (fail-open).
+  // A room-targeted search may still return metadata rows for members of
+  // that room, but with ciphertext content/snippet blanked below.
+  const runQuery = async (excludeConfidential) => {
+    const params = [];
+    let sql = `
     SELECT m.id, m.room_id, m.user_id, m.content, m.created_at,
       snippet(messages_fts, 0, '[[', ']]', '…', 24) AS snippet
     FROM messages_fts
     JOIN messages m ON m.id = messages_fts.rowid
   `;
+    if (excludeConfidential) {
+      sql += `
+      JOIN rooms rmode ON rmode.id = m.room_id AND rmode.project_id = m.project_id
+    `;
+    }
+    const modeFilter = excludeConfidential
+      ? " AND (rmode.encryption_mode IS NULL OR rmode.encryption_mode <> 'confidential')"
+      : "";
 
-  if (input.roomId) {
-    sql += `
+    if (input.roomId) {
+      sql += `
       WHERE messages_fts MATCH ?
         AND m.project_id = ?
         AND m.room_id = ?
         AND m.deleted_at IS NULL
     `;
-    params.push(q, input.projectId, input.roomId);
-  } else if (isProjectWideSearchRole(input.roles)) {
-    sql += `
+      params.push(q, input.projectId, input.roomId);
+    } else if (isProjectWideSearchRole(input.roles)) {
+      sql += `
       WHERE messages_fts MATCH ?
         AND m.project_id = ?
         AND m.deleted_at IS NULL
     `;
-    params.push(q, input.projectId);
-  } else {
-    sql += `
+      sql += modeFilter;
+      params.push(q, input.projectId);
+    } else {
+      sql += `
       JOIN room_members rm ON rm.room_id = m.room_id AND rm.user_id = ?
       WHERE messages_fts MATCH ?
         AND m.project_id = ?
         AND m.deleted_at IS NULL
     `;
-    params.push(input.userId, q, input.projectId);
+      sql += modeFilter;
+      params.push(input.userId, q, input.projectId);
+    }
+
+    if (input.from) {
+      sql += " AND m.created_at >= ?";
+      params.push(input.from);
+    }
+    if (input.to) {
+      sql += " AND m.created_at < ?";
+      params.push(input.to);
+    }
+
+    sql += " ORDER BY m.created_at DESC LIMIT ?";
+    params.push(limit);
+
+    return env.DB.prepare(sql).bind(...params).all();
+  };
+
+  let rows;
+  try {
+    rows = await runQuery(!input.roomId);
+  } catch (err) {
+    if (input.roomId || !String(err?.message || err || "").includes("encryption_mode")) throw err;
+    rows = await runQuery(false);
   }
 
-  if (input.from) {
-    sql += " AND m.created_at >= ?";
-    params.push(input.from);
-  }
-  if (input.to) {
-    sql += " AND m.created_at < ?";
-    params.push(input.to);
+  let roomIsConfidential = false;
+  if (input.roomId) {
+    const { found, mode } = await getRoomEncryptionMode(env, input.projectId, input.roomId);
+    roomIsConfidential = found && mode === "confidential";
   }
 
-  sql += " ORDER BY m.created_at DESC LIMIT ?";
-  params.push(limit);
-
-  const rows = await env.DB.prepare(sql).bind(...params).all();
   const results = (rows.results || []).map((row) => ({
     id: row.id,
     roomId: row.room_id,
     userId: row.user_id,
-    content: row.content,
+    content: roomIsConfidential ? "" : row.content,
     createdAt: row.created_at,
-    snippet: row.snippet || row.content,
+    snippet: roomIsConfidential ? "" : row.snippet || row.content,
   }));
 
   return { ok: true, results, query: q };

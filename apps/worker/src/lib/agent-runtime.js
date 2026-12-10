@@ -49,6 +49,7 @@ import {
   validateMessageContent,
 } from "./message-validation.js";
 import { safeSchedulePostMessageAutomations } from "./post-message-automations-safe.js";
+import { CONFIDENTIAL_ROOM_ERROR, isRoomConfidential } from "./confidential-rooms.js";
 import { isHumanHandoffActive } from "./room-handoff.js";
 import {
   evaluateTwoKeyTurn,
@@ -505,6 +506,18 @@ export async function invokeMentionedAgents(
     return;
   }
 
+  // Confidential rooms: agents never enter (content is client ciphertext).
+  // Refused here, before budget holds, history reads and any LLM call.
+  if (await isRoomConfidential(env, projectId, roomId)) {
+    logInfo("agent.invoke_blocked_confidential_room", { projectId, roomId });
+    await announceRoomEvent(env, roomId, {
+      type: CONFIDENTIAL_ROOM_ERROR,
+      reason: CONFIDENTIAL_ROOM_ERROR,
+      roomId,
+    }, projectId);
+    return;
+  }
+
   // F2 hard circuit breaker: reject BEFORE any LLM call when the room's
   // monthly agent-token budget is exhausted. This is the single choke point
   // every mention-driven invocation passes through.
@@ -885,6 +898,28 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
     typeof requestedRunId === "string" && requestedRunId.trim()
       ? requestedRunId.trim().slice(0, 128)
       : crypto.randomUUID();
+  // Confidential-room backstop (design section 2): this is the single point
+  // every run funnels through (mention inline fallback, HTTP invoke
+  // fallback, Agent DO room runs, nested run_agent children), so the typed
+  // refusal lands before any context read or LLM call on every path. Entry
+  // routes answer 403 earlier; this keeps scheduled/direct callers honest.
+  if (roomId && projectId && (await isRoomConfidential(env, projectId, roomId))) {
+    logInfo("agent.run_blocked_confidential_room", { projectId, roomId, agentId: agentRow?.id, runId });
+    return {
+      runId,
+      status: "failed",
+      content: null,
+      latencyMs: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      estimatedCost: 0,
+      toolCalls: [],
+      contextFetched: 0,
+      iterations: 0,
+      error: CONFIDENTIAL_ROOM_ERROR,
+      reason: CONFIDENTIAL_ROOM_ERROR,
+    };
+  }
   // AG-UI surface (Phase 2): client tools, resume entries and interrupt mode.
   // Null for every WebSocket-driven run, so the primary protocol is unchanged.
   const agUiContext = agUi && typeof agUi === "object" ? agUi : null;

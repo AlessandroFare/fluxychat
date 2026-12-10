@@ -37,6 +37,11 @@ import type { FluxyFeed, FluxyFeedMessage, FluxyFeedMessageMetadata } from "./ro
 import { FLUXY_SDK_VERSION } from "./version";
 import { stampMessageText } from "./message-with";
 import { parseReactionSummary } from "./reaction-summary";
+import {
+  normalizeConfidentialDevices,
+  normalizeConfidentialWraps,
+  type ConfidentialWrapRecord,
+} from "./confidential-room";
 
 export interface FluxyMessageVersion {
   serial: string;
@@ -218,6 +223,8 @@ export interface FluxyChatRoom {
   name: string;
   created_at: string;
   unreadCount?: number;
+  /** Room encryption mode when the server exposes it: `none` | `server-envelope` | `confidential`. */
+  encryptionMode?: string;
 }
 
 /** Catch-up metadata from `GET /rooms/:id/unread` (jump-to-first-unread UX). */
@@ -2248,6 +2255,116 @@ export class FluxyChatClient {
     return res.json() as Promise<{ e2eEnabled: boolean; e2eKey?: string }>;
   }
 
+  /** Room info panel (`GET /rooms/:id/info`); `encryptionMode` is set only when the server exposes it. */
+  async getRoomInfo(
+    roomId: string,
+  ): Promise<{ id: string; name: string; type: string; encryptionMode?: string; e2eEnabled: boolean } | null> {
+    this.requireToken();
+    const trimmedRoomId = roomId.trim();
+    if (!trimmedRoomId) return null;
+    const res = await this.request(
+      new URL(`/rooms/${encodeURIComponent(trimmedRoomId)}/info`, this.baseUrl).toString(),
+      { headers: this.authHeaders() },
+    );
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => ({}))) as {
+      room?: {
+        id?: string;
+        name?: string | null;
+        type?: string;
+        encryptionMode?: string;
+        encryption_mode?: string;
+        e2eEnabled?: boolean;
+      };
+    };
+    const room = body.room;
+    if (!room?.id) return null;
+    const explicitMode = room.encryptionMode ?? room.encryption_mode;
+    return {
+      id: room.id,
+      name: room.name ?? room.id,
+      type: room.type ?? "group",
+      e2eEnabled: room.e2eEnabled === true,
+      encryptionMode: explicitMode ?? (room.e2eEnabled === true ? "server-envelope" : undefined),
+    };
+  }
+
+  private confidentialHttpError(message: string, status: number): Error {
+    const error = new Error(`${message}: ${status}`) as Error & { status: number };
+    error.status = status;
+    return error;
+  }
+
+  /** Upsert the caller's confidential device keys for a room (`POST .../confidential/devices`). */
+  async registerConfidentialDevice(
+    roomId: string,
+    body: { deviceId: string; signPublicKeySpki: string; wrapPublicKeySpki: string },
+  ): Promise<unknown> {
+    this.requireToken("registerConfidentialDevice requires JWT token");
+    const url = new URL(`/rooms/${encodeURIComponent(roomId.trim())}/confidential/devices`, this.baseUrl);
+    const res = await this.request(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...this.authHeaders() },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw this.confidentialHttpError("registerConfidentialDevice", res.status);
+    return res.json().catch(() => ({}));
+  }
+
+  /** Member confidential devices (`GET .../confidential/devices`). */
+  async listConfidentialDevices(roomId: string): Promise<
+    Array<{ userId: string; deviceId: string; signPublicKeySpki: string; wrapPublicKeySpki: string }>
+  > {
+    this.requireToken("listConfidentialDevices requires JWT token");
+    const url = new URL(`/rooms/${encodeURIComponent(roomId.trim())}/confidential/devices`, this.baseUrl);
+    const res = await this.request(url.toString(), { headers: this.authHeaders() });
+    if (!res.ok) throw this.confidentialHttpError("listConfidentialDevices", res.status);
+    const body = await res.json().catch(() => ({}));
+    return normalizeConfidentialDevices(body);
+  }
+
+  /** Publish a confidential epoch and its wraps (`POST .../confidential/epochs`; 409 on rollback). */
+  async publishConfidentialEpoch(
+    roomId: string,
+    body: {
+      epoch: number;
+      wraps: Array<{ userId: string; deviceId: string; recipientFingerprint: string; envelope: unknown }>;
+    },
+  ): Promise<unknown> {
+    this.requireToken("publishConfidentialEpoch requires JWT token");
+    const url = new URL(`/rooms/${encodeURIComponent(roomId.trim())}/confidential/epochs`, this.baseUrl);
+    const res = await this.request(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...this.authHeaders() },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw this.confidentialHttpError("publishConfidentialEpoch", res.status);
+    return res.json().catch(() => ({}));
+  }
+
+  /** Latest published confidential epoch (`GET .../confidential/epochs/latest`). */
+  async getLatestConfidentialEpoch(roomId: string): Promise<number | null> {
+    this.requireToken("getLatestConfidentialEpoch requires JWT token");
+    const url = new URL(`/rooms/${encodeURIComponent(roomId.trim())}/confidential/epochs/latest`, this.baseUrl);
+    const res = await this.request(url.toString(), { headers: this.authHeaders() });
+    if (!res.ok) throw this.confidentialHttpError("getLatestConfidentialEpoch", res.status);
+    const body = (await res.json().catch(() => ({}))) as { epoch?: number | null };
+    return typeof body.epoch === "number" ? body.epoch : null;
+  }
+
+  /** Epoch wraps addressed to the caller only (`GET .../confidential/epochs/:epoch/wraps`). */
+  async getConfidentialWraps(roomId: string, epoch: number): Promise<ConfidentialWrapRecord[]> {
+    this.requireToken("getConfidentialWraps requires JWT token");
+    const url = new URL(
+      `/rooms/${encodeURIComponent(roomId.trim())}/confidential/epochs/${encodeURIComponent(String(epoch))}/wraps`,
+      this.baseUrl,
+    );
+    const res = await this.request(url.toString(), { headers: this.authHeaders() });
+    if (!res.ok) throw this.confidentialHttpError("getConfidentialWraps", res.status);
+    const body = await res.json().catch(() => ({}));
+    return normalizeConfidentialWraps(body);
+  }
+
   /** Alias for {@link fetchMessages} â€” chronological room history via REST. */
   fetchRoomHistory(
     roomId: string,
@@ -2264,7 +2381,12 @@ export class FluxyChatClient {
     });
     if (!res.ok) throw new Error(`Failed to load rooms: ${res.status}`);
     const body = await res.json();
-    return body.rooms ?? [];
+    const rooms = (body.rooms ?? []) as Array<FluxyChatRoom & { encryption_mode?: string }>;
+    // Only surface encryptionMode when the server sent it (either casing).
+    return rooms.map((room) => {
+      const mode = room.encryptionMode ?? room.encryption_mode;
+      return mode ? { ...room, encryptionMode: mode } : room;
+    });
   }
 
   /** CP-063: Open or resolve a DM thread (web → D1 room; external → adapter). */
@@ -6189,6 +6311,8 @@ export class FluxyChatClient {
     type: string;
     id?: string;
     members?: { userId: string; role: string }[];
+    /** `confidential` creates an E2EE room (feature-flagged server-side, 403 when off). */
+    encryptionMode?: string;
   }): Promise<FluxyChatRoom> {
     this.requireToken("createRoom requires JWT token");
     const res = await this.request(new URL("/rooms", this.baseUrl).toString(), {
@@ -6196,7 +6320,7 @@ export class FluxyChatClient {
       headers: { "Content-Type": "application/json", ...this.authHeaders() },
       body: JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(`Failed to create room: ${res.status}`);
+    if (!res.ok) throw this.confidentialHttpError("Failed to create room", res.status);
     const data = await res.json();
     return data.room;
   }

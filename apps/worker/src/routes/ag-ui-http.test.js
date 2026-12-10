@@ -425,6 +425,28 @@ describe("ag-ui dispatch", () => {
     expect(h.db.prepare.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO agent_runs"))).toBe(true);
   });
 
+  it("POST /ag-ui/run into a confidential room is 403 confidential_room and never invokes", async () => {
+    const onInvoke = vi.fn();
+    const onSse = vi.fn();
+    const res = await dispatchAgUiRoutes(
+      request("/ag-ui/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: runInput(),
+      }),
+      new URL("https://api.example.com/ag-ui/run"),
+      deps({
+        room: { id: "room_1", encryption_mode: "confidential", e2e_enabled: 0 },
+        onInvoke,
+        onSse,
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "confidential_room" });
+    expect(onInvoke).not.toHaveBeenCalled();
+    expect(onSse).not.toHaveBeenCalled();
+  });
+
   it("POST /ag-ui/run with a read-only JWT is 403 readonly_connection and never invokes", async () => {
     const onInvoke = vi.fn();
     const res = await dispatchAgUiRoutes(

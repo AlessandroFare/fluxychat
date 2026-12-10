@@ -1,5 +1,6 @@
 import { canAccessRoom, scopedRoomId } from "./room-access.js";
 import { publishMcpRoomMessage } from "./mcp-room-message.js";
+import { CONFIDENTIAL_ROOM_ERROR, isRoomConfidential } from "./confidential-rooms.js";
 import { isReadOnlyAuth } from "./jwt-auth.js";
 import { checkAndConsumeRateLimit } from "./rate-limit.js";
 import { messageVisibilitySql } from "./message-visibility.js";
@@ -497,6 +498,11 @@ async function toolGetRoomMessages(args, { env, auth }) {
     return { content: [{ type: "text", text: "Error: forbidden" }], isError: true };
   }
 
+  // Confidential rooms hold client ciphertext only: no content via MCP.
+  if (await isRoomConfidential(env, auth.projectId, roomId)) {
+    return { content: [{ type: "text", text: `Error: ${CONFIDENTIAL_ROOM_ERROR}` }], isError: true };
+  }
+
   const limit = Math.min(Math.max(Number(args?.limit) || 50, 1), 200);
   const vis = messageVisibilitySql(auth.userId);
 
@@ -544,6 +550,11 @@ async function toolSendMessage(args, { env, auth, logError }) {
 
   const scopeError = tokenScopeError(auth, roomId);
   if (scopeError) return scopeError;
+
+  // Confidential rooms hold client ciphertext only: MCP cannot send there.
+  if (await isRoomConfidential(env, auth.projectId, roomId)) {
+    return { content: [{ type: "text", text: `Error: ${CONFIDENTIAL_ROOM_ERROR}` }], isError: true };
+  }
 
   const toolRate = await checkAndConsumeRateLimit(env, {
     key: `mcp-msg:${auth.projectId}:${auth.userId}:${roomId}`,
@@ -614,6 +625,12 @@ async function toolSearchChat(args, { env, auth }) {
       };
     }
     roomId = scoped;
+  }
+
+  // Room-targeted search in a confidential room would only surface
+  // ciphertext; refuse explicitly instead of returning envelope strings.
+  if (roomId && (await isRoomConfidential(env, auth.projectId, roomId))) {
+    return { content: [{ type: "text", text: `Error: ${CONFIDENTIAL_ROOM_ERROR}` }], isError: true };
   }
 
   const { searchMessages } = await import("./message-search.js");

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Info, Loader2, Pin, Shield, Users, X } from "lucide-react";
+import { Info, Loader2, Lock, Pin, Shield, Users, X } from "lucide-react";
 import { Badge } from "~/components/ui/badge";
 import { formatDateTime } from "@/lib/format-datetime";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -103,6 +103,11 @@ export function RoomInfoPanel({
                 {data.room.e2eEnabled ? (
                   <Badge variant="secondary" className="gap-1">
                     <Shield className="size-3" /> E2E
+                  </Badge>
+                ) : null}
+                {(data.room.encryptionMode ?? data.room.encryption_mode) === "confidential" ? (
+                  <Badge variant="secondary" className="gap-1">
+                    <Lock className="size-3" /> Confidential
                   </Badge>
                 ) : null}
                 {data.live ? (

@@ -1125,6 +1125,20 @@ export {
   type StartFluxyRoomSessionOptions,
 } from "./room-session";
 
+export {
+  ConfidentialRoomClient,
+  ConfidentialRoomError,
+  createConfidentialRoom,
+  loadOrCreateConfidentialSeed,
+  isConfidentialMessageEnvelope,
+  CONFIDENTIAL_SEED_STORAGE_KEY,
+  type ConfidentialRoomClientOptions,
+  type ConfidentialRoomHttp,
+  type ConfidentialDeviceRecord,
+  type ConfidentialWrapRecord,
+  type ConfidentialRoomErrorCode,
+} from "./confidential-room";
+
 export { useFluxyRoomStore, useFluxyRoomStoreState, INERT_FLUXY_ROOM_SNAPSHOT } from "./use-fluxy-room-store";
 
 export {

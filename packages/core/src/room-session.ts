@@ -59,6 +59,10 @@ import {
   encryptRoomContent,
   isRoomContentEnvelope,
 } from "./room-e2e";
+import type { ConfidentialRoomClient } from "./confidential-room";
+
+/** Shown instead of plaintext when a confidential message cannot be verified. */
+const CONFIDENTIAL_UNREADABLE_CONTENT = "[Encrypted message could not be verified]";
 import { scheduleSessionTokenRefresh } from "./session-token-refresh";
 import { createOfflineSyncController, type OfflineSyncController } from "./offline-sync";
 import {
@@ -96,6 +100,13 @@ export interface StartFluxyRoomSessionOptions {
   e2eKey?: string;
   /** When true, fetch GET /rooms/:id/e2e-key on session start if e2eKey is unset. */
   e2eAutoFetch?: boolean;
+  /**
+   * Confidential E2EE client bound to this room. When passed, sends are
+   * sealed and arrivals opened fail-closed (non-envelope or unverifiable
+   * content renders as an error placeholder, never plaintext). A room-info
+   * response that positively reports a non-confidential mode disables it.
+   */
+  confidential?: ConfidentialRoomClient;
   /** When true, fetch GET /rooms/:id/messages/crdt-snapshot and merge Yjs message-list on history load. */
   crdtMessageList?: boolean;
   /** NW-100: queue sends in IndexedDB outbox when offline; flush on reconnect. Default true. */
@@ -140,6 +151,7 @@ export function startFluxyRoomSession(
     wsCache: wsCacheOption,
     e2eKey: e2eKeyOption,
     e2eAutoFetch = false,
+    confidential: confidentialOption,
     concurrency,
     crdtMessageList = true,
     offlineFirst = true,
@@ -205,7 +217,50 @@ export function startFluxyRoomSession(
     return Boolean(client?.isAuthenticated());
   }
 
+  const confidentialRef = confidentialOption ?? null;
+  let confidentialDisabled = false;
+  let confidentialInitError: unknown = null;
+  let confidentialReady: Promise<void> | null = null;
+
+  const confidentialActive = (): boolean => Boolean(confidentialRef && !confidentialDisabled);
+
+  if (confidentialRef) {
+    confidentialReady = (async () => {
+      try {
+        await confidentialRef.registerDevice();
+        await confidentialRef.joinExisting();
+      } catch (error) {
+        confidentialInitError = error;
+        patchConnection({
+          connectionError: error instanceof Error ? error : new Error(String(error)),
+        });
+      }
+    })();
+    // A positive non-confidential room mode turns the branch off; unknown
+    // (endpoint absent or no mode field) keeps the explicitly passed client.
+    if (client?.getRoomInfo && client.isAuthenticated()) {
+      void client
+        .getRoomInfo(trimmedRoomId)
+        .then((info) => {
+          if (info?.encryptionMode && info.encryptionMode !== "confidential") {
+            confidentialDisabled = true;
+          }
+        })
+        .catch(() => {});
+    }
+  }
+
+  async function decryptConfidentialForDisplay(content: string): Promise<string> {
+    if (!confidentialRef) return content;
+    try {
+      return await confidentialRef.open(content);
+    } catch {
+      return CONFIDENTIAL_UNREADABLE_CONTENT;
+    }
+  }
+
   async function maybeDecryptContent(content: string): Promise<string> {
+    if (confidentialActive()) return decryptConfidentialForDisplay(content);
     if (!e2eKeyRef || !isRoomContentEnvelope(content)) return content;
     try {
       return await decryptRoomContent(content, e2eKeyRef);
@@ -214,7 +269,27 @@ export function startFluxyRoomSession(
     }
   }
 
-  async function maybeEncryptContent(content: string): Promise<string> {
+  async function decryptMessagesForDisplay<T extends { content?: string }>(list: T[]): Promise<T[]> {
+    if (!confidentialActive() && !e2eKeyRef) return list;
+    return Promise.all(
+      list.map(async (m) => ({ ...m, content: await maybeDecryptContent(m.content ?? "") })),
+    );
+  }
+
+  async function maybeEncryptContent(content: string, clientMessageId?: string): Promise<string> {
+    if (confidentialActive() && confidentialRef) {
+      if (confidentialReady) await confidentialReady;
+      if (confidentialInitError) {
+        // One fresh join attempt per send: a member may have rotated since.
+        try {
+          await confidentialRef.joinExisting();
+          confidentialInitError = null;
+        } catch {
+          throw confidentialInitError;
+        }
+      }
+      return confidentialRef.sealContent(content, clientMessageId ?? createClientMessageId());
+    }
     if (!e2eKeyRef) return content;
     return encryptRoomContent(content, e2eKeyRef);
   }
@@ -407,7 +482,9 @@ export function startFluxyRoomSession(
         scheduleMarkLatest();
       };
       const rawContent = data.content ?? "";
-      if (!e2eKeyRef || !isRoomContentEnvelope(rawContent)) {
+      if (confidentialActive()) {
+        void maybeDecryptContent(rawContent).then(ingestInboundMessage);
+      } else if (!e2eKeyRef || !isRoomContentEnvelope(rawContent)) {
         ingestInboundMessage(rawContent);
       } else {
         void maybeDecryptContent(rawContent).then(ingestInboundMessage);
@@ -890,8 +967,9 @@ export function startFluxyRoomSession(
     const tick = async () => {
       if (!active || !client) return;
       try {
-        const next = await client.fetchMessages(trimmedRoomId, { limit: historyLimit });
+        const nextRaw = await client.fetchMessages(trimmedRoomId, { limit: historyLimit });
         if (active) {
+          const next = await decryptMessagesForDisplay(nextRaw);
           const withYjs = crdtMessageList
             ? mergeRestHistoryWithYjsDoc(next, getRoomMessageCrdtDoc(trimmedRoomId))
             : next;
@@ -961,11 +1039,33 @@ export function startFluxyRoomSession(
     if (!client || !trimmedRoomId) return;
 
     void (async () => {
-      const outboundContent = await maybeEncryptContent(content);
       const clientMessageId = existingClientMessageId?.trim() || createClientMessageId();
       const displayContent = options?.templateId
         ? content || `[template:${options.templateId}]`
         : content;
+      let outboundContent: string;
+      try {
+        outboundContent = await maybeEncryptContent(content, clientMessageId);
+      } catch (err) {
+        // Fail-closed: sealing failed (e.g. no confidential key), send nothing.
+        const failedOptimistic = createOptimisticMessage({
+          roomId: trimmedRoomId,
+          userId: client.userId,
+          content: displayContent,
+          clientMessageId,
+          parentId: replyTo ?? null,
+          quotedMessageId: options?.quotedMessageId ?? null,
+          attachments,
+        });
+        setState((s) => ({
+          messages: markMessageDeliveryFailed(
+            sortMessagesChronological([...s.messages, failedOptimistic]),
+            clientMessageId,
+            err instanceof Error ? err.message : "encrypt_failed",
+          ),
+        }));
+        return;
+      }
       const optimistic = createOptimisticMessage({
         roomId: trimmedRoomId,
         userId: client.userId,
@@ -1113,7 +1213,8 @@ export function startFluxyRoomSession(
     if (!client || !trimmedRoomId) return;
     try {
       const initial = await client.fetchMessages(trimmedRoomId, { limit: historyLimit });
-      const merged = await mergeHistoryWithYjs(initial);
+      const decrypted = await decryptMessagesForDisplay(initial);
+      const merged = await mergeHistoryWithYjs(decrypted);
       setState((s) => ({
         messages: mergeHistoryWithPendingDelivery(s.messages, merged),
         hasMore: initial.length >= historyLimit,
@@ -1134,10 +1235,11 @@ export function startFluxyRoomSession(
 
     setState({ isLoadingMore: true });
     try {
-      const older = await client.fetchMessages(trimmedRoomId, {
+      const olderRaw = await client.fetchMessages(trimmedRoomId, {
         limit: historyLimit,
         before: oldest.createdAt,
       });
+      const older = await decryptMessagesForDisplay(olderRaw);
       setState((prev) => ({
         messages: mergeMessagesChronological(prev.messages, older),
         hasMore: older.length >= historyLimit,

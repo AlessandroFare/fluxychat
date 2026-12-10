@@ -83,6 +83,11 @@
       "import": "./dist/confidential-crypto.js",
       "default": "./dist/confidential-crypto.js"
     },
+    "./confidential-room": {
+      "types": "./dist/confidential-room.d.ts",
+      "import": "./dist/confidential-room.js",
+      "default": "./dist/confidential-room.js"
+    },
     "./streaming-edit-batcher": {
       "types": "./dist/streaming-edit-batcher.d.ts",
       "import": "./dist/streaming-edit-batcher.js",

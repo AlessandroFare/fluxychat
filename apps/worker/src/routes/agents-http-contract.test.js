@@ -32,7 +32,7 @@ function agentRow() {
   };
 }
 
-function agentDb({ handoff = false, missingAgent = false, disabled = false } = {}) {
+function agentDb({ handoff = false, missingAgent = false, disabled = false, confidential = false } = {}) {
   return {
     prepare(sql) {
       const text = String(sql);
@@ -40,6 +40,9 @@ function agentDb({ handoff = false, missingAgent = false, disabled = false } = {
         bind() {
           return {
             first: async () => {
+              if (text.includes("encryption_mode")) {
+                return { encryption_mode: confidential ? "confidential" : "none", e2e_enabled: 0 };
+              }
               if (text.includes("FROM room_handoffs")) return handoff ? { ok: 1 } : null;
               if (text.includes("disabled FROM bots")) {
                 return missingAgent ? null : { id: "bot-1", disabled: disabled ? 1 : 0 };
@@ -500,6 +503,28 @@ describe("agent HTTP — kill-switch (Trust OS-lite)", () => {
     const req = jsonReq("/agents/bot-1/kill-switch", { method: "PUT", body: { disabled: true } });
     const res = await dispatchAgentsRoutes(req, new URL(req.url), createAuthMatrixDeps());
     expect(res.status).toBe(401);
+  });
+});
+
+describe("agent HTTP — confidential rooms", () => {
+  it("POST /agents/:id/invoke into a confidential room is 403 confidential_room and never runs", async () => {
+    const executeAgentRun = vi.fn(async () => ({ status: "completed" }));
+    const checkAndConsumeProjectQuota = vi.fn(async () => ({ allowed: true }));
+    const req = jsonReq("/agents/bot-1/invoke", {
+      method: "POST",
+      body: { roomId: "room-1", content: "hi" },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ db: agentDb({ confidential: true }), executeAgentRun, checkAndConsumeProjectQuota }),
+    );
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBe("confidential_room");
+    expect(body.roomId).toBe("room-1");
+    expect(executeAgentRun).not.toHaveBeenCalled();
+    expect(checkAndConsumeProjectQuota).not.toHaveBeenCalled();
   });
 });
 

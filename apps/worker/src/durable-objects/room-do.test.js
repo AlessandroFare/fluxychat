@@ -1509,3 +1509,124 @@ describe("RoomDurableObject message handlers", () => {
     expect(roomDo.occupancyPresenceUserIds()).toEqual(["user_bob"]);
   });
 });
+
+describe("RoomDurableObject confidential send gate", () => {
+  function confidentialDb({ mode = "confidential", latestEpoch = 2 } = {}) {
+    const inserts = [];
+    return {
+      inserts,
+      prepare(sql) {
+        return {
+          bind(...args) {
+            return {
+              run: async () => {
+                if (sql.includes("INSERT INTO messages")) inserts.push({ sql, args });
+                return { meta: { last_row_id: 99, changes: 1 } };
+              },
+              first: async () => {
+                if (sql.includes("encryption_mode")) {
+                  return { encryption_mode: mode, e2e_enabled: 0 };
+                }
+                if (sql.includes("MAX(epoch)")) return { epoch: latestEpoch };
+                return null;
+              },
+              all: async () => ({ results: [] }),
+            };
+          },
+        };
+      },
+      batch: async () => [],
+    };
+  }
+
+  function envelope(overrides = {}) {
+    return JSON.stringify({
+      e2e: 2,
+      v: 1,
+      suite: "AES-256-GCM/HKDF-SHA256",
+      roomId,
+      epoch: 2,
+      deviceId: "device-1",
+      clientMessageId: "msg-conf-1",
+      iv: "AAAAAAAAAAAAAAAA",
+      c: "Y2lwaGVydGV4dA",
+      sig: "c2lnbmF0dXJl",
+      ...overrides,
+    });
+  }
+
+  function setup(db) {
+    const { roomDo } = createRoomDo({ DB: db });
+    const sender = createMockWebSocket();
+    const observer = createMockWebSocket();
+    roomDo.clients.add(sender);
+    roomDo.clients.add(observer);
+    roomDo.userIds.set(sender, userId);
+    return { roomDo, sender, observer };
+  }
+
+  function errorFrames(ws) {
+    return ws.sent
+      .filter((f) => typeof f === "string" && f.startsWith("{"))
+      .map((f) => JSON.parse(f))
+      .filter((f) => f.type === "error");
+  }
+
+  it("rejects a plaintext frame in a confidential room (no insert)", async () => {
+    const db = confidentialDb();
+    const { roomDo, sender, observer } = setup(db);
+    await roomDo.onMessage(sender, {
+      data: JSON.stringify({ type: "message", content: "hello plaintext", clientMessageId: "msg-plain-1" }),
+    });
+    expect(db.inserts).toHaveLength(0);
+    expect(errorFrames(sender)).toContainEqual(
+      expect.objectContaining({ code: "confidential_envelope_invalid" }),
+    );
+    expect(observer.sent).toHaveLength(0);
+  });
+
+  it("rejects a stale-epoch envelope in a confidential room (no insert)", async () => {
+    const db = confidentialDb({ latestEpoch: 2 });
+    const { roomDo, sender } = setup(db);
+    await roomDo.onMessage(sender, {
+      data: JSON.stringify({
+        type: "message",
+        content: envelope({ epoch: 1, clientMessageId: "msg-stale-1" }),
+        clientMessageId: "msg-stale-1",
+      }),
+    });
+    expect(db.inserts).toHaveLength(0);
+    expect(errorFrames(sender)).toContainEqual(
+      expect.objectContaining({ code: "confidential_epoch_stale" }),
+    );
+  });
+
+  it("accepts a current-epoch envelope in a confidential room (insert + broadcast)", async () => {
+    const db = confidentialDb({ latestEpoch: 2 });
+    const { roomDo, sender, observer } = setup(db);
+    await roomDo.onMessage(sender, {
+      data: JSON.stringify({
+        type: "message",
+        content: envelope(),
+        clientMessageId: "msg-conf-1",
+      }),
+    });
+    expect(db.inserts).toHaveLength(1);
+    expect(errorFrames(sender)).toHaveLength(0);
+    const broadcast = observer.sent
+      .filter((f) => typeof f === "string" && f.startsWith("{"))
+      .map((f) => JSON.parse(f))
+      .find((f) => f.type === "message");
+    expect(broadcast).toBeTruthy();
+  });
+
+  it("leaves normal rooms unchanged (plaintext still accepted)", async () => {
+    const db = confidentialDb({ mode: "none" });
+    const { roomDo, sender } = setup(db);
+    await roomDo.onMessage(sender, {
+      data: JSON.stringify({ type: "message", content: "hi", clientMessageId: "msg-normal-1" }),
+    });
+    expect(db.inserts).toHaveLength(1);
+    expect(errorFrames(sender)).toHaveLength(0);
+  });
+});

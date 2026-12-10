@@ -36,6 +36,20 @@ export async function getRoomInfoPanel(env, input) {
     .bind(input.projectId, input.roomId)
     .all();
 
+  // encryption_mode lands with migration 0269; derive until then.
+  let encryptionMode =
+    row.e2e_enabled === 1 ? "server-envelope" : "none";
+  try {
+    const modeRow = await env.DB.prepare(
+      `SELECT encryption_mode FROM rooms WHERE id = ? AND project_id = ? LIMIT 1`,
+    )
+      .bind(input.roomId, input.projectId)
+      .first();
+    if (modeRow?.encryption_mode) encryptionMode = modeRow.encryption_mode;
+  } catch {
+    /* column optional pre-migration */
+  }
+
   let retention = null;
   try {
     const retentionRow = await env.DB.prepare(
@@ -71,6 +85,7 @@ export async function getRoomInfoPanel(env, input) {
       description: row.description,
       createdAt: row.created_at,
       e2eEnabled: row.e2e_enabled === 1,
+      encryptionMode,
       shardCount: row.shard_count ?? 1,
     },
     members: (members.results || []).map((m) => ({

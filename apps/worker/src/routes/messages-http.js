@@ -81,6 +81,11 @@ import {
   recordRoomMessageEvent,
 } from "../lib/room-message-seq.js";
 import { mergeMessageExtras, parseOperationDetails, parseQuotedMessageId } from "../lib/message-extras.js";
+import {
+  getLatestConfidentialEpoch,
+  isRoomConfidential,
+  validateConfidentialMessageContent,
+} from "../lib/confidential-rooms.js";
 
 export async function dispatchMessagesRoutes(request, url, h) {
   const {
@@ -300,6 +305,25 @@ export async function dispatchMessagesRoutes(request, url, h) {
         return json({ error: contentValidation.error }, { status: 400 });
       }
       content = contentValidation.content;
+    }
+
+    // Confidential rooms: the create content must be a well-formed v2
+    // envelope for this room at an epoch >= the latest published one.
+    // Shape+epoch only; the server holds no keys and never decrypts.
+    // Mirrors the room-do WS gate (same error codes; stale epoch is 409).
+    if (await isRoomConfidential(env, authProjectId, roomId)) {
+      const latestEpoch = await getLatestConfidentialEpoch(env, authProjectId, roomId).catch(() => null);
+      const verdict = validateConfidentialMessageContent(content, {
+        roomId,
+        latestEpoch,
+        clientMessageId,
+      });
+      if (!verdict.ok) {
+        return json(
+          { error: verdict.error, code: verdict.error },
+          { status: verdict.error === "confidential_epoch_stale" ? 409 : 400 },
+        );
+      }
     }
 
     if (!pollCreate && !decisionCreate && !templateId && !body.attachments?.length) {

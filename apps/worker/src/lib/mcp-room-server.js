@@ -9,6 +9,7 @@ import { messageVisibilitySql } from "./message-visibility.js";
 import { fetchAggregatedRoomLive } from "./room-shard.js";
 import { isReadOnlyAuth } from "./jwt-auth.js";
 import { publishMcpRoomMessage } from "./mcp-room-message.js";
+import { CONFIDENTIAL_ROOM_ERROR, isRoomConfidential } from "./confidential-rooms.js";
 import { checkAndConsumeRateLimit } from "./rate-limit.js";
 import { listKbSources, searchKbDocuments } from "./kb-connectors.js";
 import { incrementOperationalMetric } from "./operational-metrics.js";
@@ -450,6 +451,16 @@ async function handleMcpRoomToolCall(params, deps) {
   const name = params?.name;
   const args = mergeMcpInputResponses(params);
   const { env, auth, roomId, logError, era } = deps;
+
+  // Confidential rooms: MCP refuses content tools outright. Timeline rows
+  // there hold client ciphertext, and sending would need the room secret
+  // server-side (design section 2). Typed error, never ciphertext.
+  if (
+    (name === "send_message" || name === "read_timeline") &&
+    (await isRoomConfidential(env, auth.projectId, roomId))
+  ) {
+    return mcpTextResult({ error: CONFIDENTIAL_ROOM_ERROR }, true);
+  }
 
   const toolRate = await checkAndConsumeRateLimit(env, {
     key: `mcp-tool:${auth.projectId}:${auth.userId}:${roomId}`,

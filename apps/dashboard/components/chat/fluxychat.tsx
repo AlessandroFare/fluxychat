@@ -80,7 +80,7 @@ import { AgentWorkspacePanel } from "@/components/chat/agent-workspace-panel";
 import { DebateThreadPanel } from "@/components/chat/debate-thread-panel";
 import { VoiceStagePanel } from "@/components/voice/voice-stage-panel";
 import { useVoiceStageVad } from "@/lib/use-voice-stage-vad";
-import { findStageParticipant } from "@fluxy-chat/sdk";
+import { ConfidentialRoomClient, findStageParticipant } from "@fluxy-chat/sdk";
 import { RoomOfflineNotifySettings } from "@/app/components/room-offline-notify-settings";
 import { ChatCatchUpBanner } from "@/app/components/chat-catch-up-banner";
 import { EuConsentBanner } from "@/app/components/eu-consent-banner";
@@ -683,6 +683,57 @@ export function FluxyChat({
     setResolvedRoomId(trimmedRoomId || null);
   }, [trimmedRoomId]);
 
+  // Confidential rooms: detect the mode from room info, build the E2EE
+  // client (seed persists via the core browser platform storage), and
+  // probe the join up front so a missing wrap blocks the composer instead
+  // of silently degrading. The session itself also joins (idempotent).
+  const [confidentialMode, setConfidentialMode] = useState<boolean | null>(null);
+  const [confidentialError, setConfidentialError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setConfidentialMode(null);
+    setConfidentialError(null);
+    if (!fluxyClient?.isAuthenticated() || !activeRoomId) return;
+    let cancelled = false;
+    void fluxyClient
+      .getRoomInfo(activeRoomId)
+      .then((info) => {
+        if (!cancelled) setConfidentialMode(info?.encryptionMode === "confidential");
+      })
+      .catch(() => {
+        if (!cancelled) setConfidentialMode(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fluxyClient, activeRoomId]);
+
+  const confidentialClient = useMemo(
+    () =>
+      confidentialMode === true && fluxyClient && activeRoomId
+        ? new ConfidentialRoomClient({ http: fluxyClient, roomId: activeRoomId })
+        : undefined,
+    [confidentialMode, fluxyClient, activeRoomId],
+  );
+
+  useEffect(() => {
+    if (!confidentialClient) return;
+    let cancelled = false;
+    void confidentialClient
+      .joinExisting()
+      .then(() => {
+        if (!cancelled) setConfidentialError(null);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setConfidentialError(err instanceof Error ? err.message : String(err));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [confidentialClient]);
+
   // Wave E — saved messages + custom emoji are per-user / per-project lists.
   useEffect(() => {
     if (!fluxyClient) return;
@@ -907,6 +958,7 @@ export function FluxyChat({
     roomId: activeRoomId,
     agentId,
     client: fluxyClient ?? undefined,
+    confidential: confidentialClient,
     sessionScope,
     replay,
     replayLimit: deepLinkHistoryLimit,
@@ -2181,6 +2233,14 @@ export function FluxyChat({
           className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
         >
           {roomBootstrapError}
+        </div>
+      ) : null}
+      {confidentialError ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900"
+        >
+          Confidential room unavailable: {confidentialError}
         </div>
       ) : null}
       {syncStatus === "pending" || syncStatus === "offline" ? (
@@ -3937,7 +3997,7 @@ export function FluxyChat({
                 ? `Message @${mentionHandle}…`
                 : `Ask ${agentName}…`
           }
-          disabled={!trimmedRoomId || isAgentBusy || Boolean(templateSelection)}
+          disabled={!trimmedRoomId || isAgentBusy || Boolean(templateSelection) || Boolean(confidentialError)}
           onPaste={(e) => {
             const files = filesFromClipboardOrDrop(e.clipboardData);
             if (files.length === 0) return;
@@ -3967,7 +4027,7 @@ export function FluxyChat({
               <button
                 type="button"
                 className="flex h-full items-center rounded-md border border-border bg-background px-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-40"
-                disabled={!trimmedRoomId || isAgentBusy || Boolean(templateSelection) || imageGenerating}
+                disabled={!trimmedRoomId || isAgentBusy || Boolean(templateSelection) || Boolean(confidentialError) || imageGenerating}
                 onClick={() => setPlusMenuOpen((prev) => !prev)}
                 aria-label="Attach files or use tools"
                 aria-expanded={plusMenuOpen}
@@ -4112,7 +4172,7 @@ export function FluxyChat({
 
             {showVoiceRecorder ? (
             <VoiceRecorder
-              disabled={!trimmedRoomId || isAgentBusy || Boolean(templateSelection)}
+              disabled={!trimmedRoomId || isAgentBusy || Boolean(templateSelection) || Boolean(confidentialError)}
               onSend={async (audio, durationMs) => {
                 if (!fluxyClient || !trimmedRoomId) return;
                 setInputError(null);

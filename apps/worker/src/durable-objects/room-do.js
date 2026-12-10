@@ -83,6 +83,11 @@ import {
 import { parseRpcRequest, ROOM_RPC_METHODS } from "../lib/do-rpc.js";
 import { callAgentDo } from "../lib/agent-do-session.js";
 import { isRoomMember, canAccessRoom } from "../lib/room-access.js";
+import {
+  getLatestConfidentialEpoch,
+  getRoomEncryptionMode,
+  validateConfidentialMessageContent,
+} from "../lib/confidential-rooms.js";
 import { ensurePublicRoomMembership } from "../lib/public-room-access.js";
 import { ensureMessageVersioningSchema } from "../lib/room-message-seq.js";
 import { guestMemberRoleForJoin } from "../lib/guest-auth.js";
@@ -239,6 +244,9 @@ export const ROOM_DO_MIGRATIONS = [
 export const DEFAULT_WS_HISTORY_LIMIT = 50;
 export const MAX_WS_HISTORY_LIMIT = 500;
 export const LOCATION_STALE_TTL_MS = 30_000;
+
+/** Confidential send gate cache: mode + latest epoch reload at most every 5s. */
+export const CONFIDENTIAL_GATE_TTL_MS = 5_000;
 export const LOCATION_UPDATE_INTERVAL_MS = 1_000;
 
 /**
@@ -338,6 +346,8 @@ export class RoomDurableObject {
     /** @type {Map<string, MessageEvent[]>} SSE writers cannot survive hibernation. */
     this.sseClients = new Set();
     this.moderationCache = new Map();
+    /** @type {{ roomId: string, confidential: boolean, latestEpoch: number | null, fetchedAt: number } | null} */
+    this.confidentialGateCache = null;
     /** Per-socket user id (attachment field `u`). */
     this.userIds = this.sessions.field("u");
     this.projectId = null;
@@ -1894,6 +1904,23 @@ export class RoomDurableObject {
           return;
         }
         const clientMessageId = normalizeClientMessageId(msg.clientMessageId);
+        // Confidential rooms: every frame must carry a well-formed v2
+        // envelope for this room at an epoch >= the latest published one.
+        // Shape+epoch only; the DO holds no keys and never decrypts.
+        const confidentialGate = await this.confidentialGate(roomId);
+        if (confidentialGate.confidential) {
+          const verdict = validateConfidentialMessageContent(content, {
+            roomId,
+            latestEpoch: confidentialGate.latestEpoch,
+            clientMessageId,
+          });
+          if (!verdict.ok) {
+            webSocket.send(
+              JSON.stringify({ type: "error", message: verdict.error, code: verdict.error }),
+            );
+            return;
+          }
+        }
         const { resolveMessageExpiryWithRoomPolicy } = await import(
           "../lib/message-retention-room.js"
         );
@@ -4084,6 +4111,28 @@ export class RoomDurableObject {
     } catch (err) {
       logError("do.cost_ledger_persist_failed", err, {});
     }
+  }
+
+  /**
+   * Confidential send gate for this room: encryption mode plus latest
+   * published epoch, cached in DO memory and reloaded from D1 when absent
+   * or older than CONFIDENTIAL_GATE_TTL_MS. Shape+epoch only, never decrypt.
+   */
+  async confidentialGate(roomId) {
+    const now = Date.now();
+    const cached = this.confidentialGateCache;
+    if (cached && cached.roomId === roomId && now - cached.fetchedAt < CONFIDENTIAL_GATE_TTL_MS) {
+      return cached;
+    }
+    const { found, mode } = await getRoomEncryptionMode(this.env, this.projectId, roomId);
+    const confidential = found && mode === "confidential";
+    let latestEpoch = null;
+    if (confidential) {
+      latestEpoch = await getLatestConfidentialEpoch(this.env, this.projectId, roomId).catch(() => null);
+    }
+    const gate = { roomId, confidential, latestEpoch, fetchedAt: now };
+    this.confidentialGateCache = gate;
+    return gate;
   }
 
   async checkModeration(roomId, userId) {

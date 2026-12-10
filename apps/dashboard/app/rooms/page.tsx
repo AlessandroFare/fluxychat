@@ -3,7 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { FluxyChatClient, type FluxyChatRoom, type FluxyRoomFolder } from "@fluxy-chat/sdk";
+import {
+  ConfidentialRoomClient,
+  FluxyChatClient,
+  createConfidentialRoom,
+  type FluxyChatRoom,
+  type FluxyRoomFolder,
+} from "@fluxy-chat/sdk";
 import { createMemberFluxyClient } from "@/lib/fluxy-member-client";
 import { useDashboardSession } from "../components/dashboard-session";
 import { ConsoleShell } from "../components/console-shell";
@@ -26,7 +32,9 @@ import { FluxyChat } from "@/components/chat";
 import { provisionDecisionRoomPack } from "@/lib/decision-rooms-client";
 import { provisionEnterpriseAgentRoom } from "@/lib/enterprise-agent-room-client";
 import dynamic from "next/dynamic";
-import { FileJson } from "lucide-react";
+import { FileJson, Lock } from "lucide-react";
+
+const SEED_PROMPT_SEEN_KEY = "fluxychat.confidential.seedPromptSeen.v1";
 
 const RoomAdvancedPanels = dynamic(
   () => import("./room-advanced-panels").then((m) => m.RoomAdvancedPanels),
@@ -59,6 +67,8 @@ export default function RoomsPage() {
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("group");
   const [creating, setCreating] = useState(false);
+  const [newConfidential, setNewConfidential] = useState(false);
+  const [seedPromptFingerprint, setSeedPromptFingerprint] = useState<string | null>(null);
   const [creatingDecisionRoom, setCreatingDecisionRoom] = useState(false);
   const [creatingEnterpriseRoom, setCreatingEnterpriseRoom] = useState(false);
   const [importingTranscript, setImportingTranscript] = useState(false);
@@ -223,7 +233,12 @@ export default function RoomsPage() {
       ].join(" ")}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold">{r.name}</span>
+        <span className="font-semibold">
+          {r.encryptionMode === "confidential" ? (
+            <Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
+          ) : null}
+          {r.name}
+        </span>
         {typeof r.unreadCount === "number" && r.unreadCount > 0 ? (
           <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">
             {r.unreadCount > 99 ? "99+" : r.unreadCount}
@@ -286,6 +301,24 @@ export default function RoomsPage() {
     }
   };
 
+  async function promptSeedOnce(confidentialClient: ConfidentialRoomClient) {
+    try {
+      if (window.localStorage.getItem(SEED_PROMPT_SEEN_KEY)) return;
+      setSeedPromptFingerprint(await confidentialClient.fingerprint());
+    } catch {
+      /* seed prompt is best-effort; creation already succeeded */
+    }
+  }
+
+  const dismissSeedPrompt = () => {
+    try {
+      window.localStorage.setItem(SEED_PROMPT_SEEN_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    setSeedPromptFingerprint(null);
+  };
+
   const createRoom = async () => {
     const createToken = memberJwt.trim() || adminJwt.trim();
     if (!createToken || !newName.trim()) return;
@@ -296,11 +329,27 @@ export default function RoomsPage() {
       const members = fluxyMemberUserId
         ? [{ userId: fluxyMemberUserId, role: "owner" }]
         : undefined;
-      const created = await createClient.createRoom({
-        name: newName.trim(),
-        type: roomType,
-        ...(members ? { members } : {}),
-      });
+      let created: FluxyChatRoom;
+      let confidentialClient: ConfidentialRoomClient | null = null;
+      if (newConfidential) {
+        const made = await createConfidentialRoom(createClient, {
+          name: newName.trim(),
+          type: roomType,
+          ...(members ? { members } : {}),
+        });
+        created = made.room as unknown as FluxyChatRoom;
+        confidentialClient = made.client;
+      } else {
+        created = await createClient.createRoom({
+          name: newName.trim(),
+          type: roomType,
+          ...(members ? { members } : {}),
+        });
+      }
+      if (confidentialClient) {
+        setNewConfidential(false);
+        void promptSeedOnce(confidentialClient);
+      }
       setNewName("");
       await loadRooms({ quiet: true });
       if (created?.id) {
@@ -314,13 +363,20 @@ export default function RoomsPage() {
           type: listType,
           created_at: created.created_at,
           unreadCount: 0,
+          ...(created.encryptionMode ? { encryptionMode: created.encryptionMode } : {}),
         };
         setRooms((prev) => (prev.some((r) => r.id === created.id) ? prev : [createdRow, ...prev]));
         setSelectedId(created.id);
       }
       setNotice(`Room created: ${created?.name || created?.id || "ok"}`);
     } catch (e: unknown) {
-      setError(messageFromUnknown(e, "Create failed"));
+      if ((e as { code?: string })?.code === "feature_disabled") {
+        setError(
+          "Confidential rooms are not enabled for this project. Create the room without the confidential option, or ask an admin to enable it.",
+        );
+      } else {
+        setError(messageFromUnknown(e, "Create failed"));
+      }
     } finally {
       setCreating(false);
     }
@@ -482,6 +538,32 @@ export default function RoomsPage() {
       />
       {error ? <Banner variant="error">Error: {error}</Banner> : null}
       {notice ? <Banner variant="success">{notice}</Banner> : null}
+      {seedPromptFingerprint ? (
+        <Banner variant="warn">
+          <p>
+            In this version the seed stays on this device. Losing it means losing access to
+            confidential rooms.
+          </p>
+          <p className="mt-1">
+            Your fingerprint: <code className="break-all">{seedPromptFingerprint}</code>
+          </p>
+          <div className="mt-2 flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard?.writeText(seedPromptFingerprint);
+                setNotice("Fingerprint copied.");
+              }}
+            >
+              Copy fingerprint
+            </Button>
+            <Button size="sm" variant="outline" onClick={dismissSeedPrompt}>
+              Got it
+            </Button>
+          </div>
+        </Banner>
+      ) : null}
 
       <AssistantRoomPanel
         memberJwt={memberJwt}
@@ -538,6 +620,23 @@ export default function RoomsPage() {
             {creatingEnterpriseRoom ? "Creating…" : "Enterprise Agent Room"}
           </Button>
         </div>
+        <label className="mt-3 flex items-center gap-2 text-sm text-foreground">
+          <input
+            type="checkbox"
+            checked={newConfidential}
+            onChange={(e) => setNewConfidential(e.target.checked)}
+            disabled={creating || !token}
+            data-testid="confidential-room-toggle"
+          />
+          <Lock className="size-4" aria-hidden />
+          Confidential (end-to-end encrypted)
+        </label>
+        {newConfidential ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            Messages are encrypted on this device before they are sent. Only people you trust
+            with a verified fingerprint should join.
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input
             id="import-transcript-file"
@@ -672,7 +771,15 @@ export default function RoomsPage() {
             <p className="text-muted-foreground">Select a room.</p>
           ) : (
             <>
-              <h2 className="font-heading mb-3 text-lg font-semibold text-foreground">Edit room</h2>
+              <h2 className="font-heading mb-3 text-lg font-semibold text-foreground">
+                Edit room
+                {selected?.encryptionMode === "confidential" ? (
+                  <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 align-middle text-[10px] font-semibold text-foreground">
+                    <Lock className="size-3" aria-hidden />
+                    Confidential
+                  </span>
+                ) : null}
+              </h2>
               <div className="mb-3 flex flex-wrap gap-2">
                 <Input
                   value={editName}

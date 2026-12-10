@@ -4,6 +4,7 @@ import { isGuestOnlyAuth } from "../lib/guest-auth.js";
 import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 import { getRoomStubForProject } from "../lib/room-shard.js";
 import { invokeRoomRunAgent } from "../lib/agent-do-session.js";
+import { CONFIDENTIAL_ROOM_ERROR, isRoomConfidential } from "../lib/confidential-rooms.js";
 import { createD1ApprovalStore } from "../lib/hitl-approval-d1.js";
 import { MAX_MESSAGE_LENGTH } from "../lib/message-validation.js";
 import {
@@ -768,6 +769,11 @@ export async function dispatchAgUiRoutes(request, url, h) {
     if (input.error) return json({ error: input.error }, { status: 400 });
     const allowed = await canAccessRoom(env, auth, input.roomId);
     if (!allowed) return json({ error: "forbidden" }, { status: 403 });
+    // Confidential rooms refuse agents before any run row, SSE stream or
+    // LLM call: room content there is client ciphertext only (design 2).
+    if (await isRoomConfidential(env, auth.projectId, input.roomId)) {
+      return json({ error: CONFIDENTIAL_ROOM_ERROR, reason: CONFIDENTIAL_ROOM_ERROR }, { status: 403 });
+    }
     // runId is caller-chosen: refuse to silently overwrite an existing run row.
     const existing = await runById(env, auth.projectId, input.runId);
     if (existing) return json({ error: "run_id_conflict" }, { status: 409 });

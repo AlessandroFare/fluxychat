@@ -12,6 +12,8 @@ export interface RoomInfoPanelData {
     description: string | null;
     createdAt: string;
     e2eEnabled: boolean;
+    encryptionMode?: string;
+    encryption_mode?: string;
     shardCount: number;
   };
   members: Array<{ userId: string; role: string; joinedAt: string }>;

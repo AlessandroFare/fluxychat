@@ -38,7 +38,7 @@ describe("MCP room server (PH-100)", () => {
     roles: ["member"],
   };
 
-  function createEnv({ sources = [], articles = [], feedback = [] } = {}) {
+  function createEnv({ sources = [], articles = [], feedback = [], confidential = false } = {}) {
     const messages = [
       {
         id: 1,
@@ -60,6 +60,11 @@ describe("MCP room server (PH-100)", () => {
             bind(...args) {
               return {
                 async first() {
+                  if (sql.includes("encryption_mode")) {
+                    return args[0] === "room_1"
+                      ? { encryption_mode: confidential ? "confidential" : "none", e2e_enabled: 0 }
+                      : null;
+                  }
                   if (sql.includes("FROM room_members rm JOIN rooms r")) {
                     // args: projectId, roomId, userId
                     return args[0] === "proj_1" && args[1] === "room_1" && args[2] === "user_1"
@@ -275,6 +280,37 @@ describe("MCP room server (PH-100)", () => {
     );
     expect(bare.error.code).toBe(-32021);
     expect(bare.httpStatus).toBe(400);
+  });
+
+  it("confidential room: read_timeline and send_message are typed errors, nothing published", async () => {
+    const { publishMcpRoomMessage } = await import("./mcp-room-message.js");
+    publishMcpRoomMessage.mockClear();
+    const confidentialDeps = { ...deps, env: createEnv({ confidential: true }) };
+
+    const timeline = await handleMcpRoomRequest(
+      {
+        method: "tools/call",
+        params: { name: "read_timeline", arguments: { limit: 10 } },
+        id: 31,
+      },
+      confidentialDeps,
+    );
+    expect(timeline.result.isError).toBe(true);
+    const timelinePayload = JSON.parse(timeline.result.content[0].text);
+    expect(timelinePayload.error).toBe("confidential_room");
+    expect(timelinePayload.messages).toBeUndefined();
+
+    const sent = await handleMcpRoomRequest(
+      {
+        method: "tools/call",
+        params: { name: "send_message", arguments: { content: "must not persist" } },
+        id: 32,
+      },
+      confidentialDeps,
+    );
+    expect(sent.result.isError).toBe(true);
+    expect(JSON.parse(sent.result.content[0].text).error).toBe("confidential_room");
+    expect(publishMcpRoomMessage).not.toHaveBeenCalled();
   });
 
   it("read_timeline returns messages for allowed room", async () => {

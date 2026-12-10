@@ -10,6 +10,7 @@ export const FEATURE_FLAG_KEYS = {
   REPLY_SUGGESTIONS: "reply_suggestions",
   EMBED_WIDGET: "embed_widget",
   RECONNECT_BACKOFF_FLUXY: "reconnect_backoff_fluxy",
+  CONFIDENTIAL_ROOMS: "confidential_rooms",
 };
 
 const BOOLEAN_FLAGS = [
@@ -50,6 +51,14 @@ export function envFallbackBoolean(flagKey, env) {
       return env.EMBED_WIDGET_ENABLED !== "false" && env.EMBED_WIDGET_ENABLED !== "0";
     case FEATURE_FLAG_KEYS.RECONNECT_BACKOFF_FLUXY:
       return readEnvTruthy(env, "FEATURE_RECONNECT_BACKOFF_FLUXY") ?? false;
+    case FEATURE_FLAG_KEYS.CONFIDENTIAL_ROOMS:
+      // Default off (design section 5.3): confidential rooms are created only
+      // for projects with the flag on; existing ones stay readable when off.
+      return (
+        readEnvTruthy(env, "FEATURE_CONFIDENTIAL_ROOMS") ??
+        readEnvTruthy(env, "CONFIDENTIAL_ROOMS_ENABLED") ??
+        false
+      );
     default:
       return false;
   }

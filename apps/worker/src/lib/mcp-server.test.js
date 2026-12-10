@@ -37,7 +37,7 @@ describe("MCP Server", () => {
     roles: ["member"],
   };
 
-  function createMcpEnv(overrides = {}) {
+  function createMcpEnv(overrides = {}, { confidential = false } = {}) {
     const rooms = [
       { id: "room_1", name: "General", type: "group", created_at: "2026-06-01T00:00:00.000Z" },
       { id: "room_2", name: "Support", type: "group", created_at: "2026-06-02T00:00:00.000Z" },
@@ -58,6 +58,11 @@ describe("MCP Server", () => {
             bind(...args) {
               return {
                 async first() {
+                  if (sql.includes("encryption_mode")) {
+                    return args[0] === "room_1"
+                      ? { encryption_mode: confidential ? "confidential" : "none", e2e_enabled: 0 }
+                      : null;
+                  }
                   if (sql.includes("SELECT id, name, type")) {
                     const roomId = args[0];
                     return rooms.find((r) => r.id === roomId) || null;
@@ -302,6 +307,42 @@ describe("MCP Server", () => {
       expect(result.result.isError).toBe(true);
       expect(result.result.content[0].text).toContain("readonly_connection");
       expect(publishMcpRoomMessage).not.toHaveBeenCalled();
+    });
+
+    it("send_message and get_room_messages in a confidential room are refused, nothing published or read", async () => {
+      const { publishMcpRoomMessage } = await import("./mcp-room-message.js");
+      publishMcpRoomMessage.mockClear();
+      const env = createMcpEnv({}, { confidential: true });
+
+      const sent = await handleMcpRequest(
+        {
+          method: "tools/call",
+          params: {
+            name: "send_message",
+            arguments: { roomId: "room_1", content: "must not persist" },
+          },
+          id: 34,
+        },
+        { env, auth, logError: createLogError() },
+      );
+      expect(sent.result.isError).toBe(true);
+      expect(sent.result.content[0].text).toContain("confidential_room");
+      expect(publishMcpRoomMessage).not.toHaveBeenCalled();
+
+      const read = await handleMcpRequest(
+        {
+          method: "tools/call",
+          params: {
+            name: "get_room_messages",
+            arguments: { roomId: "room_1", limit: 10 },
+          },
+          id: 35,
+        },
+        { env, auth, logError: createLogError() },
+      );
+      expect(read.result.isError).toBe(true);
+      expect(read.result.content[0].text).toContain("confidential_room");
+      expect(read.result.content[0].text).not.toContain("Hello world");
     });
 
     it("returns error when content is empty", async () => {

@@ -38,6 +38,7 @@ const createRoomSchema = z.object({
   type: z.unknown().optional(),
   id: z.unknown().optional(),
   members: z.unknown().optional(),
+  encryptionMode: z.unknown().optional(),
 });
 
 export function parseCreateRoomBody(body) {

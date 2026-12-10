@@ -183,7 +183,8 @@ async function dispatchSemanticSearch(request, url, h) {
 
   const results = (result.results || []).map((row) => ({
     ...row,
-    snippet: buildContentSnippet(row.content, query),
+    // Confidential-room rows carry ciphertext envelopes; never snippet them.
+    snippet: String(row.content || "").startsWith('{"e2e":2') ? "" : buildContentSnippet(row.content, query),
   }));
 
   return json(

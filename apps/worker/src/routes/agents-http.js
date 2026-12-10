@@ -14,6 +14,7 @@ import { maybeAutoCaptureFailedAgentRun } from "../lib/agent-eval.js";
 import { finalizeAgentChatMessage, toFiniteMessageId } from "../lib/agent-runtime.js";
 import { checkRoomAgentBudget, checkRoomHourlyInvokeBudget } from "../lib/agent-budget.js";
 import { checkAgentDisabled, getAgentKillSwitch, setAgentDisabled } from "../lib/agent-kill-switch.js";
+import { CONFIDENTIAL_ROOM_ERROR, isRoomConfidential } from "../lib/confidential-rooms.js";
 import { internalDoHeaders } from "../lib/room-shard.js";
 import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 
@@ -560,6 +561,21 @@ export async function dispatchAgentsRoutes(request, url, h) {
         maybeAutoCaptureFailedAgentRun(env, { projectId: auth.projectId, runId }).catch(() => {}),
       );
       return json({ error: "agent not found" }, { status: 404 });
+    }
+
+    // Confidential rooms refuse agents before quota, the agent DO and any
+    // LLM call: room content there is client ciphertext only (design 2).
+    if (await isRoomConfidential(env, auth.projectId, body.roomId)) {
+      logInfo("agent.invoke_blocked_confidential_room", {
+        ...requestLogCtx,
+        projectId: auth.projectId,
+        agentId,
+        roomId: body.roomId,
+      });
+      return json(
+        { error: CONFIDENTIAL_ROOM_ERROR, reason: CONFIDENTIAL_ROOM_ERROR, roomId: body.roomId },
+        { status: 403 },
+      );
     }
 
     // Trust OS-lite kill-switch: a disabled agent is refused before quota,

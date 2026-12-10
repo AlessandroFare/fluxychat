@@ -29,6 +29,20 @@ import {
   internalDoHeaders,
 } from "../lib/room-shard.js";
 import { dispatchRoomInfoRoutes } from "./room-info-http.js";
+import { FEATURE_FLAG_KEYS, requireFeatureFlag } from "../lib/feature-flags.js";
+import {
+  ENCRYPTION_MODES,
+  CONFIDENTIAL_ROOM_ERROR,
+  getRoomEncryptionMode,
+  isExplicitRoomMember,
+  parseDeviceRegistration,
+  registerRoomDevice,
+  listMemberDevices,
+  parseEpochPublish,
+  publishConfidentialEpoch,
+  getLatestConfidentialEpoch,
+  listMyConfidentialWraps,
+} from "../lib/confidential-rooms.js";
 
 export async function dispatchRoomsMutationsRoutes(request, url, h) {
   const roomInfoRes = await dispatchRoomInfoRoutes(request, url, h);
@@ -197,14 +211,66 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
         { status: 400 }
       );
     }
+    const encryptionMode = body.encryptionMode ?? "none";
+    if (!ENCRYPTION_MODES.includes(encryptionMode)) {
+      return json(
+        { error: `encryptionMode must be one of: ${ENCRYPTION_MODES.join(", ")}` },
+        { status: 400 }
+      );
+    }
+    if (encryptionMode === "confidential") {
+      if (body.type === "public") {
+        return json({ error: "confidential_public_room_not_allowed" }, { status: 400 });
+      }
+      const confidentialFlag = await requireFeatureFlag(
+        env,
+        FEATURE_FLAG_KEYS.CONFIDENTIAL_ROOMS,
+        { projectId: auth.projectId, userId: auth.userId },
+      );
+      if (!confidentialFlag.ok) {
+        return json(
+          { error: "feature_disabled", flag: confidentialFlag.flag },
+          { status: 403 },
+        );
+      }
+    }
+    // server-envelope at create mirrors the PATCH enable path: a wrapped
+    // server key plus e2e_enabled = 1, keeping the mode invariant intact.
+    let serverEnvelopeKey = null;
+    if (encryptionMode === "server-envelope") {
+      serverEnvelopeKey = await encryptRoomContentKeyForStorage(
+        env,
+        generateRoomContentKeyMaterial(),
+      );
+      if (!serverEnvelopeKey) {
+        return json({ error: "e2e_encryption_key_not_configured" }, { status: 503 });
+      }
+    }
     const now = new Date().toISOString();
     const newRoomId = body.id && isValidId(body.id) ? body.id : crypto.randomUUID();
     try {
-      await env.DB.prepare(
-        "INSERT INTO rooms (id, project_id, type, name, created_at) VALUES (?, ?, ?, ?, ?)"
-      )
-        .bind(newRoomId, auth.projectId, body.type, nameValidation.name, now)
-        .run();
+      if (encryptionMode === "server-envelope") {
+        await env.DB.prepare(
+          "INSERT INTO rooms (id, project_id, type, name, created_at, encryption_mode, e2e_enabled, e2e_key_ciphertext, e2e_key_iv) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        )
+          .bind(
+            newRoomId, auth.projectId, body.type, nameValidation.name, now,
+            encryptionMode, 1, serverEnvelopeKey.ciphertext, serverEnvelopeKey.iv,
+          )
+          .run();
+      } else if (encryptionMode === "confidential") {
+        await env.DB.prepare(
+          "INSERT INTO rooms (id, project_id, type, name, created_at, encryption_mode) VALUES (?, ?, ?, ?, ?, ?)"
+        )
+          .bind(newRoomId, auth.projectId, body.type, nameValidation.name, now, encryptionMode)
+          .run();
+      } else {
+        await env.DB.prepare(
+          "INSERT INTO rooms (id, project_id, type, name, created_at) VALUES (?, ?, ?, ?, ?)"
+        )
+          .bind(newRoomId, auth.projectId, body.type, nameValidation.name, now)
+          .run();
+      }
     } catch (dbErr) {
       const msg = String(dbErr?.message || dbErr || "");
       if (msg.includes("UNIQUE") || msg.toLowerCase().includes("primary key")) {
@@ -274,7 +340,7 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
         targetType: "room",
         targetId: newRoomId,
         traceId,
-        metadata: { name: nameValidation.name, type: body.type },
+        metadata: { name: nameValidation.name, type: body.type, encryptionMode },
       }).catch(() => {})
     );
 
@@ -284,6 +350,7 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
         type: body.type,
         name: nameValidation.name,
         created_at: now,
+        encryptionMode,
       },
     });
   }
@@ -863,6 +930,14 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
     if (!canAccess) {
       return json({ error: "forbidden" }, { status: 403 });
     }
+    // Confidential rooms have no server-held key to hand out (design 5.2).
+    const modeInfo = await getRoomEncryptionMode(env, auth.projectId, roomId);
+    if (modeInfo.found && modeInfo.mode === "confidential") {
+      return json(
+        { error: CONFIDENTIAL_ROOM_ERROR, roomId, e2eEnabled: false },
+        { status: 400 },
+      );
+    }
     const row = await env.DB.prepare(
       `SELECT e2e_enabled, e2e_key_ciphertext, e2e_key_iv
        FROM rooms WHERE id = ? AND project_id = ? LIMIT 1`,
@@ -981,6 +1056,126 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
     return json(result);
   }
 
+  // Confidential-room key directory (design section 5.2): explicit members
+  // only, no owner/admin bypass and no public lazy access on any of these.
+  // Cross-project room ids answer 404 before membership answers 403.
+  const confidentialDeviceMatch = url.pathname.match(/^\/rooms\/([^/]+)\/confidential\/devices$/);
+  const confidentialLatestMatch = url.pathname.match(/^\/rooms\/([^/]+)\/confidential\/epochs\/latest$/);
+  const confidentialWrapsMatch = url.pathname.match(/^\/rooms\/([^/]+)\/confidential\/epochs\/([^/]+)\/wraps$/);
+  const confidentialEpochsMatch = url.pathname.match(/^\/rooms\/([^/]+)\/confidential\/epochs$/);
+  if (
+    (confidentialDeviceMatch && (request.method === "POST" || request.method === "GET")) ||
+    (confidentialEpochsMatch && request.method === "POST") ||
+    (confidentialLatestMatch && request.method === "GET") ||
+    (confidentialWrapsMatch && request.method === "GET")
+  ) {
+    const auth = await verifyJwtAndGetContext(request, env).catch((err) => {
+      if (err instanceof Response) throw err;
+      logError("auth.jwt_verify_failed", err, requestLogCtx);
+      return null;
+    });
+    if (!auth) return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    const roomId = decodeURIComponent(
+      (confidentialDeviceMatch || confidentialEpochsMatch || confidentialLatestMatch || confidentialWrapsMatch)[1],
+    );
+    const modeInfo = await getRoomEncryptionMode(env, auth.projectId, roomId);
+    if (!modeInfo.found) return json({ error: "room_not_found" }, { status: 404 });
+    const member = await isExplicitRoomMember(env, auth.projectId, roomId, auth.userId);
+    if (!member) return json({ error: "forbidden" }, { status: 403 });
+    if (modeInfo.mode !== "confidential") {
+      return json({ error: "not_confidential_room", roomId }, { status: 400 });
+    }
+
+    if (confidentialDeviceMatch && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      const parsedDevice = parseDeviceRegistration(body);
+      if (!parsedDevice.ok) return json({ error: parsedDevice.error }, { status: 400 });
+      const now = new Date().toISOString();
+      const device = await registerRoomDevice(env, {
+        projectId: auth.projectId,
+        roomId,
+        userId: auth.userId,
+        deviceId: parsedDevice.deviceId,
+        signSpki: parsedDevice.signSpki,
+        wrapSpki: parsedDevice.wrapSpki,
+        now,
+      });
+      ctx.waitUntil(
+        writeAuditEvent(env, {
+          projectId: auth.projectId,
+          action: "room.confidential_device_registered",
+          actorUserId: auth.userId,
+          targetType: "room",
+          targetId: roomId,
+          traceId,
+          metadata: { roomId, deviceId: parsedDevice.deviceId },
+        }).catch(() => {}),
+      );
+      return json({ ok: true, device });
+    }
+
+    if (confidentialDeviceMatch && request.method === "GET") {
+      const devices = await listMemberDevices(env, auth.projectId, roomId);
+      return json({ devices });
+    }
+
+    if (confidentialEpochsMatch && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      const parsedEpoch = parseEpochPublish(body);
+      if (!parsedEpoch.ok) return json({ error: parsedEpoch.error }, { status: 400 });
+      const now = new Date().toISOString();
+      const published = await publishConfidentialEpoch(env, {
+        projectId: auth.projectId,
+        roomId,
+        userId: auth.userId,
+        epoch: parsedEpoch.epoch,
+        wraps: parsedEpoch.wraps,
+        createdByDeviceId: parsedEpoch.createdByDeviceId,
+        now,
+      });
+      if (!published.ok) {
+        return json(
+          { error: published.error, roomId, currentEpoch: published.currentEpoch },
+          { status: published.status || 400 },
+        );
+      }
+      ctx.waitUntil(
+        writeAuditEvent(env, {
+          projectId: auth.projectId,
+          action: "room.confidential_epoch_published",
+          actorUserId: auth.userId,
+          targetType: "room",
+          targetId: roomId,
+          traceId,
+          metadata: { roomId, epoch: published.epoch, wrapCount: published.wrapCount },
+        }).catch(() => {}),
+      );
+      return json(
+        { ok: true, roomId, epoch: published.epoch, wraps: published.wrapCount },
+        { status: 201 },
+      );
+    }
+
+    if (confidentialLatestMatch && request.method === "GET") {
+      const epoch = await getLatestConfidentialEpoch(env, auth.projectId, roomId);
+      return json({ epoch });
+    }
+
+    if (confidentialWrapsMatch && request.method === "GET") {
+      const epoch = Number(decodeURIComponent(confidentialWrapsMatch[2]));
+      if (!Number.isInteger(epoch) || epoch < 1) {
+        return json({ error: "epoch must be an integer >= 1" }, { status: 400 });
+      }
+      const wraps = await listMyConfidentialWraps(env, {
+        projectId: auth.projectId,
+        roomId,
+        userId: auth.userId,
+        epoch,
+      });
+      return json({ roomId, epoch, wraps });
+    }
+  }
+
   if (
     url.pathname.match(/^\/rooms\/[^/]+$/) &&
     request.method === "GET"
@@ -1001,7 +1196,7 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
     let room;
     try {
       room = await env.DB.prepare(
-        `SELECT id, type, name, created_at, pinned_message_id, pinned_at, pinned_by_user_id,
+        `SELECT id, type, name, created_at, encryption_mode, pinned_message_id, pinned_at, pinned_by_user_id,
                 project_goal, project_budget, project_timeline_start, project_timeline_end, project_status
          FROM rooms WHERE id = ? AND project_id = ? LIMIT 1`,
       )
@@ -1041,6 +1236,19 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
       "SELECT id, e2e_enabled, e2e_key_ciphertext, e2e_key_iv FROM rooms WHERE id = ? AND project_id = ?"
     ).bind(roomId, auth.projectId).first();
     if (!roomExists) return json({ error: "room not found" }, { status: 404 });
+    // Server-envelope controls are meaningless on a confidential room, and a
+    // confidential room can never become public (design sections 2 and 5.1).
+    const wantsE2eControl =
+      body.e2eEnabled !== undefined ||
+      body.rotateE2eKey === true ||
+      body.rotateE2eKey === 1 ||
+      body.rotateE2eKey === "true";
+    if (wantsE2eControl || body.type === "public") {
+      const modeInfo = await getRoomEncryptionMode(env, auth.projectId, roomId);
+      if (modeInfo.mode === "confidential") {
+        return json({ error: CONFIDENTIAL_ROOM_ERROR, roomId }, { status: 400 });
+      }
+    }
     const updates = [];
     const values = [];
     if (body.name !== undefined) {
