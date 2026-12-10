@@ -272,6 +272,49 @@ describe("agent HTTP — invoke", () => {
     expect(body.metric).toBe("agent_invokes");
   });
 
+  it("POST /agents/:id/invoke over the hourly room budget is 429 budget_exceeded (G1)", async () => {
+    const hourlyDb = {
+      prepare(sql) {
+        const text = String(sql);
+        return {
+          bind() {
+            return {
+              first: async () => {
+                if (text.includes("COUNT(*) AS used")) {
+                  return { used: 3, oldest: new Date(Date.now() - 60_000).toISOString() };
+                }
+                if (text.includes("FROM bots")) return agentRow();
+                return null;
+              },
+              all: async () => ({ results: [] }),
+              run: async () => ({ success: true, meta: { last_row_id: 99 } }),
+            };
+          },
+        };
+      },
+    };
+    const req = jsonReq("/agents/bot-1/invoke", {
+      method: "POST",
+      body: { roomId: "room-1", content: "hi" },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({
+        db: hourlyDb,
+        env: { AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "3" },
+      }),
+    );
+    expect(res.status).toBe(429);
+    const body = await res.json();
+    expect(body.error).toBe("budget_exceeded");
+    expect(body.reason).toBe("agent_invoke_budget_exceeded");
+    expect(body.usedInvokes).toBe(3);
+    expect(body.limit).toBe(3);
+    expect(body.retryAfterSeconds).toBeGreaterThan(0);
+    expect(res.headers.get("Retry-After")).toBe(String(body.retryAfterSeconds));
+  });
+
   it("POST /agents/:id/invoke during human handoff is 409", async () => {
     const req = jsonReq("/agents/bot-1/invoke", {
       method: "POST",

@@ -15,6 +15,9 @@ import {
   getRoomMonthlyTokenUsage,
   checkRoomAgentBudget,
   tryReserveRoomAgentTokens,
+  parseAgentInvokeHourlyBudget,
+  evaluateHourlyInvokeBudget,
+  checkRoomHourlyInvokeBudget,
 } from "./agent-budget.js";
 import { invokeMentionedAgents } from "./agent-runtime.js";
 
@@ -85,6 +88,21 @@ function makeDb({ runs = [], configRow = null } = {}) {
                   )
                   .reduce((acc, r) => acc + (r.input_tokens || 0) + (r.output_tokens || 0), 0);
                 return { used };
+              }
+              if (sql.includes("COUNT(*) AS used")) {
+                const [projectId, roomId, since] = params;
+                const inWindow = state.runs.filter(
+                  (r) =>
+                    r.project_id === projectId &&
+                    r.room_id === roomId &&
+                    String(r.created_at) >= String(since),
+                );
+                return {
+                  used: inWindow.length,
+                  oldest: inWindow.length
+                    ? inWindow.map((r) => String(r.created_at)).sort()[0]
+                    : null,
+                };
               }
               return null;
             },
@@ -273,5 +291,115 @@ describe("agent-budget — the gate inside invokeMentionedAgents", () => {
 
     const botQueries = (state.statements || []).filter((s) => s.includes("FROM bots"));
     expect(botQueries.length).toBe(1);
+  });
+});
+
+describe("agent-budget — hourly invoke kill-switch (G1)", () => {
+  it("env parsing: unset, empty, invalid or non-positive means no cap (fail-open)", () => {
+    expect(parseAgentInvokeHourlyBudget({})).toBeNull();
+    expect(parseAgentInvokeHourlyBudget({ AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "" })).toBeNull();
+    expect(parseAgentInvokeHourlyBudget({ AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "abc" })).toBeNull();
+    expect(parseAgentInvokeHourlyBudget({ AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "0" })).toBeNull();
+    expect(parseAgentInvokeHourlyBudget({ AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "-5" })).toBeNull();
+    expect(parseAgentInvokeHourlyBudget({ AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "120" })).toBe(120);
+    expect(parseAgentInvokeHourlyBudget({ AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "12.9" })).toBe(12);
+  });
+
+  it("pure policy: under cap allowed, at cap blocked with typed reason", () => {
+    expect(evaluateHourlyInvokeBudget({ usedInvokes: 2, hourlyBudget: 3 })).toMatchObject({
+      allowed: true,
+      remaining: 1,
+      budget: 3,
+    });
+    const atLimit = evaluateHourlyInvokeBudget({ usedInvokes: 3, hourlyBudget: 3 });
+    expect(atLimit.allowed).toBe(false);
+    expect(atLimit.reason).toBe("agent_invoke_budget_exceeded");
+    expect(atLimit.remaining).toBe(0);
+    expect(evaluateHourlyInvokeBudget({ usedInvokes: 999, hourlyBudget: null }).allowed).toBe(true);
+  });
+
+  it("check counts agent_runs in the rolling hour only, per project and room", async () => {
+    const { DB, state } = makeDb();
+    const now = new Date("2026-12-10T12:00:00Z");
+    state.runs.push(
+      { project_id: "p1", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T11:30:00Z" },
+      { project_id: "p1", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T11:00:01Z" },
+      // Outside the rolling window, other room, other project: excluded.
+      { project_id: "p1", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T10:59:59Z" },
+      { project_id: "p1", room_id: "r2", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T11:45:00Z" },
+      { project_id: "pX", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T11:45:00Z" },
+    );
+    const env = { DB, AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "3" };
+    const decision = await checkRoomHourlyInvokeBudget(env, "p1", "r1", now);
+    expect(decision.allowed).toBe(true);
+    expect(decision.usedInvokes).toBe(2);
+    expect(decision.remaining).toBe(1);
+  });
+
+  it("check blocks at the cap and reports retryAfterSeconds and resetsAt", async () => {
+    const { DB, state } = makeDb();
+    const now = new Date("2026-12-10T12:00:00Z");
+    state.runs.push(
+      { project_id: "p1", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T11:30:00Z" },
+      { project_id: "p1", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: "2026-12-10T11:45:00Z" },
+    );
+    const env = { DB, AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "2" };
+    const decision = await checkRoomHourlyInvokeBudget(env, "p1", "r1", now);
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toBe("agent_invoke_budget_exceeded");
+    expect(decision.usedInvokes).toBe(2);
+    expect(decision.budget).toBe(2);
+    expect(decision.retryAfterSeconds).toBe(1800); // oldest run 11:30 leaves the window at 12:30
+    expect(decision.resetsAt).toBe("2026-12-10T12:30:00.000Z");
+  });
+
+  it("unset env cap allows everything and spends no D1 read on the check", async () => {
+    const { DB, state } = makeDb();
+    state.runs.push(
+      { project_id: "p1", room_id: "r1", input_tokens: 1, output_tokens: 1, created_at: new Date().toISOString() },
+    );
+    const before = state.statements.length;
+    const decision = await checkRoomHourlyInvokeBudget({ DB }, "p1", "r1");
+    expect(decision.allowed).toBe(true);
+    expect(decision.budget).toBeNull();
+    expect(state.statements.length).toBe(before);
+  });
+
+  it("hourly-blocked mention: no bot query, typed budget event announced", async () => {
+    const { DB, state } = makeDb();
+    state.configRow = null; // monthly uncapped: the hourly gate alone must block
+    state.runs.push({
+      project_id: "p1",
+      room_id: "room-hourly",
+      input_tokens: 1,
+      output_tokens: 1,
+      created_at: new Date().toISOString(),
+    });
+
+    const announced = [];
+    const env = {
+      DB,
+      AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: "1",
+      ROOM: {
+        idFromName: (name) => `do:${name}`,
+        get: () => ({
+          async fetch(url, init) {
+            announced.push({ url, body: JSON.parse(init.body) });
+            return new Response("{}", { status: 200 });
+          },
+        }),
+      },
+    };
+
+    await invokeMentionedAgents(env, "p1", "room-hourly", "user-1", "hello @bot", ["@bot"], null);
+
+    const botQueries = (state.statements || []).filter((s) => s.includes("FROM bots"));
+    expect(botQueries.length).toBe(0);
+    const exceeded = announced.find((a) => a.body.type === "agent_budget_exceeded");
+    expect(exceeded).toBeDefined();
+    expect(exceeded.body.reason).toBe("agent_invoke_budget_exceeded");
+    expect(exceeded.body.usedInvokes).toBe(1);
+    expect(exceeded.body.budget).toBe(1);
+    expect(exceeded.body.retryAfterSeconds).toBeGreaterThan(0);
   });
 });

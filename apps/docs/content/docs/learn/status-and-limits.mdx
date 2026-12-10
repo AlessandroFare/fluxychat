@@ -23,6 +23,7 @@ The kernel is rooms, presence, Yjs, agents on that timeline, feeds (not chat), `
 | Maker-checker / evidence | HITL `decide` + `sealHitlEvidencePack` | Requester and agent cannot approve. Pack is SHA-256 over v2 JSON. Autonomy (`toolAutonomy`) still honors HITL. |
 | Native push | `POST /api/device/register` · SDK `createPushProvider` | Backends: expo, fcm-v1, apns. Expo Go (SDK 53+) does not receive remote push. |
 | GenAI traces | [OTel](/docs/reference/observability-otel) | `invoke_agent` / `execute_tool`, room as `gen_ai.conversation.id`. Spec: semantic-conventions-genai @ 1.42.0 Development. `fluxy.approval.wait` is ours. |
+| AI data use | [AI data use](/docs/learn/ai-data-use) | Plaintext to the provider you configure. FluxyChat does not train on your data (DPA Instructions clause). Retention defaults for runs and audit events are on that page. |
 | Browser handoff | `POST /rooms/:id/browser-handoff` | Cloudflare Browser Run / Browserbase Live View as a whisper card. Invoker only (plus named approvers). No screenshots on the transcript. |
 | A2UI | `POST /rooms/:id/a2ui` · SDK catalog | v0.9 data UI mapped to ui-kit. Buttons are attributed actions; quorum optional. Not an iframe. |
 | Public share | `/share/:token` · [guide](/docs/guides/public-share) | Unguessable token, `noindex`, no whispers/tool args. `type=public` only. |
@@ -40,13 +41,24 @@ The kernel is rooms, presence, Yjs, agents on that timeline, feeds (not chat), `
 | Bridges | Console | You create the vendor app. Not a 14-channel desk. |
 | System One | `SYSTEM_ONE_PROVIDER` | Gate next to the room LLM (e.g. Groq). Not a replacement chat model. See [Room Decisions](/docs/guides/room-decisions). |
 | Voice | `joinVoiceStage` + voice-bridge | Signaling only for media. Transcripts on the room bus. Media is yours (LiveKit/Pipecat). |
-| Hosted SAML login | Off unless `SAML_SSO_ENABLED=true` | Self-host SAML is unchanged. |
+| Hosted SAML login | On by default for paid hosted plans; off for free hosted projects with no paid tier | `SAML_SSO_ENABLED=false` kills it everywhere. `SAML_SSO_ENABLED=true` turns it on for every hosted project. Self-host is unchanged unless the kill switch is set. See [SAML SSO](/docs/security/saml-signature-verification). |
 | Shared-room agent defaults | Two-key HITL · [guide](/docs/guides/security/shared-room-agent-defaults) | On unless you opt out. Tests use synthetic markers. |
 | Room Decisions | [guide](/docs/guides/room-decisions) | Labels + floor. Default shadow. Hosted labels opt-in. |
 | Art. 50 marks | [checklist](/docs/features/art-50-checklist) | HMAC integrity, key rotation. Not a legal guarantee. |
 | Agent Inbox | `GET /inbox/agent` · SDK `fetchAgentInbox` | Pending HITL for the current approver. Accept / ignore map to HITL decide. LangGraph `{ ns, value }` and `askHuman` land on the same queue. Ambient `cron` needs `roomId`. |
 | DSA notice | `POST /public/dsa-report` · [hosted /report](https://fluxychat.com/report) | Unauthenticated, rate-limited. Share tokens are revoked, not reminted. Not legal advice. |
 | RoomDojo | `apps/worker/src/lib/room-dojo.test.js` | Synthetic two-key ON vs OFF. No exploit recipes. |
+
+## Hosted SLO (SLA-lite)
+
+This is the written availability target for hosted FluxyChat. It is a target published here, not a measured history claim.
+
+- **Target:** 99.9% monthly availability for the hosted Worker on paid plans.
+- **Excluded:** scheduled maintenance windows, and incidents caused by upstream providers (for example Cloudflare) outside our control.
+- **Self-host is not covered.** When you self-host, the Worker runs on your own Cloudflare account and you operate it, so there is no hosted SLO to credit against.
+- **Service credits live in the contract, not on this page.** Credits follow the table in the signed MSA for your plan; no credit percentage is promised here. Without a signed MSA there is no enforceable SLA, only this written target. The DPA Liability clause says the same: written SLA only in a signed MSA.
+
+`/health` answers whether the Worker is up right now. It is not a multi-region SLO measurement, and we do not publish measured uptime numbers on this page.
 
 ## Not shipped yet (priority)
 

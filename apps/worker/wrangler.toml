@@ -65,6 +65,8 @@ PUBLIC_GUEST_READ_ONLY = "false"
 # - QUOTAS_ENABLED=true
 # - DEFAULT_PRICING_VERSION=v1
 # - QUOTA_MESSAGES_PER_MONTH / QUOTA_AGENT_INVOKES_PER_MONTH / QUOTA_WEBHOOK_DELIVERIES_PER_MONTH
+# - AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR: optional anti-runaway kill-switch (invokes per room
+#   per rolling hour, counted in agent_runs). Unset means no hourly cap. See limits-and-costs docs.
 # - ALLOWED_ORIGINS=https://yourdomain.com,https://app.yourdomain.com
 # - tenant JWT secrets stored in D1 project_secrets
 # - Web search ([web-search] / [deep-research] agent prompts):

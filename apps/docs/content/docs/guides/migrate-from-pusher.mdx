@@ -1,163 +1,320 @@
 ---
-title: Migrate from Pusher / Ably / Sendbird
-description: API mapping, auth differences, and history import patterns for FluxyChat.
+title: "Migrate from Pusher"
+description: "Replace Pusher Channels with FluxyChat rooms: inventory, JWT auth, SDK swap, server trigger, presence, history import, cutover and rollback. No wire compatibility is claimed."
 ---
 
-Use this guide when replacing a third-party chat/realtime vendor with FluxyChat. For Pusher-specific parity details see [Pusher Channels parity](/docs/reference/pusher-channels-parity).
+This guide replaces a Pusher Channels setup with FluxyChat. It is a concept-level migration, not a drop-in protocol swap.
 
-## Quick mapping
+**There is no Pusher wire compatibility.** `pusher-js` cannot connect to a FluxyChat Worker, and the FluxyChat SDK does not speak Pusher frames (`pusher:connection_established`, `pusher:subscribe`, and so on). You replace the client SDK, the server trigger calls, and the channel auth endpoint. What you keep is your data model: channel names become room ids, event names stay the same where you want them to, and user ids stay the same.
 
-| Pusher / Ably | Sendbird | FluxyChat |
-|---------------|----------|-----------|
-| Channel | Group channel | Room (`rooms.id`) |
-| Private channel | - | Room `type: "group"` + membership |
-| Presence channel | Member list | WS `presence` / `member_joined` events |
-| `socket_id` | Session id | `socketId` on subscribe |
-| `POST /events` trigger | Admin message API | `POST /events` or `FluxyChatClient.sendMessage` |
-| Channel auth endpoint | Token | `POST /auth/channel` + JWT |
-| User auth | Access token | `POST /auth/signin` + user channel WS |
-| Webhooks | Platform webhooks | Signed outbound webhooks + `/webhooks` dashboard |
+One thing does exist with a Pusher-shaped surface: `POST /auth/channel`. It accepts `socket_id` plus `channel_name` (or `roomId`), requires a Bearer FluxyChat JWT, checks room access, and returns `{ auth, channel_data? }` signed with the project secret. The SDK exposes it as `authorizeChannel(socketId, roomIdOrChannelName, presenceInfo?)`. Use it only if a custom client of yours already runs the socket_id-then-authorize flow. It does not make `pusher-js` work against FluxyChat, because the WebSocket protocol after that handshake is FluxyChat frames, not Pusher frames.
 
-Ably uses channels + capabilities; map each Ably channel name one-to-one to a Fluxy room id and issue JWTs with the same `userId` you used in Ably `clientId`.
+For the full concept table see [Pusher Channels parity](/docs/reference/pusher-channels-parity). This guide is the procedure.
 
-Sendbird maps cleanly: group channel → room, open channel → public room, user → `userId` in JWT.
+## Concept map used in this guide
 
-## Auth migration
+| Pusher | FluxyChat | Notes |
+|---|---|---|
+| Channel `private-room-42` | Room id `42` | Strip the `private-`, `presence-`, or `public-` prefix. `roomIdFromChannelName` in `@fluxy-chat/sdk` does this strip for the `fluxy-migrate` import path |
+| Public channel | Room `type: "public"` | Any authenticated project member may join. Public does not mean anonymous |
+| Private channel | Room `type: "group"` (or `dm`) plus membership | Membership is enforced in the Worker and the Room Durable Object |
+| Presence channel | Presence on any room | `presenceMembers`, `member_joined`, `member_left`, `subscription_succeeded` with a members list |
+| Server trigger `pusher.trigger(channel, event, data)` | `client.triggerEvents({ roomIds, name, data })` or `sendMessage` for chat text | `POST /events` under the hood. Max 50 rooms per trigger call |
+| Client event `client-typing` | `sendClientEvent("typing", data)` from `useChat`, or a `client_event` WebSocket frame | Name must keep the `client-` prefix. Rate limited, see pitfalls |
+| `socket_id` | `socketId` from `useChat` state | Pass it back as `excludeSocketId` on trigger calls to skip the sender |
+| Channel auth endpoint (your server signs with the Pusher secret) | Mint a member JWT on your server with `POST /auth/token` (`fc_` key) | The JWT carries room access. `POST /auth/channel` is the optional Pusher-shaped helper described above |
+| User channel / `pusher.user` | `connectUser()` / `useUserChannel`, `triggerUserEvent(userId, ...)` | Per-user WebSocket at `/ws/user/:userId` |
+| Cache channel | History plus replay on connect | Not the same semantics. See "History and replay" below |
+| Encrypted channel | Room envelope encryption (`e2eEnabled`, `getRoomE2eKey`) | Not equivalent to Pusher encrypted channels. The server distributes the wrapped key. Read the parity page before you promise this to anyone |
+| Webhooks: `channel_occupied`, `channel_vacated`, `member_added`, client events | Webhooks: `room.occupied`, `room.vacated`, `member_joined`, `client_event` | Re-register them in the dashboard and verify signatures with the new secret |
 
-**Pusher:** server signs subscription to `private-*` channels.
+## Step 1: Inventory what you actually use
 
-**FluxyChat:** mint a member JWT on your backend:
+Do not migrate from memory. Grep the codebase and write the list down.
+
+```bash
+# Client side: every subscribe, bind, and client trigger
+grep -rn "pusher.subscribe\|\.bind(\|channel.trigger\|Pusher(" src/
+
+# Server side: every trigger and auth use
+grep -rn "pusher.trigger\|\.triggerBatch\|authorizeChannel\|/pusher/auth" server/ src/
+```
+
+Record one row per item:
+
+| What to record | Why you need it |
+|---|---|
+| Channel name pattern, for example `private-room-{id}`, `presence-lobby` | Becomes the room id rule. One rule for the whole migration, no per-room exceptions |
+| Public, private, or presence | Decides room `type` and membership setup |
+| Event names your server triggers, and their payload shape | These become `name` and `data` on `triggerEvents`, or plain messages if they are chat text |
+| Event names clients send with `trigger("client-...")` | These become `sendClientEvent` calls. Check their rate first, see pitfalls |
+| Where `channel.bind` handlers render, log, or advance state | Each handler needs a named FluxyChat target: `messages`, `onServerEvent`, `onAnyEvent`, or `presenceMembers` |
+| Auth endpoint logic: how you derive `user_id` from the session | That derivation moves to your JWT mint call. The user id itself should not change |
+| Webhooks you subscribed to in the Pusher dashboard | You re-register them under FluxyChat names. Anything with no equivalent goes on the "not ported" list |
+| Cache channels and anything that reads "the last event" on join | Pusher cache semantics do not carry over. Plan the replacement explicitly |
+
+Exit criteria for this step: every `subscribe` has a room id rule, every `bind` has a target, every server `trigger` has a replacement call.
+
+## Step 2: Create the FluxyChat project and rooms
+
+Create the project, keep the secret `fc_` key on your server only. Create one room per Pusher channel using your naming rule from step 1. Add members to private rooms at creation time or through the room APIs. Public rooms (`type: "public"`) lazy-join an authenticated member on first connect.
+
+Keep the room id short and stable. Room ids accepted by the trigger route match `[a-zA-Z0-9_-]{1,128}`. If your Pusher channel names carry structure beyond the prefix (for example `private-room-42-thread-7`), decide now whether that suffix is part of the room id or part of your own routing. Changing it later means reissuing ids.
+
+## Step 3: Replace channel auth with a server-minted JWT
+
+Pusher auth answers one question: "may this socket join this channel?" FluxyChat splits it. Your server first proves who the user is, then mints a short-lived member JWT. Room membership is checked by the Worker on every connect and request.
 
 ```ts
-// Your auth server
-const token = await signFluxyMemberJwt({
-  projectId,
-  userId: pusherUserId,
-  roles: ["member"],
-  exp: "1h",
+// Your server (Node, Next.js route handler, or any backend). FLUXY_API_KEY is an fc_ key.
+export async function POST(request: Request) {
+  const session = await getYourSession(request); // however you already do this
+  if (!session) return Response.json({ error: "unauthorized" }, { status: 401 });
+
+  const res = await fetch(`${process.env.FLUXY_BASE_URL}/auth/token`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Fluxy-Api-Key": process.env.FLUXY_API_KEY!,
+    },
+    body: JSON.stringify({
+      userId: session.userId, // same id you used as Pusher user_id
+      roles: ["member"],
+      ttlSeconds: 3600, // clamped 60 to 86400 by the Worker
+    }),
+  });
+  const { token } = (await res.json()) as { token: string };
+  return Response.json({ token });
+}
+```
+
+Rules that bite people:
+
+- `pk_` publishable keys cannot mint member JWTs. `POST /auth/token` rejects them. `pk_` is for guest and anonymous flows only.
+- Never mint from the browser. The `fc_` key stays server side.
+- Refresh before expiry. The SDK accepts a token source function through `FluxyRealtimeProvider` (`authTokenProvider`), or call `client.setToken(next)` yourself. See [Auth and JWT](/docs/guides/auth-jwt).
+
+If a custom client of yours still runs the authorize-then-subscribe flow, `POST /auth/channel` with `{ socket_id, channel_name }` returns a Pusher-shaped `{ auth, channel_data? }` response after the same JWT and room access checks. Treat it as a migration helper for that client, not as Pusher compatibility.
+
+## Step 4: Install the SDK and swap the client
+
+```bash
+npm install @fluxy-chat/sdk @fluxy-chat/react
+```
+
+Before (Pusher):
+
+```ts
+import Pusher from "pusher-js";
+
+const pusher = new Pusher(PUSHER_KEY, {
+  cluster: "eu",
+  channelAuthorization: { endpoint: "/pusher/auth", transport: "ajax" },
+});
+const channel = pusher.subscribe("private-room-42");
+channel.bind("new-message", (data) => renderMessage(data));
+channel.bind("score-update", (data) => renderScore(data));
+channel.bind("client-typing", (data) => showTyping(data.userId));
+void channel.trigger("client-typing", { userId: me });
+```
+
+After (FluxyChat). One complete component wiring:
+
+```tsx
+"use client";
+
+import { useMemo } from "react";
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+import { useChat } from "@fluxy-chat/react";
+
+export function Room42({ baseUrl, userId, token }: { baseUrl: string; userId: string; token: string }) {
+  const client = useMemo(
+    () => new FluxyChatClient({ baseUrl, userId, token }),
+    [baseUrl, userId, token],
+  );
+
+  const {
+    messages,
+    sendMessage,
+    sendClientEvent,
+    presenceMembers,
+    connectionState,
+    socketId,
+  } = useChat({
+    roomId: "42", // channel "private-room-42" with the prefix stripped
+    client,
+    presenceInfo: { name: "Ada", avatar_url: "https://example.com/ada.png" },
+    onServerEvent: (ev) => {
+      if (ev.name === "score-update") renderScore(ev.data);
+    },
+    onAnyEvent: (ev) => {
+      if (ev.type === "client_event" && ev.eventName === "client-typing") {
+        showTyping(ev.userId);
+      }
+    },
+  });
+
+  return (
+    <div>
+      <p>{connectionState.status}</p>
+      <ul>
+        {presenceMembers.map((m) => (
+          <li key={m.userId}>{m.userId}</li>
+        ))}
+      </ul>
+      {messages.map((m) => (
+        <p key={m.id}>{m.content}</p>
+      ))}
+      <button onClick={() => void sendMessage("hello")}>Send</button>
+      <button onClick={() => sendClientEvent("typing", { userId })}>Typing</button>
+      <span data-socket={socketId} />
+    </div>
+  );
+}
+```
+
+Mapping notes for this swap:
+
+- `useChat` takes one options object: `{ roomId, client, ... }`. There is no positional `useChat(roomId)` form.
+- Chat text that you used to trigger as an event and render yourself now goes through `sendMessage`. It is persisted, ordered in the room, and replayed to late joiners. Use `triggerEvents` only for events that are not chat messages.
+- Server-triggered events (your old `pusher.trigger`) arrive through `onServerEvent` with `ev.name` and `ev.data`. Your old `bind("score-update", ...)` handler moves there unchanged in shape: `ev.data` is your payload object.
+- Client events you receive arrive through `onAnyEvent` as `{ type: "client_event", eventName, data, userId }`. `useChat` also keeps only the most recent one in `lastClientEvent` state. If you need every event, handle them in `onAnyEvent`, not in state.
+- `useChat` loads REST history on mount by default (`replay: "connect"`) and applies live frames on top. You do not need a cache channel replacement for chat history.
+
+## Step 5: Replace server triggers
+
+Before (Pusher server SDK):
+
+```ts
+await pusher.trigger("private-room-42", "score-update", { home: 2, away: 1 });
+await pusher.trigger(["private-room-42", "private-room-43"], "announce", { text: "hi" });
+```
+
+After (FluxyChat). Chat text goes through the message API. Non-message events go through `triggerEvents`:
+
+```ts
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+// Server-side client with a member or admin JWT for the acting user.
+const client = new FluxyChatClient({ baseUrl, userId: "system", token: serverJwt });
+
+// A chat message. Persisted and ordered in the room.
+await client.createMessage("42", "Match over. Final score inside.", null);
+
+// An ephemeral server event. Receivers get it via onServerEvent.
+await client.triggerEvents({
+  roomIds: ["42", "43"],
+  name: "score-update",
+  data: { home: 2, away: 1 },
 });
 ```
 
-Pass `token` to `FluxyChatClient` or `?token=` on the WebSocket URL. No separate per-channel auth call unless you use the optional `POST /auth/channel` helper for Pusher-compatible clients.
+The caller must be a member of each room, or hold an `admin` or `owner` role. One trigger call covers at most 50 rooms. Pass `excludeSocketId` (from `socketId` in `useChat` state) when the sender is connected and must not receive their own event back.
 
-## Client SDK swap
+Per-user events (your old user channel usage) go through `triggerUserEvent(userId, { name, data })`, delivered on `/ws/user/:userId` and, by default, fanned out to room sockets that user is subscribed to.
 
-```ts
-// Before (Pusher)
-const pusher = new Pusher(key, { cluster: "eu", authEndpoint: "/pusher/auth" });
-const channel = pusher.subscribe("private-room-42");
-channel.bind("new-message", handler);
+## Step 6: Presence, with its real limits
 
-// After (FluxyChat)
-import { useChat } from "@fluxy-chat/react";
+Pusher presence gives you a members map with per-user `user_info`. FluxyChat presence rides on the room socket:
 
-const { messages, sendMessage } = useChat("room-42");
-// messages updates include history + live WS
-```
+- On connect you receive a `subscription_succeeded` frame with `members` (each `{ userId, userInfo }`), `subscriptionCount`, and `socketId`.
+- Join and leave arrive as `member_joined` and `member_left`. In `useChat`, render from `presenceMembers` and `subscriptionCount`.
+- Extra profile data goes in `presenceInfo` on connect (the `useChat` option above). It is allowlisted: `name` (max 64 chars), `role` (max 32), `avatar_url` (`https://` only, max 64). Anything else in the object is dropped. If your Pusher `user_info` carried custom fields, they will not survive. Send them as a `client_event` or store them in your own backend and join them client side by `userId`. This is the most common silent breakage in this migration.
 
-REST history: `GET /rooms/{roomId}/messages` replaces polling or Pusher cache channels.
+Size limit that changes UI code: up to 250 unique users, the room sends a detailed roster. Above 250 unique users, presence switches to aggregate: `presenceKind: "aggregate"`, a total `count`, and a sample of 24 members. Check `presenceKind` before rendering a full roster. See [Presence and typing](/docs/core/presence-typing).
 
-## Map an export with fluxy-migrate
+Pitfall: presence membership is not room membership. A user can be a room member and offline, or leave presence without disconnecting. Do not rebuild your Pusher `members` cache (including "who is online" checks against the Pusher REST API) as a presence lookup. If you need roster truth, use the room members API. If you need "who is here now", use `presenceMembers`.
 
-You download JSON from the old vendor. We do not scrape their API.
+## Step 7: Client events, with their real limits
+
+Your old `channel.trigger("client-...")` calls map to `sendClientEvent(name, data)`, which adds the `client-` prefix if missing and sends a `client_event` frame.
+
+Limits that Pusher did not impose this way:
+
+- 10 client events per minute. Names must match `client-[a-zA-Z0-9_.-]+` and stay under 128 chars.
+- Names starting with `client-ephemeral-` skip outbound webhooks. Use that prefix for signals nobody should store.
+- High-frequency signals (pointers, drags, drawing strokes) do not belong on client events. Use cursors instead: `sendCursor` from `useChat`, up to 600 per minute, no persistence, no webhooks. Sending 60 Hz pointers as client events will hit the 10 per minute cap and stop silently on the client after the server starts rejecting them.
+
+If your inventory from step 1 shows a client event firing more than a few times per minute per user, redesign it before cutover, not after.
+
+## Step 8: History and replay. What does not port
+
+Pusher channels are live-only. Nothing you received while disconnected comes back, except the single cached event on a cache channel. FluxyChat rooms persist messages, so the semantics differ in your favour, but three things still need explicit handling:
+
+1. **Old Pusher events are gone.** Triggered events from before the migration were never stored by Pusher, so there is nothing to import for them. Only chat text you stored in your own database can be backfilled (step 9).
+2. **Replay on reconnect is bounded.** The SDK resumes with its last room sequence (`lastSeq`). The server replays persisted message events with `seq > lastSeq`, up to 500 events per resume reply (200 by default on the server side). The underlying event log keeps 30 days by default (`RETENTION_DAYS_ROOM_MESSAGE_EVENTS` overrides it). A client that stays away longer than the retention window cannot fill its gap from the log. On a gap it cannot fill, the SDK surfaces a discontinuity and `useChat` reloads REST history on reconnect (`replayHistoryOnReconnect` defaults to true). Design for "reload history" as the normal path after long absences, not as an error case. See [Connection state](/docs/core/connection-state) and [Edge room history](/docs/guides/realtime/edge-room-history).
+3. **Ordering is per room.** FluxyChat orders by room sequence inside one room. There is no cross-room total order comparable to a Pusher app-wide event stream. If your UI merges several channels into one timeline, keep merging client side by timestamp and your own event ids, as you do today.
+
+## Step 9: Import history you own, and export history you want to keep
+
+If you stored chat text yourself (the common case: Pusher was only the transport), import it with the admin backfill route. Rooms must exist first.
 
 ```bash
-pnpm --filter @fluxy-chat/sdk build
-npx fluxy-migrate ./pusher-or-ably-export.json --out rows.json
-FLUXY_WORKER_URL=… FLUXY_ADMIN_JWT=… pnpm import-chat-history ./rows.json
-```
-
-Cap 400 rows. `private-` / `presence-` prefixes are stripped from channel names. This is not a live proxy of Pusher Channels.
-
-## Import message history
-
-FluxyChat has no vendor lock-in import API: push history via REST:
-
-```bash
-# Batch import (server-side, admin JWT)
-curl -X POST "$WORKER/rooms/support-1/messages" \
-  -H "Authorization: Bearer $ADMIN_JWT" \
+# One row. Admin JWT. clientMessageId makes re-runs idempotent (skipped, not duplicated).
+curl -X POST "$FLUXY_BASE_URL/admin/messages/import" \
+  -H "Authorization: Bearer $FLUXY_ADMIN_JWT" \
   -H "Content-Type: application/json" \
   -d '{
-    "content": "Legacy message body",
-    "userId": "legacy-user-id",
-    "createdAt": "2024-06-01T12:00:00.000Z"
-  }'
-```
-
-Recommended import script (repo root):
-
-```bash
-# messages.json → [{ "roomId", "content", "userId?", "createdAt?", "clientMessageId?" }]
-FLUXY_WORKER_URL=https://your-worker FLUXY_ADMIN_JWT=eyJ... pnpm import-chat-history ./export/messages.json
-```
-
-Uses `POST /admin/messages/import` with optional **backdated `createdAt`** and **legacy `userId`**. `clientMessageId` keeps re-runs idempotent. Batch mode: up to 100 rows per request via `/admin/messages/import/batch`.
-
-Single message example:
-
-```bash
-curl -X POST "$WORKER/admin/messages/import" \
-  -H "Authorization: Bearer $ADMIN_JWT" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "roomId": "support-1",
-    "userId": "legacy-user-42",
+    "roomId": "42",
+    "userId": "legacy-user-7",
     "content": "Imported body",
     "createdAt": "2024-06-01T12:00:00.000Z",
     "clientMessageId": "pusher-991"
   }'
 ```
 
-Legacy SDK skeleton (without admin backfill):
+Facts from the implementation:
 
-```ts
-import { FluxyChatClient } from "@fluxy-chat/sdk";
+- Batch route `POST /admin/messages/import/batch` accepts at most 100 rows per request. Content is capped at 32,000 chars per row. `createdAt` may be backdated but not more than 60 seconds in the future.
+- The repo script `scripts/import-chat-history.mjs` (repo root, `pnpm import-chat-history ./rows.json`) batches these calls with retry on rate limits. Input is a JSON array of `{ roomId, content, userId?, createdAt?, clientMessageId? }`.
+- `packages/sdk` ships `fluxy-migrate`: `npx fluxy-migrate ./vendor-export.json --out rows.json` converts a vendor dump to import rows, caps output at 400 rows, and strips `private-` and `presence-` prefixes from channel names. It reads a file you already downloaded. It does not call the old vendor API for you. You do not scrape either; export from your own store.
+- Imports land as normal room messages and fan out live. Run backfill before cutover, while readers are still on Pusher, or imported rows will appear as new messages to anyone already switched over.
 
-async function importHistory(
-  client: FluxyChatClient,
-  rows: Array<{ roomId: string; userId: string; content: string; createdAt: string }>,
-) {
-  for (const row of rows) {
-    await client.createMessage(row.roomId, row.content, null, undefined, undefined, {
-      createdAt: row.createdAt,
-      userId: row.userId,
-    });
-    await new Promise((r) => setTimeout(r, 50));
-  }
-}
-```
+Your exit story on the FluxyChat side later: `GET /export/rooms/{roomId}.markdown` (or `.pdf`) with a Bearer JWT that has room access, capped at 5,000 messages per export, with optional `from` and `to` bounds. The SDK wraps it as `exportRoomMarkdown(roomId)` and `exportRoomPdf(roomId)`. See [Room export](/docs/reference/room-export).
 
-Verify `createMessage` options against OpenAPI for your Worker version, use admin/service JWT for backdated `createdAt`.
+## Step 10: Cutover with a temporary double channel
 
-## Webhooks
+Do one room pattern at a time, behind a client config flag. Never flip every user at once.
 
-| Pusher event | Fluxy webhook |
-|--------------|---------------|
-| `channel_vacated` | `room.vacated` |
-| `member_added` | `room.member_joined` |
-| Client events | `client_event` |
-| - | `message.created`, `message.updated`, inbox events |
+1. Server dual-writes for migrated rooms: every trigger goes to Pusher and to FluxyChat (`triggerEvents` or `createMessage`) with the same event name and payload. Pusher subscribers see no change.
+2. Client flag on: subscribe to FluxyChat only for rendering, keep the Pusher subscription alive in the background and log divergences. Dedupe by your own ids: `clientMessageId` for messages you send, your event payload ids for triggered events. FluxyChat ids and Pusher ids are different namespaces.
+3. Backfill history (step 9) while readers are still on Pusher.
+4. Flip the flag for a small cohort. Compare `connectionState.status`, presence counts, and message gaps against the Pusher background subscription for that cohort.
+5. Flip the rest. Keep the Pusher subscription code path deployed but unreachable behind the flag for one rollback window (7 days of read-only Pusher is a sane default, not a requirement).
+6. Stop dual-writing. Remove Pusher auth, triggers, and webhooks. Then delete the flag and the old client code in a follow-up release.
 
-Re-point your backend URL in dashboard **Webhooks** and verify HMAC signature with the project secret.
+Rollback during the window is a flag flip back to Pusher rendering. It works only while dual-write is still on. After dual-write stops, rollback means re-enabling it and accepting that messages sent only to FluxyChat during the gap exist only there. Decide in advance whether that is acceptable, and write it down in the rollout plan.
 
-## Feature parity checklist
+Webhooks during cutover: register the FluxyChat equivalents (`message.created`, `room.occupied`, `room.vacated`, `member_joined`, `client_event`) pointing at the same handler, and make the handler idempotent by event id. For one window both vendors will call it.
 
-- [ ] Private/presence → room types + WS presence
-- [ ] Client events → `client-*` WS events (rate-limited)
-- [ ] Encrypted channels → room envelope encryption (`e2eEnabled` + `/e2e-key`): server-distributed key, not equivalent to Pusher encrypted channels (see [Pusher Channels parity](/docs/reference/pusher-channels-parity))
-- [ ] User notifications → user channel + `useInbox`
-- [ ] Push → Web push (VAPID) or mobile SDK
+## Costs to compare, qualitatively
 
-## Rollout strategy
+Do not compare a Pusher bill line against a FluxyChat feature list. Compare the metered unit:
 
-1. Dual-write new messages to Fluxy while reading legacy for history
-2. Backfill history with import script
-3. Cut over WebSocket URL in client config flag
-4. Drain legacy vendor after 7-day read-only window
+- Pusher meters connections and messages against your app, priced by Pusher.
+- Self-hosted FluxyChat runs on your own Cloudflare account. Cost follows Cloudflare usage: Durable Object requests and duration for active rooms, D1 reads and writes for persisted messages, and bandwidth. Idle rooms hibernate, so an empty room costs close to nothing between events. That also means a hot room's cost is yours to watch: sustained high-frequency events are paid fan-out, not a flat subscription.
+- Hosted FluxyChat is beta. Check the current terms before planning spend around it.
 
-## See also
+The numbers, caps, and traps (hibernation, alarm loops, D1 read metering) live in [Limits and costs](/docs/learn/limits-and-costs). Read that page before you size the migration, and re-check it after your first week of real traffic. Also see [Status and limits](/docs/learn/status-and-limits) for what is shipped versus labs.
 
-- [Pusher Channels parity](/docs/reference/pusher-channels-parity)
-- [Auth & JWT](/docs/guides/auth-jwt)
+## Checklist
+
+- [ ] Channel inventory written down, with the room id rule
+- [ ] Every `bind` handler has a FluxyChat target (`messages`, `onServerEvent`, `onAnyEvent`, or presence state)
+- [ ] Server triggers split into chat messages (`createMessage` / `sendMessage`) and events (`triggerEvents`)
+- [ ] Auth endpoint replaced by server-side `POST /auth/token` minting. No `fc_` key in the browser
+- [ ] `presenceInfo` fields limited to the allowlist, or moved server side and joined by `userId`
+- [ ] Client events audited against the 10 per minute cap. Pointers moved to cursors
+- [ ] History backfill run with `clientMessageId` set, before readers switch
+- [ ] Dual-write and double-subscribe window defined, with a rollback deadline
+- [ ] Webhooks re-registered under FluxyChat names, handler idempotent
+- [ ] Encrypted channels decision recorded. Not equivalent, see the parity page
+
+## Related
+
+- [Pusher Channels parity](/docs/reference/pusher-channels-parity): the concept table, cache channels, user channel, terminate connections
+- [Auth and JWT](/docs/guides/auth-jwt): minting, roles, refresh
+- [Presence and typing](/docs/core/presence-typing): roster caps and cursors
+- [Connection state](/docs/core/connection-state): reconnect, degraded-http, resume behaviour
 - [Testing integrations](/docs/guides/testing-integration)
+- [Limits and costs](/docs/learn/limits-and-costs)

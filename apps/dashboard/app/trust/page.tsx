@@ -58,9 +58,10 @@ export default function TrustPage() {
           <span className={styles.pageEyebrow}>Trust / hosted beta</span>
           <h1 className={styles.pageTitle}>The honest version.</h1>
           <p className={styles.pageLede}>
-            Hosted FluxyChat is open beta. No SLA. No SOC 2 letter, no pen-test PDF, no HIPAA BAA.
-            Hosted login does not include SAML. SSO/SCIM is for self-host. A written MSA waits on a
-            paying customer.
+            Hosted FluxyChat is open beta. No enforceable SLA without a signed MSA: the written
+            target is 99.9% for paid hosted plans, with service credits only per the MSA table.
+            No SOC 2 letter, no pen-test PDF, no HIPAA BAA. Hosted SAML SSO is on by default for
+            paid plans; free hosted projects stay off. SSO/SCIM for self-host is unchanged.
           </p>
         </div>
         <div className={styles.pageMeta}>

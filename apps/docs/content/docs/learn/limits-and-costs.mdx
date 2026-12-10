@@ -1,0 +1,80 @@
+---
+title: Limits and costs
+description: Hard limits in the code, Cloudflare published limits, the cost drivers that decide your bill, and the anti-runaway checklist.
+---
+
+This page collects the numbers that decide a FluxyChat bill. Values marked "in code" live in this repository and can be checked there. Values marked "Cloudflare published" come from Cloudflare's own limits and pricing pages, linked below: read the current values there before sizing a deployment, because platform limits change. No measured invoice figure is published here. The [hibernation cost page](/docs/learn/durable-objects-hibernation-cost) explains how to measure idle duration in staging, and [status and limits](/docs/learn/status-and-limits) tracks what is shipped.
+
+## Hard limits in code
+
+| Area | Limit | Where |
+| --- | --- | --- |
+| Chat message content | 4000 characters | `message-validation.js` (`MAX_MESSAGE_LENGTH`) |
+| Reconnect replay on WebSocket connect | 50 messages by default, 500 at most (`replayLimit` cannot exceed 500) | `room-do.js` (`DEFAULT_WS_HISTORY_LIMIT`, `MAX_WS_HISTORY_LIMIT`) |
+| Durable Streams append | 8 MiB per request body | `durable-streams.js` (`MAX_STREAM_APPEND_BYTES`) |
+| Durable Streams catch-up read | 500 messages and 1 MiB per response | `durable-streams.js` (`MAX_STREAM_READ_MESSAGES`, `MAX_STREAM_READ_BYTES`) |
+| Location updates | 1 per second per track, tracks pruned after 30 seconds stale | `room-do.js` (`LOCATION_UPDATE_INTERVAL_MS`, `LOCATION_STALE_TTL_MS`) |
+| Cursor frames | 600 per minute | `room-presence.js` (`CURSOR_MAX_PER_MINUTE`) |
+| Client events | 10 per minute | `room-presence.js` (`CLIENT_EVENT_MAX_PER_MINUTE`) |
+| Derived state sets | 30 per minute | `room-derived.js` (`DERIVED_SET_MAX_PER_MINUTE`) |
+| Agent HTTP invoke, per agent | `rate_limit_rpm` on the bot row, default 60 per minute, answered 429 `agent_rate_limit_exceeded` | `agents-http.js` |
+| Agent loop presets | standard: 10 steps, 120 seconds. deepResearch: 25 steps, 300 seconds. autonomous: 50 steps, 600 seconds, 100000 tokens | `loop-control.js` (`LOOP_PRESETS`) |
+| Transcript import | 400 messages per import | see [status and limits](/docs/learn/status-and-limits) |
+
+There is no hard cap on room size in the room object itself. Very large rooms are handled by the supergroup sharding path documented in [status and limits](/docs/learn/status-and-limits).
+
+## Storage and platform limits (Cloudflare published)
+
+Every Durable Object class in `wrangler.toml` is SQLite-backed (`new_sqlite_classes` migrations): one Room object per room, one Agent object per room agent session, one Stream object per stream path, one IP rate limiter per scope.
+
+Cloudflare publishes a maximum size of 10 GB per SQLite-backed Durable Object and 10 GB per D1 database on paid plans (500 MB on the free plan). Statement size, bound parameters, and query timeout limits for D1 are also published by Cloudflare and change independently of this codebase. Verify current values before you size a deployment:
+
+- [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/)
+- [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)
+- [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
+- [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
+
+## What drives cost
+
+Durable Objects pricing used by the in-product room cost ledger (`room-cost-ledger.js`, sourced from the Cloudflare pricing page, Aug 2026): $0.15 per million requests after the first 1 million included per month, and $12.50 per million GB-s of duration with each object metered at 128 MB, after 400000 GB-s included per month. Inbound WebSocket frames bill at a 20-to-1 ratio (20 frames count as 1 request). D1 bills rows read, rows written, and storage: current rates live on the D1 pricing page linked above.
+
+| Driver | Billed as | How FluxyChat shapes it |
+| --- | --- | --- |
+| Persisted chat message | D1 rows written | Messages land in a write-behind WAL in DO storage first, then flush to D1 in batches: every 200 ms or at 20 messages, one `D1.batch()` per flush (`MESSAGE_D1_WAL_FLUSH_MS`, `MESSAGE_D1_WAL_MAX_BATCH`). Setting `MESSAGE_D1_WRITE_BEHIND=false` restores one INSERT per message. |
+| Ephemeral frames (presence, cursor, typing) | DO requests and handler duration, no D1 write | Capped per minute in the table above. Ping and pong frames are answered by the runtime auto-response without waking the object. |
+| Agent streaming deltas | DO requests and duration | Stream updates flush at most every 180 ms per active stream, not per token (`STREAM_FLUSH_MS` in `room-do.js`). |
+| Fan-out to room members | Handler duration grows with recipients | The room cost ledger counts outbound frames per recipient (`wsFramesOut`), so a broadcast to a large room is visible as handler time. |
+| Alarms | One request plus handler duration per firing | One alarm slot per object, with a named job queue in storage (`do-alarm-scheduler.js`). The slot is armed only when empty or when a new deadline is earlier than the armed one (`getAlarm()` guard). Failed alarm work retries with exponential backoff capped at 30 minutes (`do-retry-taxonomy.js`). The room alarm handler also writes a PITR snapshot checkpoint on each firing. |
+| D1 reads (history, replay, search) | D1 rows read | Hot message queries filter on `(project_id, room_id, created_at)`, covered by `idx_messages_project_room_created` (migration 0020). Replay is capped at 500 rows per connect. |
+| Cron jobs | Worker scheduled invocations | `wrangler.toml` triggers: `*/5 * * * *` webhook flush and alert evaluation, `*/15 * * * *` notification batch, `0 */6 * * *` models sync, `0 3 * * *` retention, `0 8 * * *` daily digest. |
+| Agent invokes | Your LLM provider bill, plus DO and D1 run records | Bounded by the budgets in the next section. |
+
+## Agent budgets and kill-switches
+
+Four independent ceilings exist. None of them is a billing system: plan quotas decide what a hosted project may use, these guardrails decide what a runaway room can spend.
+
+1. **Per-agent HTTP rate limit.** Each bot row carries `rate_limit_rpm` (default 60 per minute). Over the limit, `POST /agents/:id/invoke` answers 429 `agent_rate_limit_exceeded`.
+2. **Project monthly quotas.** `QUOTA_AGENT_INVOKES_PER_MONTH` and companions consume from D1 project usage and answer 402 `quota_exceeded` with a reset time.
+3. **Monthly per-room token budget (opt-in).** A room can carry a `monthly_token_budget` in `room_agent_budgets`. The gate runs before any LLM call on the mention path (`invokeMentionedAgents`) and on `POST /agents/:id/invoke`, holds a per-invoke token estimate while a run is in flight, and announces `agent_budget_exceeded` to the room. Rooms without a row are uncapped.
+4. **Hourly per-room invoke kill-switch (opt-in, env).** Set `AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR` to an integer. Invokes per room are then capped over a rolling 60 minutes, counted from `agent_runs` rows for that project and room. On the HTTP invoke route the answer is 429 with `error: "budget_exceeded"`, `reason: "agent_invoke_budget_exceeded"`, `usedInvokes`, `limit`, `retryAfterSeconds`, and `resetsAt`. On the mention path the room receives an `agent_budget_exceeded` event with the same reason instead of an LLM call.
+
+Hourly kill-switch semantics, stated plainly:
+
+- Unset, empty, invalid, or zero means no hourly cap, and the check spends no D1 read. Existing deployments do not change behavior until an operator opts in.
+- The count is of persisted run rows. Concurrent invokes that pass the check before either run row lands can overshoot by the in-flight count. Keep the monthly token budget enabled on agent rooms when you need a hard token ceiling.
+- A failed usage lookup fails open, matching the monthly usage lookup.
+- Nested `run_agent` tool calls are not invokes and are not counted. Scheduled agent fires, ambient agents, and `POST /ag-ui/run` do not pass through this hourly counter today.
+
+## Anti-runaway checklist
+
+- **Keep hibernation on.** Room sockets use `acceptWebSocket`, never a long-lived `accept()` pin. Idle connected time should not hold the object in memory: see the [hibernation cost page](/docs/learn/durable-objects-hibernation-cost).
+- **Schedule alarms through the scheduler.** `do-alarm-scheduler.js` keeps one named job queue per object and arms the single alarm slot only when it is empty or the new deadline is earlier. If you call `storage.setAlarm` directly in new code, guard it with `getAlarm()` the same way (`ip-rate-limiter-do.js` is the reference pattern). Never reschedule on a fixed sub-second interval, and let retries back off (capped at 30 minutes here) instead of looping.
+- **Keep hot D1 queries indexed.** New room-scoped queries must filter on indexed prefixes such as `(project_id, room_id, created_at)`. An unindexed room query bills rows read on every call, including replay on reconnect.
+- **Set the hourly kill-switch in production.** `AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR` in `[vars]` or as a secret, sized to your busiest legitimate hour. Add a monthly token budget row for every room with agents.
+- **Turn on Cloudflare billing notifications and usage alerts** in the dashboard, and run a staging hour with many idle sockets before production traffic. Read the Durable Object duration metric to confirm hibernation, per the [hibernation cost page](/docs/learn/durable-objects-hibernation-cost).
+- **Do not retry-loop on WebSocket close.** Client retries after close code 1008 multiply connect cost. Back off in the client.
+- **Delete or archive dead rooms** if a deployment creates thousands of idle objects. Storage is billed per object regardless of traffic.
+
+## What is not published
+
+Idle duration measured from a real invoice, and per-room invoice figures, are not published on this site. The room cost ledger exposes live counters per room (requests, frames, alarms, handler duration) so you can measure your own deployment. Treat every price on this page as a variable to check on Cloudflare's pricing pages, not as a quote.

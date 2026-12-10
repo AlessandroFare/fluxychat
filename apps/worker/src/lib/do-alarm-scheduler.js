@@ -111,7 +111,7 @@ export async function takeDueDoAlarmJobs(storage, now = Date.now()) {
 }
 
 /**
- * @param {{ put: Function, setAlarm?: Function, deleteAlarm?: Function }} storage
+ * @param {{ put: Function, setAlarm?: Function, deleteAlarm?: Function, getAlarm?: Function }} storage
  * @param {Map<string, AlarmJob>} jobs
  */
 async function persistAndArm(storage, jobs) {
@@ -122,5 +122,15 @@ async function persistAndArm(storage, jobs) {
     return;
   }
   if (typeof storage.setAlarm !== "function") return;
+  // G1 anti-runaway: arm the slot only when it is empty or fires later than
+  // the earliest due job. Re-setting an alarm that is already armed at or
+  // before `next` only churns the alarm subsystem; the armed alarm still
+  // wakes the object, pops due jobs, and re-arms the remainder. Storages
+  // without getAlarm (older test fakes) keep the previous always-set behavior.
+  if (typeof storage.getAlarm === "function") {
+    const current = await storage.getAlarm();
+    const currentMs = current == null ? NaN : Number(current);
+    if (Number.isFinite(currentMs) && currentMs <= next) return;
+  }
   await storage.setAlarm(next);
 }

@@ -5,6 +5,17 @@ description: Scaffold a FluxyChat app, set env vars, and mint a member JWT.
 
 Use the scoped CLI. Bare `npx create-fluxy-chat` is a different package and 404s.
 
+## For coding agents
+
+The agent surface is one file with three identical copies: `SKILL.md` at the repo root (canonical), `skills/fluxychat/SKILL.md` (the `npx skills add` source), and `apps/dashboard/public/SKILL.md` (served at https://fluxychat.com/SKILL.md). Edit the root file and copy it to both.
+
+```bash
+npx skills add AlessandroFare/fluxychat --skill fluxychat        # integration quickstart, auth, MCP, AG-UI
+npx skills add AlessandroFare/fluxychat --skill fluxy-chat-room  # gold room scaffold: mention, stream, whisper, feeds
+```
+
+To operate live rooms from an agent instead of writing integration code, use MCP over Streamable HTTP: `POST /mcp` (project scope) or `POST /mcp/rooms/:roomId` (one room), `Authorization: Bearer <member-jwt>`. What the server enforces today, including the one real per-room token scope (guest-only JWTs) and the scopes that do not exist yet, is stated in [Room as MCP server](/docs/guides/room-as-mcp-server). Remote endpoint: `https://api.fluxychat.com/mcp`.
+
 ## Hosted app
 
 ```bash

@@ -37,6 +37,10 @@ curl -sS -X POST "https://api.fluxychat.com/mcp" \
 
 A self-hosted Worker keeps the same `server.json` shape, but change `remotes[0].url` to your own host before you file a listing for it. Do not point a listing at an endpoint you do not serve.
 
+## Auth
+
+The remote endpoint requires `Authorization: Bearer <project JWT>` (the same HS256 member JWT as REST/WebSocket, minted server-side with the `fc_` key). Calls without a token return 401. The protected-resource metadata advertises one scope name, `mcp`; there is no OAuth authorization server and no granular token scopes today, and a member JWT is not confined to one room by any claim. The only per-room token scope is the guest-only public-room JWT on `POST /mcp/rooms/:roomId`. Details and a verified rejection example: [Room as MCP server](/docs/guides/room-as-mcp-server).
+
 ## Updating the listing
 
 1. Bump `version` in `apps/worker/server.json` and keep `name` / `websiteUrl` / `remotes` accurate.

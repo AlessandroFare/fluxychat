@@ -7,9 +7,16 @@ FluxyChat can verify SAML responses from your IdP on the Worker (`apps/worker/sr
 
 Turn this on only after JWT auth works. SSO sits on top of the same rooms and member tokens.
 
-## Gate: SAML_SSO_ENABLED (hosted)
+## Gate: plan first, then SAML_SSO_ENABLED
 
-On hosted deployments, SAML login is **off** until `SAML_SSO_ENABLED=true` in the Worker environment. While off, `POST /saml/acs`, `GET /saml/metadata`, and `POST /saml/config` return `503 { "error": "saml_disabled" }`. `GET /saml/config` still answers with `{ "configured": false, "hostedDisabled": true }`. Self-host is unchanged; the flag only gates the hosted login path (see [Status and limits](/docs/learn/status-and-limits)).
+The gate is decided per project, from the plan on `project_plans`:
+
+- **Hosted, paid plan** (`starter`, `pro`, `team`, or `growth` with a billing status that is not cancelled or unpaid): SAML SSO is **on by default**. You still save a per-project IdP config in step 1 below before any login can succeed.
+- **Hosted, free plan or no plan row:** SAML login stays **off** until the operator sets `SAML_SSO_ENABLED=true` in the Worker environment.
+- **`SAML_SSO_ENABLED=false` (or `0`) is a global kill switch:** SAML is off for every project, hosted and self-host.
+- **Self-host:** SAML is on as before, unless the kill switch above is set.
+
+While the gate is off for your project, `POST /saml/acs`, `GET /saml/metadata`, and `POST /saml/config` return `503 { "error": "saml_disabled" }`. `GET /saml/config` still answers with `{ "configured": false, "hostedDisabled": true }`. See [Status and limits](/docs/learn/status-and-limits).
 
 ## Step 1: Save the IdP configuration (admin)
 

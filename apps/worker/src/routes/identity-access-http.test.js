@@ -44,6 +44,7 @@ async function adminJwt(overrides = {}) {
 
 function buildDb(overrides = {}) {
   const samlConfig = overrides.samlConfig ?? null;
+  const planRow = overrides.planRow ?? null;
   return {
     prepare(sql) {
       return {
@@ -52,6 +53,9 @@ function buildDb(overrides = {}) {
             first: async () => {
               if (sql.includes("project_secrets")) {
                 return { jwt_secret: TEST_JWT_SECRET };
+              }
+              if (sql.includes("FROM project_plans")) {
+                return planRow;
               }
               if (sql.includes("FROM saml_configurations") && sql.includes("project_id")) {
                 return samlConfig;
@@ -148,6 +152,83 @@ describe("dispatchIdentityRoutes  SAML", () => {
     expect(res.status).toBe(503);
     const body = await res.json();
     expect(body.error).toBe("saml_disabled");
+  });
+
+  it("POST /saml/acs passes the gate on a paid hosted plan without SAML_SSO_ENABLED", async () => {
+    const req = new Request("http://127.0.0.1:8787/saml/acs", {
+      method: "POST",
+      body: new URLSearchParams({ SAMLResponse: "xx", RelayState: JSON.stringify({ projectId: "proj_1" }) }),
+    });
+    const res = await dispatchIdentityRoutes(req, new URL(req.url), {
+      env: {
+        HOSTED_MULTI_TENANT: "true",
+        DB: buildDb({
+          planRow: { project_id: "proj_1", plan_name: "pro", billing_status: "active" },
+          samlConfig: null,
+        }),
+      },
+    });
+    // Past the gate: no SAML config row for the project, so ACS rejects at config load.
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBe("SAML not configured");
+  });
+
+  it("POST /saml/acs stays 503 on a free hosted plan", async () => {
+    const req = new Request("http://127.0.0.1:8787/saml/acs", {
+      method: "POST",
+      body: new URLSearchParams({ SAMLResponse: "xx", RelayState: JSON.stringify({ projectId: "proj_1" }) }),
+    });
+    const res = await dispatchIdentityRoutes(req, new URL(req.url), {
+      env: {
+        HOSTED_MULTI_TENANT: "true",
+        DB: buildDb({
+          planRow: { project_id: "proj_1", plan_name: "free", billing_status: "manual" },
+        }),
+      },
+    });
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.error).toBe("saml_disabled");
+  });
+
+  it("SAML_SSO_ENABLED=false kills SAML on a paid hosted plan", async () => {
+    const req = new Request("http://127.0.0.1:8787/saml/acs", {
+      method: "POST",
+      body: new URLSearchParams({ SAMLResponse: "xx", RelayState: JSON.stringify({ projectId: "proj_1" }) }),
+    });
+    const res = await dispatchIdentityRoutes(req, new URL(req.url), {
+      env: {
+        HOSTED_MULTI_TENANT: "true",
+        SAML_SSO_ENABLED: "false",
+        DB: buildDb({
+          planRow: { project_id: "proj_1", plan_name: "pro", billing_status: "active" },
+        }),
+      },
+    });
+    expect(res.status).toBe(503);
+    const body = await res.json();
+    expect(body.error).toBe("saml_disabled");
+  });
+
+  it("GET /saml/config is not hostedDisabled on a paid hosted plan", async () => {
+    const req = new Request("http://127.0.0.1:8787/saml/config", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${await adminJwt()}` },
+    });
+    const res = await dispatchIdentityRoutes(req, new URL(req.url), {
+      env: {
+        HOSTED_MULTI_TENANT: "true",
+        DB: buildDb({
+          planRow: { project_id: "proj_1", plan_name: "starter", billing_status: "active" },
+          samlConfig: null,
+        }),
+      },
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.configured).toBe(false);
+    expect(body.hostedDisabled).toBeUndefined();
   });
 
   it("POST /saml/acs returns 400 without SAMLResponse", async () => {

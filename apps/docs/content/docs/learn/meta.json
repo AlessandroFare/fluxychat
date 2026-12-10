@@ -1,6 +1,7 @@
 {
   "pages": [
     "status-and-limits",
+    "ai-data-use",
     "agent-events-same-websocket-stream",
     "api-key-management",
     "build-chat-nextjs-fluxychat",
@@ -9,6 +10,7 @@
     "durable-objects-hibernation-cost",
     "gdpr-compliance",
     "jwt-auth",
+    "limits-and-costs",
     "llm-memory-vs-room-state",
     "nextjs-vercel-realtime-chat",
     "oauth-encryption",

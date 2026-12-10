@@ -1,0 +1,64 @@
+---
+title: AI data use
+description: What happens to room data when an agent calls a model in FluxyChat. Providers you configure, plaintext to the model, what runs and audit rows store, and retention defaults.
+---
+
+This page is the short version for buyers and reviewers. The contract text stays in the [DPA](https://fluxychat.com/dpa) and the [subprocessor list](https://fluxychat.com/subprocessors). Where this page and the DPA differ, the DPA wins.
+
+## Plaintext to the model, stated plainly
+
+When an agent runs in a room, the Worker sends the turn to the model provider you configured: the prompt, the room context the agent is allowed to read, tool results, and the app context for that run. **That text is visible to the provider you chose.** Their retention, training, and subprocessors terms apply to what you send them, not ours.
+
+Room envelopes do not change this. Optional room envelopes use a key wrapped by the Worker, and operators who can read Worker secrets can unwrap them. An envelope is not end-to-end encryption, and it is not a way to hide a turn from the model. See [Status and limits](/docs/learn/status-and-limits) for the E2EE line.
+
+## Providers you configure
+
+FluxyChat does not silently pick a model for your hosted project.
+
+- **Hosted tenants bring their own keys.** Worker-level LLM keys may only be used by the platform operator project (or when an operator explicitly allows a fallback). Tenant projects configure per-project LLM credentials. If no provider is configured, in-room agents do not call one.
+- **Self-host operators set the keys.** The Worker reads the standard env vars in `apps/worker/.dev.vars.example` (for example `AI_BASE_URL` and `AI_API_KEY`, or per-provider keys) and can route through a gateway you control: set `AI_GATEWAY_URL`, or `AI_GATEWAY_ACCOUNT_ID` plus `AI_GATEWAY_ID`, to send traffic via Cloudflare AI Gateway instead of a direct provider call.
+- **Only named routes appear on this page.** The LLM routes already named in our public lists are OpenAI and Anthropic (or your gateway), plus OpenCode Zen as an optional demo model. Naming a route here or in `.dev.vars.example` does not mean hosted FluxyChat sends your project data there. A provider only receives your data when you configure it.
+
+Bring your own gateway if your policy requires one. In that case the gateway operator, not FluxyChat, is the party that sees the prompts on that leg.
+
+## No training, no sale
+
+The DPA Instructions clause says hosted FluxyChat processes your data to provide the Worker APIs, dashboard, and related support, does not sell it, and does not use it to train public models. That commitment covers FluxyChat's own use of your data.
+
+It does not override the terms of the model provider you configure. If that provider trains on API inputs under its plan, or retains prompts for abuse monitoring, that is between you and the provider. Check their data terms before you put regulated or sensitive text in an agent room.
+
+## What a run stores
+
+Every agent run writes an `agent_runs` row in the project database. The row stores operational fields, not the full prompt:
+
+- status, latency, timestamps, project, agent, and room ids
+- input and output token counts, estimated cost, and iteration count
+- a context-fetch count (how many context fetches the run made)
+- `tool_calls_json`: the tool calls the run recorded
+- `partial_content`: the assistant output streamed and produced by the run
+- `checkpoint_json`: a run checkpoint, slimmed and capped at 65,536 characters so a long run cannot grow it without bound
+- `error`: failure text truncated for storage (500 characters by default)
+
+Operational audit events (who did what, for admin and security actions) live in a separate audit table. Neither table is sent to the model provider. They stay in Fluxy's project database for support, billing reconciliation, and debugging.
+
+## Retention defaults
+
+The seeded default retention policies in the Worker schema are:
+
+| Data | Default retention |
+| --- | --- |
+| Messages | 365 days |
+| Audit events | 90 days |
+| Agent runs | 180 days |
+| Usage records | 730 days |
+| Webhook deliveries | 30 days |
+
+A nightly scheduled purge deletes rows past the cutoff for policies with auto-purge on. A project carrying its own policy rows is governed by those rows. The DPA Retention clause points at the privacy policy for the same defaults, and lets you shorten retention in project settings where the Worker supports it.
+
+Deletion through the GDPR routes removes agent run rows for the deleted rooms as part of erasure. Legal hold policies, where enabled, keep rows past the default cutoff until the hold is released.
+
+## Your choices
+
+- Use a provider or gateway whose data terms you have approved, and treat every agent room as readable by that provider.
+- Keep secrets and regulated personal data out of rooms where an agent can read them.
+- Self-host in your own Cloudflare account if you do not want hosted subprocessors in the path at all. The self-host DPA position is stated on the [trust page](https://fluxychat.com/trust): self-host means you are both controller and operator.

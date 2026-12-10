@@ -11,7 +11,7 @@ import {
 
 function makeStorage() {
   const store = new Map();
-  const alarms = { when: null };
+  const alarms = { when: null, setCalls: [] };
   return {
     alarms,
     async get(k) {
@@ -20,8 +20,12 @@ function makeStorage() {
     async put(k, v) {
       store.set(k, v);
     },
+    async getAlarm() {
+      return alarms.when;
+    },
     async setAlarm(when) {
       alarms.when = when;
+      alarms.setCalls.push(when);
     },
     async deleteAlarm() {
       alarms.when = null;
@@ -48,10 +52,38 @@ describe("do-alarm-scheduler", () => {
     expect(jobs.size).toBe(2);
   });
 
+  it("re-scheduling at or after the armed alarm does not call setAlarm again (G1)", async () => {
+    const storage = makeStorage();
+    await scheduleDoAlarmJob(storage, "expiry", 1_000, "expiry");
+    expect(storage.alarms.setCalls).toEqual([1_000]);
+
+    // Same job, same deadline (idempotent re-schedule): no duplicate arm.
+    await scheduleDoAlarmJob(storage, "expiry", 1_000, "expiry");
+    // Later job: the slot is already armed earlier, so no re-arm either.
+    await scheduleDoAlarmJob(storage, "cleanup", 5_000, "cleanup");
+
+    expect(storage.alarms.setCalls).toEqual([1_000]);
+    expect(storage.alarms.when).toBe(1_000);
+    // The job map still records every job; arming is the only skipped step.
+    const jobs = parseAlarmJobs(await storage.get(ALARM_JOBS_KEY));
+    expect(jobs.size).toBe(2);
+  });
+
+  it("an earlier deadline re-arms the slot (G1)", async () => {
+    const storage = makeStorage();
+    await scheduleDoAlarmJob(storage, "cleanup", 5_000, "cleanup");
+    await scheduleDoAlarmJob(storage, "expiry", 1_000, "expiry");
+    expect(storage.alarms.setCalls).toEqual([5_000, 1_000]);
+    expect(storage.alarms.when).toBe(1_000);
+  });
+
   it("takeDue pops only ready jobs and re-arms the rest", async () => {
     const storage = makeStorage();
     await scheduleDoAlarmJob(storage, "a", 10, "a");
     await scheduleDoAlarmJob(storage, "b", 90, "b");
+    // Simulate the alarm firing: Cloudflare consumes the slot, so getAlarm()
+    // reads null inside the handler and the remainder must re-arm.
+    storage.alarms.when = null;
     const due = await takeDueDoAlarmJobs(storage, 20);
     expect(due.map((j) => j.id)).toEqual(["a"]);
     expect(storage.alarms.when).toBe(90);

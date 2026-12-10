@@ -32,4 +32,4 @@ Send `token` to the browser (for example from your own `/api/chat-token` route, 
 
 Expired tokens close the socket with 1008 and `token_expired` (40100). Mint again, then `client.setToken(next)` / `attach()`. Catalog: [error codes](/docs/errors).
 
-Hosted is beta. Self-host SAML is separate from hosted login. Hosted SAML stays off unless you set `SAML_SSO_ENABLED`.
+Hosted is beta. Self-host SAML is separate from hosted login. Hosted SAML is on by default for paid hosted plans and stays off for free projects; `SAML_SSO_ENABLED=false` turns it off everywhere. See [SAML SSO](/docs/security/saml-signature-verification).

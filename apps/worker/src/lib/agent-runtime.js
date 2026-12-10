@@ -508,7 +508,7 @@ export async function invokeMentionedAgents(
   // F2 hard circuit breaker: reject BEFORE any LLM call when the room's
   // monthly agent-token budget is exhausted. This is the single choke point
   // every mention-driven invocation passes through.
-  const { checkRoomAgentBudget, tryReserveRoomAgentTokens, releaseRoomAgentTokens } =
+  const { checkRoomAgentBudget, checkRoomHourlyInvokeBudget, tryReserveRoomAgentTokens, releaseRoomAgentTokens } =
     await import("./agent-budget.js");
   const budget = await checkRoomAgentBudget(env, projectId, roomId);
   if (!budget.allowed) {
@@ -525,6 +525,32 @@ export async function invokeMentionedAgents(
       usedTokens: budget.usedTokens,
       budget: budget.budget,
       monthKey: budget.monthKey,
+    }, projectId);
+    return;
+  }
+
+  // G1 hourly invoke kill-switch: AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR caps
+  // invokes per room over a rolling hour. Unset means no cap and no extra
+  // D1 read. Blocked mentions never reach an LLM call; nested agent tool
+  // runs are not invokes and are not counted here.
+  const hourlyBudget = await checkRoomHourlyInvokeBudget(env, projectId, roomId);
+  if (!hourlyBudget.allowed) {
+    logInfo("agent.invoke_blocked_hourly_budget", {
+      projectId,
+      roomId,
+      usedInvokes: hourlyBudget.usedInvokes,
+      budget: hourlyBudget.budget,
+      retryAfterSeconds: hourlyBudget.retryAfterSeconds,
+    });
+    await announceRoomEvent(env, roomId, {
+      type: "agent_budget_exceeded",
+      reason: "agent_invoke_budget_exceeded",
+      roomId,
+      usedInvokes: hourlyBudget.usedInvokes,
+      budget: hourlyBudget.budget,
+      windowSeconds: hourlyBudget.windowSeconds,
+      retryAfterSeconds: hourlyBudget.retryAfterSeconds,
+      resetsAt: hourlyBudget.resetsAt,
     }, projectId);
     return;
   }

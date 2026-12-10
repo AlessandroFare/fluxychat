@@ -69,7 +69,9 @@ REQUIRE_ADMIN_AUTH=true
 # Mismatched key vs project id → Cloud connect "forbidden" and onboarding create project fails.
 # For simplest local dev you can leave HOSTED_MULTI_TENANT unset/false.
 # HOSTED_MULTI_TENANT=true
-# Hosted SAML ACS/login stays off unless you set this after a signature review.
+# Hosted SAML ACS/login: on by default for paid plans (starter/pro/team/growth).
+# Free hosted projects stay off. Set true to enable for every hosted project,
+# or false to kill SAML everywhere (hosted and self-host).
 # SAML_SSO_ENABLED=true
 # FLUXY_PLATFORM_PROJECT_ID=<uuid-from-provision-bootstrap>
 # Tenants cannot use Worker AI_API_KEY; they must set project LLM credentials (or set for internal demos):

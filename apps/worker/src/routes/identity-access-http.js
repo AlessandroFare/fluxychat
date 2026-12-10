@@ -12,7 +12,12 @@ import { buildAllowedOriginsList } from "../lib/custom-domains.js";
 import { resolveProjectId } from "../lib/resolve-project-id.js";
 import { assertSecretApiKey } from "../lib/api-key-kind.js";
 import { sealSecretAtRest } from "../lib/secrets-crypto.js";
-import { isHostedSamlLoginEnabled } from "../lib/hosted-saas-policy.js";
+import {
+  isHostedMultiTenantMode,
+  isHostedSamlLoginEnabled,
+  isSamlSsoKillSwitched,
+} from "../lib/hosted-saas-policy.js";
+import { getProjectPlan } from "../lib/project-plan-quota.js";
 import { isValidId } from "../lib/valid-ids.js";
 import {
   listWebAuthnCredentials,
@@ -50,6 +55,32 @@ function json(data, status = 200, corsHeaders) {
   });
 }
 
+const SAML_DISABLED_HINT =
+  "SAML SSO is off for this project. Paid hosted plans include it by default; free hosted projects stay off. Self-host is unchanged unless SAML_SSO_ENABLED=false kills it everywhere.";
+
+/**
+ * Per-project SAML gate: hosted with SAML_SSO_ENABLED unset resolves the project plan
+ * from project_plans, so paid tiers pass without the global flag. Any DB failure fails
+ * closed on hosted (plan stays null, gate stays off).
+ */
+async function isSamlEnabledForProject(env, projectId) {
+  if (!isHostedMultiTenantMode(env)) return isHostedSamlLoginEnabled(env);
+  const v = String(env.SAML_SSO_ENABLED || "")
+    .trim()
+    .toLowerCase();
+  if (v === "true" || v === "1" || v === "false" || v === "0") {
+    return isHostedSamlLoginEnabled(env);
+  }
+  if (!projectId) return false;
+  let plan = null;
+  try {
+    plan = await getProjectPlan(env, projectId);
+  } catch {
+    plan = null;
+  }
+  return isHostedSamlLoginEnabled(env, plan);
+}
+
 function hasAnyRole(roles, allowed) {
   if (!roles) return false;
   return roles.some((r) => allowed.includes(r));
@@ -69,15 +100,34 @@ export async function dispatchIdentityRoutes(request, url, h) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   const path = url.pathname;
-  const samlLoginOff = path.startsWith("/saml/") && !isHostedSamlLoginEnabled(env);
-  if (samlLoginOff && (path === "/saml/acs" || path === "/saml/metadata" || (path === "/saml/config" && request.method === "POST"))) {
-    return respond(
-      {
-        error: "saml_disabled",
-        hint: "Hosted SAML login is off. Self-host, or set SAML_SSO_ENABLED=true after a signature review.",
-      },
-      503,
-    );
+  const gatedSamlPath =
+    path === "/saml/acs" ||
+    path === "/saml/metadata" ||
+    (path === "/saml/config" && request.method === "POST");
+  // Kill switch first: SAML_SSO_ENABLED=false/0 is off everywhere, no DB lookup needed.
+  if (gatedSamlPath && isSamlSsoKillSwitched(env)) {
+    return respond({ error: "saml_disabled", hint: SAML_DISABLED_HINT }, 503);
+  }
+  // Hosted with the flag unset: ACS can be gated up front from RelayState (the project
+  // id the IdP posts back). /saml/config and /saml/metadata need an admin JWT first, so
+  // their per-project gate runs inside those handlers after verifyAdmin.
+  let acsForm = null;
+  if (gatedSamlPath && path === "/saml/acs" && isHostedMultiTenantMode(env)) {
+    const v = String(env.SAML_SSO_ENABLED || "")
+      .trim()
+      .toLowerCase();
+    if (v !== "true" && v !== "1") {
+      acsForm = await request.formData().catch(() => null);
+      let acsProjectId = null;
+      try {
+        acsProjectId = JSON.parse(acsForm?.get("RelayState") || "{}")?.projectId || null;
+      } catch {
+        acsProjectId = null;
+      }
+      if (!(await isSamlEnabledForProject(env, acsProjectId))) {
+        return respond({ error: "saml_disabled", hint: SAML_DISABLED_HINT }, 503);
+      }
+    }
   }
 
   // ─── SAML Configuration (admin only) ───
@@ -87,7 +137,7 @@ export async function dispatchIdentityRoutes(request, url, h) {
     if (auth.error) return respond({ error: auth.error }, auth.status);
 
     const config = await getSamlConfig(env, auth.projectId);
-    if (!isHostedSamlLoginEnabled(env)) {
+    if (!(await isSamlEnabledForProject(env, auth.projectId))) {
       return respond({ configured: false, hostedDisabled: true });
     }
     if (!config) return respond({ configured: false });
@@ -106,6 +156,9 @@ export async function dispatchIdentityRoutes(request, url, h) {
   if (path === "/saml/config" && request.method === "POST") {
     const auth = await verifyAdmin(request, env);
     if (auth.error) return respond({ error: auth.error }, auth.status);
+    if (!(await isSamlEnabledForProject(env, auth.projectId))) {
+      return respond({ error: "saml_disabled", hint: SAML_DISABLED_HINT }, 503);
+    }
 
     const body = await request.json();
     if (!body.idp_entity_id || !body.idp_sso_url || !body.idp_certificate || !body.sp_acs_url) {
@@ -119,6 +172,9 @@ export async function dispatchIdentityRoutes(request, url, h) {
   if (path === "/saml/metadata" && request.method === "GET") {
     const auth = await verifyAdmin(request, env);
     if (auth.error) return respond({ error: auth.error }, auth.status);
+    if (!(await isSamlEnabledForProject(env, auth.projectId))) {
+      return respond({ error: "saml_disabled", hint: SAML_DISABLED_HINT }, 503);
+    }
 
     const config = await getSamlConfig(env, auth.projectId);
     if (!config) return respond({ error: 'SAML not configured' }, 404);
@@ -128,7 +184,7 @@ export async function dispatchIdentityRoutes(request, url, h) {
   }
 
   if (path === "/saml/acs" && request.method === "POST") {
-    const form = await request.formData();
+    const form = acsForm || (await request.formData());
     const samlResponse = form.get('SAMLResponse');
     if (!samlResponse) return respond({ error: 'Missing SAMLResponse' }, 400);
 

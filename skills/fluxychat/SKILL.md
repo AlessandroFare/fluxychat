@@ -3,47 +3,74 @@ name: fluxychat
 description: Add tenant chat rooms with AI agents to an app using FluxyChat on Cloudflare (one Durable Object per room, humans and invokeAgent on the same timeline, D1 history). Use when building in-app chat, support copilot, PR/incident review rooms, presence, or Yjs collaboration; when migrating from PartyKit, Pusher, Ably, Stream, or Liveblocks; or when wiring an MCP-connected agent into a room.
 ---
 
-# FluxyChat — quickstart for AI coding agents
+<!-- Canonical source: this file at the repo root. apps/dashboard/public/SKILL.md (served at https://fluxychat.com/SKILL.md) and skills/fluxychat/SKILL.md are byte-identical copies. Edit here, copy to both. -->
 
-You are an AI coding agent, and someone handed you this skill to add FluxyChat to their project. FluxyChat is a **room layer for in-app SaaS chat** on Cloudflare: every room is one Durable Object (state, presence, history in one place), history persists in D1 and replays after reconnect, and AI agents stream on the **same WebSocket and timeline as humans** via `invokeAgent`.
+# FluxyChat: instructions for coding agents
 
-It is not an SFU (voice/video media stays LiveKit), not a support desk, and not generic pub/sub. Hosted FluxyChat is **beta**; self-host is **MIT** on the user's own Cloudflare account with the same SDK.
+FluxyChat is a room layer for in-app SaaS chat on Cloudflare. One room is one Durable Object: live state, presence, and the WebSocket timeline live there. History persists in D1 and replays after reconnect. AI agents stream into the same timeline as humans via `invokeAgent`. It is not an SFU (voice/video media stays with LiveKit or similar), not a support desk, and not generic pub/sub. Hosted FluxyChat is beta. Self-host is MIT on the user's own Cloudflare account, same SDK.
 
-## Install this skill
+## Install
+
+Scaffold a working app:
+
+```bash
+pnpm create @fluxy-chat/create-fluxy-chat my-app --mode hosted -y
+# equivalent npx form used in the docs:
+npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y
+```
+
+Or add the packages to an existing app:
+
+```bash
+pnpm add @fluxy-chat/react @fluxy-chat/sdk
+# headless / non-React:
+pnpm add @fluxy-chat/sdk
+```
+
+Install this skill in a project:
 
 ```bash
 npx skills add AlessandroFare/fluxychat --skill fluxychat
 ```
 
-(docs index also references the room-scaffold skill: `--skill fluxy-chat-room`.)
+Package versions in this repo (`package.json` files): `@fluxy-chat/sdk` 0.8.0, `@fluxy-chat/react` 0.1.13, `@fluxy-chat/core` 0.1.1, `@fluxy-chat/protocol` 0.1.7, `@fluxy-chat/ui` 0.1.12, `@fluxy-chat/agent` 0.2.3, `@fluxy-chat/create-fluxy-chat` 0.5.29.
 
-## Install
+## Auth rules
 
-```bash
-pnpm add @fluxy-chat/react
-# headless / non-React:
-pnpm add @fluxy-chat/sdk
-```
+- `pk_...` publishable key: safe in the browser, public rooms only. The SDK mints an anonymous guest JWT (`POST /tokens/anonymous`). Use only for content that is safe to be public.
+- `fc_...` secret API key: server only, ever. It mints member JWTs. Never ship it to a browser, a client bundle, git, or logs.
+- Member JWT: short-lived, minted on your server, passed to the browser. Expired or revoked tokens are rejected (the verifier requires `exp` and `jti` claims).
 
-Or scaffold a working app (24 templates: deal room, war room, shared AI room, whiteboard, fleet panel, …):
+Mint a member JWT on your server:
 
 ```bash
-npx @fluxy-chat/create-fluxy-chat@latest my-room --example deal-room
+curl -sS -X POST "$WORKER_URL/auth/token" \
+  -H "X-Fluxy-Api-Key: $FLUXY_SECRET_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"alice","roles":["member"],"ttlSeconds":3600}'
 ```
 
-## Quickstart — public room (minutes)
+`pk_` keys are rejected on this route. Keep the TTL short and refresh through your own endpoint.
 
-Public rooms join with a browser-safe publishable key (`pk_…`). The SDK mints an anonymous guest JWT. Use only for content that is safe to be public.
+## Core concepts
+
+- Room session: `useChat({ roomId })` is one session: messages, presence, cursors, feeds, and agents. Do not mount `useChat` and `useLiveCursors` on the same room unless they share `sessionScope`, or you open two sockets.
+- Presence and cursors: `sendCursor`, `liveCursors`, `useMyPresence` ride the same room socket. No extra service.
+- History and replay: on connect and reconnect the client reloads REST history from D1 and resumes live events on the socket (`replayHistoryOnReconnect` defaults to true). Do not build a parallel history store.
+- Whispers are server-filtered: `visibility: "whisper"` plus `visibleTo: [userId]`. CSS hiding is not privacy. One shared member JWT means one identity in every tab.
+- Feeds have no PATCH. A new status is a new feed message (`useFeeds`).
+- Yjs is a second binary socket on the same Durable Object: `FluxyYjsProvider` from `@fluxy-chat/sdk/yjs`, nested under `FluxyRealtimeProvider`.
+
+## Snippets (verified exports)
+
+Public room, browser:
 
 ```tsx
 import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 
 function App() {
   return (
-    <FluxyRealtimeProvider
-      workerUrl={process.env.NEXT_PUBLIC_FLUXYCHAT_WORKER_URL!}
-      publishableKey="pk_..."
-    >
+    <FluxyRealtimeProvider workerUrl={process.env.NEXT_PUBLIC_FLUXYCHAT_WORKER_URL!} publishableKey="pk_...">
       <Room />
     </FluxyRealtimeProvider>
   );
@@ -51,79 +78,131 @@ function App() {
 
 function Room() {
   const { messages, sendMessage, connectionState } = useChat({ roomId: "general" });
-  // messages replay from D1 after reconnect; sendCursor/presence ride the same socket
+  return (
+    <ul>
+      {messages.map((m) => (
+        <li key={m.id ?? m.clientMessageId}>{m.content}</li>
+      ))}
+    </ul>
+  );
 }
 ```
 
-## Private rooms — member JWT (what you ship)
-
-Mint short-lived member JWTs **on your server** (your backend `POST /auth/token` flow, `fc_` project credentials never reach the browser) and pass a provider:
+Private room: own the mint endpoint. The provider POSTs to `connectUrl` and reads `{ memberJwt, memberUserId? }`, or you pass `authTokenProvider` returning the JWT. A member JWT wins over `publishableKey` when both are set.
 
 ```tsx
+import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
+
 <FluxyRealtimeProvider
   workerUrl={process.env.NEXT_PUBLIC_FLUXYCHAT_WORKER_URL!}
-  authTokenProvider={async () => {
-    const res = await fetch("/api/fluxy/token"); // YOUR endpoint, server-minted JWT
-    return res.json(); // { token, userId? }
-  }}
+  connectUrl="/api/fluxy/connect"
 >
+  <Chat />
+</FluxyRealtimeProvider>
 ```
 
-Or point `connectUrl` at an endpoint that returns `{ memberJwt }`. Member JWT wins over `publishableKey` when both are set. The provider refreshes before expiry (`refreshBufferMs`, default 5 min).
-
-## Agents in the room
+Server side (headless client, member JWT minted above):
 
 ```ts
-// stream an agent reply into the same timeline you just rendered
+import { FluxyChatClient } from "@fluxy-chat/sdk";
+
+const client = new FluxyChatClient({ baseUrl: process.env.FLUXYCHAT_WORKER_URL!, userId: "ops-bot", token: memberJwt });
+await client.createMessage("general", "Deploy finished");
+```
+
+Agent on the timeline, plus the human approval gate for write tools:
+
+```tsx
+const { invokeAgent, stopAgentStream } = useChat({ roomId: "support" });
 await invokeAgent("Summarize the last hour of this incident room", { agentId: "ops-assistant" });
 stopAgentStream(); // aborts the stream, keeps text already shown
 ```
 
-Rules that matter:
+```ts
+import { needsApproval } from "@fluxy-chat/sdk";
 
-- `invokeAgent(content, { agentId })` — not `invokeAgent(agentId, prompt)`.
-- Agent steps/tool calls go to feeds (`useFeeds`, `kind: "agent"`), not disguised as user chat messages. Copilot UI does not write the chat timeline.
-- Whispers are server-filtered: `visibility: "whisper"` + `visibleTo: [userId]`. CSS hiding is not privacy. One shared member JWT = one identity in every tab.
-- Streamed output is durable and resumable: partial text persists to D1 (`agent_runs.partial_content`, throttled; per-iteration checkpoints in `checkpoint_json`). If a run is interrupted (hibernation, disconnect, worker death), the **next agent invoke in the same room resumes it automatically** from the durable partial (assistant-prefix continuation; the old run is marked `resumed`). Reconnect also replays D1 history. Read runs via `GET /agents/:id/runs`.
-- Feeds have no PATCH. New status = new feed message.
-- Never write a Durable Object alarm that re-arms itself unconditionally — reported alarm loops have billed $34k in 8 days with zero users (and $10,811 for one written by a coding agent). FluxyChat rooms handle scheduling/quota server-side; if you add your own alarm anywhere, require exponential backoff + a terminal condition + a max iteration count, and set a Cloudflare DO spend limit.
+// Write tools (postMessage, editMessage, deleteMessage, addReaction, ...) need approval by default.
+if (needsApproval("messenger", "postMessage")) {
+  const req = await client.requireApproval({
+    toolName: "postMessage",
+    toolInput: { content },
+    reason: "Agent wants to post to #support",
+    approverIds: ["alice"],
+  });
+  // A human approver calls this. Never auto-approve your own request:
+  await approverClient.decideHitl(req.approvalId, "approve"); // or "deny"
+}
+```
 
-## Presence, Yjs, server publishing
+Rules that matter: `invokeAgent(content, { agentId })`, not `invokeAgent(agentId, prompt)`. Agent tool steps go to feeds (`useFeeds`, kind `"agent"`), not disguised as user chat messages. A streamed run is durable: partial output persists and the next invoke in the same room resumes it.
 
-- Presence/cursors: `usePresence`, `sendCursor` on the room socket — no extra service.
-- Collaborative state: `FluxyYjsProvider` from `@fluxy-chat/sdk/yjs`, nested under `FluxyRealtimeProvider`, with `authTokenProvider` for room access.
-- Server-originated events (bots, IoT/fleet ingest, webhooks): publish over HTTP from your backend, or via MCP `send_message` (below). Users never hold server credentials.
+## MCP
 
-## Operate the project from your agent (MCP)
+Remote endpoint (official MCP registry: `io.github.AlessandroFare/fluxychat` 1.0.1):
 
-FluxyChat exposes MCP over Streamable HTTP (authenticated; unauthenticated calls return 401):
+```bash
+curl -sS -X POST "https://api.fluxychat.com/mcp" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","method":"tools/list","params":{},"id":1}'
+```
 
-- `POST /mcp` — project-wide: `list_rooms`, `get_room_messages`, `send_message`, `search_chat`, `get_room_info`.
-- `POST /mcp/rooms/:roomId` — room-scoped: `send_message`, `read_timeline`, `list_participants`, `subscribe_events`, `search_knowledge` (SSE alias `GET /mcp/rooms/:roomId/events`).
+- `POST /mcp` (project scope): `list_rooms`, `get_room_messages`, `send_message`, `search_chat`, `get_room_info`.
+- `POST /mcp/rooms/:roomId` (one room, room taken from the URL path, no `roomId` argument): `send_message`, `read_timeline`, `list_participants`, `subscribe_events`. `search_knowledge` exists on this endpoint too, but only for `admin`/`owner` callers. SSE alias: `GET /mcp/rooms/:roomId/events`.
 
-Use MCP to inspect a live project and post into rooms; use this skill to write the integration code.
+Auth and scope, as enforced by the Worker today:
 
-## Migrating from another vendor
+- Required header: `Authorization: Bearer <project JWT>` (HS256, verified against the project secret; `exp` and `jti` required). No token returns 401 with a `WWW-Authenticate` header pointing at the protected-resource metadata.
+- The metadata at `/.well-known/oauth-protected-resource` advertises `scopes_supported: ["mcp"]`. That is a label, not an OAuth grant: there is no OAuth authorization server issuing tokens, and no granular scopes (read-only vs write, per-room for member tokens) today.
+- Room endpoint checks, in order: guest-token scope, then room access (room member, public room, or `owner`/`admin` bypass, which is logged).
+- The one real per-room token scope: a guest-only JWT (`roles: ["guest"]`, `roomId` claim, minted for a public room guest session) is rejected for any other room. A member JWT carrying a `roomId` claim is not scoped by it: membership governs.
+- Practical substitute: mint a dedicated bot/member user per agent, short TTL, revoke by `jti` when done. Tool calls are rate-limited per user and written to the MCP identity audit log.
 
-- **PartyKit** (hosted platform shut down Oct 2026; OSS still self-deploys): guide at https://fluxychat.com/guides/migrate-from-partykit — Server hooks → provider + `useChat`, `y-partykit` → `FluxyYjsProvider`, custom protocols → messages/feed messages + server publishing.
-- **Pusher**: channels → roomIds; `trigger()` fan-out billing becomes persisted-message billing; history/replay comes from D1. See /compare/pusher.
-- **Stream / Ably / Liveblocks**: per-vendor pricing, honest “when to stay”, and migration sketches at /compare/stream, /compare/ably, /compare/liveblocks. Scenario cost table: /compare#parity-costs.
+## AG-UI
 
-## Pricing shape (so you can sanity-check choices)
+`POST /ag-ui/run` streams a live agent run as AG-UI SSE events over the room bus. Same Bearer JWT. Required body fields: `threadId`, `messages` (no `system`/`developer` entries), and `forwardedProps.agentId`. `forwardedProps.roomId` defaults to `threadId`. The caller picks `runId`; reusing one returns 409. Approval-requiring tools interrupt the run (`interruptOnApproval` is on server side); resume by posting again with a `resume` input after the human decision.
 
-Free tier: 200k persisted messages / 5k agent invokes / 50k webhook deliveries per month, no card. Starter $20 (500k), Pro $50 (5M), Team $99 (20M). Cursors are not billed as messages. Self-host on the user's Cloudflare account: they pay Cloudflare directly, no per-message markup from FluxyChat.
+```bash
+curl -sS -N -X POST "$WORKER_URL/ag-ui/run" \
+  -H "Authorization: Bearer $MEMBER_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"threadId":"support","runId":"run-1","messages":[{"role":"user","content":"Summarize this room"}],"forwardedProps":{"agentId":"ops-assistant"}}'
+```
+
+Events include `RUN_STARTED`, text and tool events mapped from the room stream, and `RUN_ERROR` on pre-run failures. Replay a finished or running run: `GET /ag-ui/runs/:runId/events` (add `?stream=1` to attach live), or `GET /ag-ui/events?roomId=...`. The room WebSocket stays the primary protocol.
+
+## Self-host
+
+MIT Worker on the user's own Cloudflare account, same SDK and same routes:
+
+```bash
+git clone https://github.com/AlessandroFare/fluxychat
+pnpm install
+pnpm --filter @fluxy-chat/worker dev     # wrangler dev, local
+pnpm --filter @fluxy-chat/worker deploy  # wrangler deploy, your account
+```
+
+Provision the D1 database and Durable Object bindings from the Worker wrangler config before deploying. Full guide: https://docs.fluxychat.com/docs/getting-started/self-hosting
+
+## Limits and costs: read before you ship
+
+- Limits and costs (Durable Object billing traps included): https://docs.fluxychat.com/docs/learn/limits-and-costs
+- Status and current limits: https://docs.fluxychat.com/docs/learn/status-and-limits
+
+Never write a Durable Object alarm that re-arms itself unconditionally: a looping alarm billed $34,895 in 8 days with zero users in a public incident report. If you add your own alarm anywhere, require exponential backoff, a terminal condition, a maximum iteration count, and a Cloudflare spend limit.
 
 ## Do not
 
-- Invent traction, customers, SOC 2, or HIPAA claims. Hosted is beta; no public uptime SLA exists. Say so.
-- Ship `fc_` secrets or server JWTs to the browser. Browser gets `pk_…` (public rooms) or short-lived member JWTs only.
-- Claim an SFU, MQTT broker, or finished 14-channel helpdesk. Bridges are console rows: the user creates the vendor app (Slack/Discord/Telegram/…) and pastes the token.
-- Confuse chat threads (`parentId` replies) with document comment threads.
-- Build a dual runtime (Vercel Functions + Worker) “for portability” — the room lives on Cloudflare by design; your frontend can stay on Vercel/Netlify.
+- Expose `fc_...` keys, `DEMO_API_KEY`, JWT secrets, or any server credential in browser code, client bundles, git, or logs. Browser gets `pk_...` (public rooms) or short-lived member JWTs only.
+- Run a write tool (`send_message`, post/edit/delete, MCP writes) without the human approval gate where one exists. Never auto-approve your own HITL request.
+- Invent claims: no SOC 2, HIPAA, E2EE, uptime SLA, or traction numbers unless the docs page you are reading states them. Hosted is beta; say so.
+- Claim an SFU: voice/video media is LiveKit or similar, signalling only here.
+- Guess API names. Check the exports in `packages/sdk/src/index.ts` (and `@fluxy-chat/react`) before using a symbol; several plausible-looking helpers are unimplemented stubs that throw at runtime.
+- Build a dual runtime "for portability": the room lives on Cloudflare by design. Your frontend can stay on Vercel or Netlify.
 
 ## References
 
-- Docs: https://docs.fluxychat.com — agent-readable index: https://docs.fluxychat.com/llms.txt
-- Guides: https://fluxychat.com/guides (JWT auth, webhook signing, MCP for coding agents, Durable Objects cost/hibernation)
-- Compare + parity pricing: https://fluxychat.com/compare
+- Docs: https://docs.fluxychat.com (agent-readable index: https://docs.fluxychat.com/llms.txt)
+- MCP for coding agents: https://fluxychat.com/guides/mcp-for-coding-agents
+- Room as MCP server (tools, auth, scope): https://docs.fluxychat.com/docs/guides/room-as-mcp-server
 - Source (MIT): https://github.com/AlessandroFare/fluxychat

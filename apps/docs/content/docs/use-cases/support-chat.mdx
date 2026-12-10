@@ -91,3 +91,39 @@ curl -sS "$FLUXY_BASE_URL/admin/audit/events?limit=50&action=admin.mute" \
 curl -sS "$FLUXY_BASE_URL/export/messages.json?roomId=$ROOM_ID" \
   -H "X-Fluxy-Api-Key: $FLUXY_API_KEY" > messages.json
 ```
+
+## Garanzie operative
+
+This section states the semantics a support deployment can rely on. It claims ordering, reconnect, and audit behaviour that exists in the Worker and the SDK. It claims no latency figure and no uptime percentage. Those depend on your plan and on your Cloudflare account usage, not on this page. See [Limits and costs](/docs/learn/limits-and-costs) and [Status and limits](/docs/learn/status-and-limits).
+
+### 1. Ordering is per room, by sequence
+
+Every room is one Durable Object. Inserts into a room are serialised there, messages persist in D1 as the authoritative history, and each persisted message event takes the next room sequence number. A client that renders in sequence order renders the conversation in the order the server accepted it. There is no ordering claim across different rooms: two support rooms have independent sequences, so merge threads client side if you need one timeline.
+
+### 2. Reconnect replays what you missed
+
+On reconnect the SDK resumes with the last room sequence it saw (`lastSeq`). The server replies with the persisted events after that sequence, in order, so a dropped socket does not lose messages that were accepted while the agent was offline. Two bounds apply:
+
+- One resume reply carries at most 500 events (200 by default on the server). A longer absence needs more than one round trip, or a REST history reload.
+- The event log behind resume keeps 30 days by default (`RETENTION_DAYS_ROOM_MESSAGE_EVENTS` overrides it on self-host). Past that window the gap cannot be filled from the log. The SDK then surfaces a discontinuity and `useChat` reloads history over REST on reconnect by default. Treat "reload history after long absences" as the normal path, not as a failure. See [Connection state](/docs/core/connection-state).
+
+While the socket is down, sends can still go over HTTP. The SDK reports this as `degraded-http` with `canPublishViaHttp`. Your agent UI should show that state instead of looking disconnected. See [Edge room history](/docs/guides/realtime/edge-room-history) for the connect snapshot behaviour.
+
+Presence follows the same connect: the roster arrives with the first frame. Up to 250 unique users the room sends a full roster. Above 250 it sends a count plus a sample of 24 members (`presenceKind: "aggregate"`). Support rooms are normally far below that, but dashboards that render "everyone online" must check `presenceKind` first. See [Presence and typing](/docs/core/presence-typing).
+
+### 3. Approvals leave an audit trail you can export
+
+Admin actions (mute, ban, deletes) write audit events you can read back with `GET /admin/audit/events`, as shown in step 4 above.
+
+Agent tool approvals add a per-request trail:
+
+- When an approval is requested, the approver chain is snapshotted into the request record. Later config changes do not rewrite in-flight approvals.
+- The requester and the agent cannot approve their own request (maker-checker). This is enforced server side, not in the UI.
+- `approval_requested` and `approval_chain_updated` are written to the room timeline. Read them with `GET /rooms/:id/timeline-events`, optionally filtered by `eventType`.
+- For one decided approval, `GET /api/hitl/approvals/:approvalId/evidence` (Bearer JWT with room access) returns a sealed evidence pack: approval id, tool name and call id, tool input, status, the chain snapshot, current approver, requester, started, expiry and decision times, who decided, and prompt and authorisation hashes, plus a SHA-256 `eventHash` over the pack. That is the record you hand to a reviewer. See [HITL approval chain](/docs/guides/hitl-approval-chain).
+
+### 4. Export for the record
+
+Room history exports with a Bearer JWT that has room access: `GET /export/rooms/{roomId}.markdown` or `.pdf`, capped at 5,000 messages per export, with optional `from` and `to` bounds. The export records a `room.export` audit event. For evidence beyond chat text, keep the approval evidence pack from point 3 next to the export. See [Room export](/docs/reference/room-export).
+
+What this section does not promise: delivery within a stated number of milliseconds, a percentage of uptime, or retention beyond the defaults above. If your contract needs those numbers, they come from your hosting plan and your Cloudflare account terms, and they belong in that contract, not in a docs page.

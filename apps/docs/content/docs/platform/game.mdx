@@ -95,6 +95,37 @@ await game.startTournament(t.id); // bracket placeholder: no auto-advance
 await game.reportTournamentMatch(t.id, matchId, winnerId); // you report every result
 ```
 
+## Operational guarantees
+
+This section states what the game module does today, in code terms. It claims no latency figure, no ticks-per-second capacity, and no uptime percentage. Those depend on your plan and on your Cloudflare account usage. See [Limits and costs](/docs/learn/limits-and-costs).
+
+### 1. The tick is server-side. There is no client timer and no autonomous loop
+
+A tick advances only when a player input reaches the Worker. `submitInput` checks that the match is `playing` and that the player is on the roster, increments the tick counter stored in the match state in D1 by one, appends one `input` event for that tick, saves the state, and only then fans out `game.tick` on the lobby room. A client-side timer advancing a local counter changes nothing here: if no input arrives, no tick happens.
+
+Consequences you must design around:
+
+- **No free-running server tick.** Nothing in this module advances a match on a schedule by itself. Turn-based games, party games, and input-driven play fit. A game that needs a fixed 20 Hz or 60 Hz authoritative loop needs your own game server (see [What you bring](#what-you-bring)), with this module keeping lobbies, results, chat, and leaderboards.
+- **One input, one tick.** There is no batching of several inputs into one tick and no tick-rate limiter in the `submitInput` path that I could verify in the Worker code. Your client discipline and your Cloudflare bill are the bounds. Do not let a client retry loop submit inputs as fast as it can.
+- **Each `game.tick` carries the full match state** plus only the last event. That is simple and safe for small states. It is the wrong shape for large states at high frequency: payload size grows with your state, every tick, to every connected player in the room. Keep the tick state small, or move the hot loop to your own server and use this module for lobby state.
+
+### 2. Reconnect recovers from the D1 snapshot, not from replayed ticks
+
+`game.tick` is a live announce to the sockets connected to the lobby room at that moment. It is not written to the room message log, so a player who reconnects does not receive the ticks emitted while they were away through sequence replay.
+
+Recovery is explicit instead: call `getMatch(matchId)` after reconnecting. It returns the current match row from D1, including the latest tick counter and state. Render from that snapshot, then apply live `game.tick` frames that arrive after it. Chat messages on the same room do replay through the normal room history path ([Connection state](/docs/core/connection-state)); game ticks do not. Do not build a client that expects to reconstruct the match by replaying `game.tick` frames it missed.
+
+### 3. Fan-out bounds for one room
+
+Tick fan-out goes to the lobby room, so room limits are tick limits:
+
+- Presence in a room is detailed up to 250 unique users. Above 250 the room switches to aggregate presence: a count plus a sample of 24 members. A lobby UI that renders a full roster must check `presenceKind` first. See [Presence and typing](/docs/core/presence-typing).
+- Client events on the room are capped at 10 per minute, so player inputs must go through `submitInput`, never through `client-*` events. High-frequency ephemeral signals such as cursors have their own path (600 per minute, no persistence). See [Presence and typing](/docs/core/presence-typing).
+- NPC interaction is rate limited separately: `GAME_NPC_RATE_LIMIT_RPM`, default 20 per minute per player. Over the limit the call returns HTTP 429 and you back off (see [NPCs](#npcs)).
+- For broadcast-style fan-out across rooms, one `POST /events` trigger covers at most 50 rooms per call. A tick does not need this, but announcements that do inherit the cap.
+
+Beyond these code caps, the binding constraint is cost, not a documented maximum. Every tick is a Worker request, a D1 write of the match state, and one fan-out frame per connected socket in the room. That is the arithmetic to run before you pick a tick rate: inputs per second, times state size, times players per lobby, against your Cloudflare plan. [Limits and costs](/docs/learn/limits-and-costs) is the page that owns those numbers. This page deliberately does not invent them.
+
 ## Readiness
 
 | Piece | Status |

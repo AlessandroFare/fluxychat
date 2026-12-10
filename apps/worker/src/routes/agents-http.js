@@ -12,6 +12,7 @@ import { getFluxyConfig } from "../lib/fluxy-config-runtime.js";
 import { resolveAgentPolicy } from "@fluxy-chat/config";
 import { maybeAutoCaptureFailedAgentRun } from "../lib/agent-eval.js";
 import { finalizeAgentChatMessage, toFiniteMessageId } from "../lib/agent-runtime.js";
+import { checkRoomAgentBudget, checkRoomHourlyInvokeBudget } from "../lib/agent-budget.js";
 import { internalDoHeaders } from "../lib/room-shard.js";
 
 export async function dispatchAgentsRoutes(request, url, h) {
@@ -514,6 +515,55 @@ export async function dispatchAgentsRoutes(request, url, h) {
           retryAfterSeconds: reset.retryAfterSeconds,
         },
         { status: 402, headers: { "Retry-After": String(reset.retryAfterSeconds) } }
+      );
+    }
+
+    // G1 anti-runaway budgets: the monthly per-room token cap (same gate as
+    // mention invokes) plus the optional hourly invoke kill-switch
+    // (AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR). Both answer 429 budget_exceeded
+    // before any DO turn or LLM call. Unconfigured rooms pass unchanged.
+    const roomBudget = await checkRoomAgentBudget(env, auth.projectId, body.roomId);
+    if (!roomBudget.allowed) {
+      logInfo("agent.invoke_blocked_budget", {
+        ...requestLogCtx,
+        projectId: auth.projectId,
+        roomId: body.roomId,
+        usedTokens: roomBudget.usedTokens,
+        budget: roomBudget.budget,
+        monthKey: roomBudget.monthKey,
+      });
+      return json(
+        {
+          error: "budget_exceeded",
+          reason: roomBudget.reason || "room_agent_budget_exhausted",
+          usedTokens: roomBudget.usedTokens,
+          budget: roomBudget.budget,
+          monthKey: roomBudget.monthKey,
+        },
+        { status: 429 },
+      );
+    }
+    const hourlyBudget = await checkRoomHourlyInvokeBudget(env, auth.projectId, body.roomId);
+    if (!hourlyBudget.allowed) {
+      logInfo("agent.invoke_blocked_hourly_budget", {
+        ...requestLogCtx,
+        projectId: auth.projectId,
+        roomId: body.roomId,
+        usedInvokes: hourlyBudget.usedInvokes,
+        budget: hourlyBudget.budget,
+        retryAfterSeconds: hourlyBudget.retryAfterSeconds,
+      });
+      return json(
+        {
+          error: "budget_exceeded",
+          reason: "agent_invoke_budget_exceeded",
+          usedInvokes: hourlyBudget.usedInvokes,
+          limit: hourlyBudget.budget,
+          windowSeconds: hourlyBudget.windowSeconds,
+          retryAfterSeconds: hourlyBudget.retryAfterSeconds,
+          resetsAt: hourlyBudget.resetsAt,
+        },
+        { status: 429, headers: { "Retry-After": String(hourlyBudget.retryAfterSeconds || 3600) } },
       );
     }
 

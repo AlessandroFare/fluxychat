@@ -11,6 +11,15 @@ vi.mock("./agent-budget.js", () => ({
     remaining: 100_000,
     monthKey: "2026-10",
   })),
+  checkRoomHourlyInvokeBudget: vi.fn(async () => ({
+    allowed: true,
+    usedInvokes: 0,
+    budget: null,
+    remaining: null,
+    windowSeconds: 3600,
+    retryAfterSeconds: 0,
+    resetsAt: null,
+  })),
   tryReserveRoomAgentTokens: vi.fn(async (_env, _projectId, _roomId, hold, monthKey) => {
     state.reserveCalls.push({ hold, monthKey });
     return { ok: true, held: hold };
