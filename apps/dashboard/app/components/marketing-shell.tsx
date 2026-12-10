@@ -14,11 +14,9 @@ export function MarketingShell({
 }) {
   return (
     <div className={`${styles.root} ${styles.themeable} ${cSans.variable} ${cMono.variable}`}>
-      <a className={styles.skipLink} href="#main-content">
-        Skip to content
-      </a>
+      {/* Skip-link lives once in the root layout (RootSkipLink); the root
+          layout main owns id="main-content", so this nested main has no id. */}
       <main
-        id="main-content"
         tabIndex={-1}
         className={cn("mx-auto w-full max-w-6xl px-4 sm:px-6", styles.page, className)}
       >

@@ -22,12 +22,6 @@ export function ConsoleChrome({ children }: { children: React.ReactNode }) {
   if (pathname.startsWith("/onboarding")) {
     return (
       <div className="fc-console min-h-dvh bg-background text-foreground">
-        <a
-          href="#console-main"
-          className="sr-only z-50 rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
-        >
-          Skip to content
-        </a>
         <Suspense fallback={null}>
           <QuickstartGate>
             <ConsoleAuthGate>
@@ -43,12 +37,6 @@ export function ConsoleChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="fc-console min-h-dvh bg-background text-foreground">
-      <a
-        href="#console-main"
-        className="sr-only z-50 rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
-      >
-        Skip to content
-      </a>
       <Suspense fallback={null}>
         <ConsoleCommandPaletteProvider>
           <QuickstartGate>

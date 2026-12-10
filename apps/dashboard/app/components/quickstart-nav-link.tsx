@@ -18,7 +18,7 @@ export function QuickstartNavLink({ label, icon: Icon }: QuickstartNavLinkProps)
   const isActive = pathname === "/onboarding" || pathname?.startsWith("/onboarding/");
 
   return (
-    <Link href={href} className={consoleNavLinkClass(isActive)}>
+    <Link href={href} aria-current={isActive ? "page" : undefined} className={consoleNavLinkClass(isActive)}>
       <Icon className={consoleNavIconClass(isActive)} aria-hidden />
       {label}
     </Link>

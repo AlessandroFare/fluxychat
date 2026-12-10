@@ -20,7 +20,7 @@ export function InboxNavLink() {
   const showBadge = counter > 0;
 
   return (
-    <Link href="/inbox" className={consoleNavLinkClass(isActive)}>
+    <Link href="/inbox" aria-current={isActive ? "page" : undefined} className={consoleNavLinkClass(isActive)}>
       <Inbox className={consoleNavIconClass(isActive)} aria-hidden />
       <span className="min-w-0 flex-1">Inbox</span>
       {showBadge ? (

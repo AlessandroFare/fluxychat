@@ -33,7 +33,7 @@ function NavLink({
   if (locked) {
     return (
       <span
-        className="flex cursor-not-allowed items-center gap-2.5 rounded-sm border-l-[3px] border-l-transparent px-2.5 py-2 text-sm font-normal text-muted-foreground opacity-50"
+        className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-sm border-l-[3px] border-l-transparent px-2.5 py-2 text-sm font-normal text-muted-foreground opacity-50"
         title="Complete onboarding first"
         aria-disabled="true"
       >
@@ -49,6 +49,7 @@ function NavLink({
       href={href}
       target={newTab ? "_blank" : undefined}
       rel={newTab ? "noreferrer" : undefined}
+      aria-current={isActive ? "page" : undefined}
       className={consoleNavLinkClass(isActive)}
     >
       <Icon className={consoleNavIconClass(isActive)} aria-hidden />
@@ -89,7 +90,7 @@ function NavSubgroup({ subgroup, navLocked }: { subgroup: ConsoleNavSubgroup; na
       <button
         type="button"
         onClick={() => setManual({ forPath: pathname, open: !open })}
-        className="mb-1 flex w-full items-center justify-between rounded-sm px-2 py-1 text-left font-mono text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--text-muted)] hover:bg-muted"
+        className="heading-h4 mb-1 flex min-h-9 w-full items-center justify-between rounded-sm px-2 py-1 text-left hover:bg-muted"
         aria-expanded={open}
       >
         {subgroup.label}
@@ -138,7 +139,7 @@ function CollapsibleNavGroup({
       <button
         type="button"
         onClick={() => setManual({ forPath: pathname, open: !open })}
-        className="mb-2 flex w-full items-center justify-between rounded-sm px-2.5 py-1 text-left font-mono text-[11px] font-medium uppercase tracking-[0.09em] text-[color:var(--text-muted)] hover:bg-muted"
+        className="heading-h4 mb-2 flex min-h-9 w-full items-center justify-between rounded-sm px-2.5 py-1 text-left hover:bg-muted"
         aria-expanded={open}
       >
         {label}
@@ -179,7 +180,7 @@ export function ConsoleSidebar() {
           Finish <strong>Quickstart</strong> to unlock the rest of the console.
         </div>
       ) : null}
-      <nav className="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4" aria-label="Console">
+      <nav className="scrollbar-gutter-stable flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4" aria-label="Console">
         {CONSOLE_NAV_GROUPS.map((group) => (
           <CollapsibleNavGroup
             key={group.label}
@@ -195,7 +196,7 @@ export function ConsoleSidebar() {
         <CommandPaletteTrigger />
         <Link
           href={HOSTED_PATHS.landing}
-          className="block rounded-sm px-2.5 py-2 font-mono text-[11px] font-normal uppercase tracking-[0.07em] text-[color:var(--text-muted)] transition-colors hover:bg-muted hover:text-foreground"
+          className="flex min-h-9 items-center rounded-sm px-2.5 py-2 text-xs font-medium uppercase tracking-[0.06em] text-[color:var(--text-muted)] transition-colors hover:bg-muted hover:text-foreground"
         >
           ← Product &amp; pricing
         </Link>

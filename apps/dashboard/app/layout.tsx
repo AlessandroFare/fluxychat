@@ -11,6 +11,7 @@ import { ClerkSessionBinder } from "./components/clerk-session-binder";
 import { FluxyAutoConnect } from "./components/fluxy-auto-connect";
 import { FluxyRealtimeShell } from "./components/fluxy-realtime-shell";
 import { BetaBanner } from "./components/beta-banner";
+import { RootSkipLink } from "./components/root-skip-link";
 import { CookieConsentBanner } from "./components/cookie-consent-banner";
 import { cMono, cSans } from "./landing/c-fonts";
 import { cn } from "@/lib/utils";
@@ -46,9 +47,10 @@ export default async function RootLayout({
           </>
         ) : null}
         <FluxyRealtimeShell>
+          <RootSkipLink />
           <BetaBanner />
           <ConditionalHeader />
-          <main className="min-h-dvh bg-background text-foreground antialiased">
+          <main id="main-content" tabIndex={-1} className="min-h-dvh bg-background text-foreground antialiased">
             <ConsoleChrome>{children}</ConsoleChrome>
           </main>
           <CookieConsentBanner />

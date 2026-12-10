@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
 import { usePathname } from "next/navigation";
 import { Home, Lock, Menu, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,13 +20,25 @@ export function ConsoleMobileNav() {
   const quickstartHref = useQuickstartHref();
   const { locked: navLocked } = useQuickstartNavLock();
   const { open: openCommandPalette } = useCommandPalette();
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
 
   return (
-    <div className="border-b border-border bg-[var(--surface-card)] px-3 py-2 lg:hidden">
+    <div
+      className="border-b border-border bg-[var(--surface-card)] px-3 py-2 lg:hidden"
+      onKeyDown={(event) => {
+        // Same Escape-close pattern as the landing mobile menu: close the
+        // native details panel and return focus to its summary trigger.
+        if (event.key === "Escape" && detailsRef.current?.open) {
+          detailsRef.current.open = false;
+          summaryRef.current?.focus();
+        }
+      }}
+    >
       <div className="mb-2 flex items-center gap-2">
         <Link
           href={HOSTED_PATHS.landing}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm border border-border bg-background px-2.5 py-2 text-xs font-medium text-foreground hover:bg-muted"
         >
           <Home className="h-3.5 w-3.5" aria-hidden />
           Home
@@ -33,7 +46,7 @@ export function ConsoleMobileNav() {
         <button
           type="button"
           onClick={openCommandPalette}
-          className="inline-flex flex-1 items-center gap-2 rounded-sm border border-border bg-muted/80 px-2.5 py-2 text-xs text-muted-foreground"
+          className="inline-flex min-h-11 flex-1 items-center gap-2 rounded-sm border border-border bg-muted/80 px-2.5 py-2 text-xs text-muted-foreground"
           data-testid="command-palette-trigger-mobile"
         >
           <Search className="h-3.5 w-3.5" aria-hidden />
@@ -45,8 +58,8 @@ export function ConsoleMobileNav() {
         <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Project</span>
         <ConsoleProjectChip />
       </div>
-      <details className="group">
-        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-sm px-2 py-2 text-sm font-medium text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
+      <details className="group" ref={detailsRef}>
+        <summary ref={summaryRef} className="flex min-h-11 cursor-pointer list-none items-center justify-between rounded-sm px-2 py-2 text-sm font-medium text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
           <span className="inline-flex items-center gap-2">
             <Menu className="h-4 w-4" aria-hidden />
             Sections
@@ -112,10 +125,11 @@ export function ConsoleMobileNav() {
                         href={href}
                         target={item.newTab ? "_blank" : undefined}
                         rel={item.newTab ? "noreferrer" : undefined}
+                        aria-current={isActive ? "page" : undefined}
                         className={cn(
                           "inline-flex min-h-11 items-center justify-center rounded-sm border-l-2 px-2 py-2 text-center text-xs font-medium",
                           isActive
-                            ? "border-[var(--ring)] bg-muted text-foreground"
+                            ? "border-[var(--ring)] bg-muted font-semibold text-foreground"
                             : "border-transparent text-muted-foreground hover:bg-muted",
                         )}
                       >

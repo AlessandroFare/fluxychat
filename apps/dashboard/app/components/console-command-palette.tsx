@@ -298,7 +298,7 @@ export function CommandPaletteTrigger({
       type="button"
       onClick={open}
       className={cn(
-        "flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-muted/80 px-2.5 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+        "flex min-h-9 w-full items-center justify-between gap-2 rounded-sm border border-border bg-muted/80 px-2.5 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
         className,
       )}
       aria-label="Open command palette"
@@ -309,7 +309,7 @@ export function CommandPaletteTrigger({
         <Search className="h-3.5 w-3.5 opacity-70" aria-hidden />
         Search…
       </span>
-      <kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+      <kbd className="rounded-sm border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
         {isMac ? "⌘K" : "Ctrl+K"}
       </kbd>
     </button>

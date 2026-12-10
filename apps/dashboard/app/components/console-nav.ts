@@ -276,9 +276,9 @@ export function isConsoleRoute(pathname: string | null): boolean {
 
 export function consoleNavLinkClass(isActive: boolean) {
   return cn(
-    "flex items-center gap-2.5 rounded-sm border-l-[3px] px-2.5 py-2 text-sm transition-colors",
+    "flex min-h-9 items-center gap-2.5 rounded-sm border-l-[3px] px-2.5 py-2 text-sm transition-colors",
     isActive
-      ? "border-l-[var(--ring)] bg-muted font-medium text-foreground"
+      ? "border-l-[var(--ring)] bg-muted font-semibold text-foreground"
       : "border-l-transparent font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
   );
 }

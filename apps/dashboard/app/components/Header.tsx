@@ -25,13 +25,13 @@ export default function Header() {
           <>
             <Link
               href={HOSTED_PATHS.console}
-              className="inline-flex items-center gap-2 text-foreground lg:hidden"
+              className="chrome-focus inline-flex items-center gap-2 rounded-sm text-foreground lg:hidden"
               aria-label="Fluxychat console home"
             >
               <FluxychatMark size={18} />
-              <span className="font-mono text-[11px] uppercase tracking-[0.1em]">Console</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.06em]">Console</span>
             </Link>
-            <span className="hidden font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground lg:inline">
+            <span className="hidden text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground lg:inline">
               Console
             </span>
           </>

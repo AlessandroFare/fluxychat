@@ -97,9 +97,6 @@ export default function LandingHomePage() {
   return (
     <div className={`${styles.root} ${styles.themeable} ${cSans.variable} ${cMono.variable}`}>
       <LandingStructuredData />
-      <a className={styles.skipLink} href="#main">
-        Skip to content
-      </a>
       <LandingIntro />
       <div className={styles.progress} aria-hidden="true" />
       <LandingMotion />

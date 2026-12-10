@@ -47,7 +47,7 @@ export function ConsolePageHeader({
         Skipped on the console root, where it would read "Console › Console".
       */}
       {pathname === HOSTED_PATHS.console ? null : (
-        <ol className="mb-3 flex flex-wrap items-center gap-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+        <ol className="mb-3 flex flex-wrap items-center gap-1 text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground">
           <li>
             {isPublicPage ? (
               <Link href="/" className="hover:text-foreground">
@@ -98,7 +98,7 @@ export function ConsolePageHeader({
       )}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-heading flex items-center gap-2.5 text-[clamp(2rem,3vw,2.75rem)] font-normal leading-[1.02] tracking-[-0.035em] text-foreground">
+          <h1 className="heading-h1 font-heading flex items-center gap-2.5 text-foreground">
             {Icon ? <Icon className="h-6 w-6 shrink-0 text-muted-foreground" aria-hidden /> : null}
             {pageTitle}
           </h1>

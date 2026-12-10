@@ -1348,6 +1348,15 @@ code {
   outline-offset: 2px;
 }
 
+/* Root skip-link and console header links sit outside .fc-console (rendered
+   by the root layout before the console shell), so the rule above cannot
+   reach them: same brand-text outline, declared here once. */
+.root-skip-link:focus-visible,
+.chrome-focus:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+
 .fc-console [data-slot="card"] {
   box-shadow: none;
 }
