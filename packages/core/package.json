@@ -78,6 +78,11 @@
       "import": "./dist/room-e2e.js",
       "default": "./dist/room-e2e.js"
     },
+    "./confidential-crypto": {
+      "types": "./dist/confidential-crypto.d.ts",
+      "import": "./dist/confidential-crypto.js",
+      "default": "./dist/confidential-crypto.js"
+    },
     "./streaming-edit-batcher": {
       "types": "./dist/streaming-edit-batcher.d.ts",
       "import": "./dist/streaming-edit-batcher.js",

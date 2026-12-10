@@ -49,26 +49,41 @@ afterEach(() => {
 });
 
 describe("recordHealthSnapshot", () => {
-  it("inserts an up snapshot with fixed ts and the /health version", async () => {
+  it("inserts an up snapshot with fixed ts, the /health version and a numeric latency", async () => {
     const env = fullEnv();
     const result = await recordHealthSnapshot(env, { now: NOW });
-    expect(result).toEqual({ recorded: true, status: "up", ts: NOW, latencyMs: null });
+    expect(result).toMatchObject({ recorded: true, status: "up", ts: NOW });
+    expect(Number.isInteger(result.latencyMs)).toBe(true);
+    expect(result.latencyMs).toBeGreaterThanOrEqual(0);
     const insert = env.DB.statements.find((s) => s.sql.startsWith("INSERT INTO health_snapshots"));
     expect(insert).toBeTruthy();
-    expect(insert.params).toEqual([NOW, new Date(NOW).toISOString(), "up", null, "0.2.0"]);
+    expect(insert.params).toEqual([
+      NOW,
+      new Date(NOW).toISOString(),
+      "up",
+      result.latencyMs,
+      "0.2.0",
+    ]);
   });
 
   it("mirrors /health: optional binding missing is degraded, critical missing is down", async () => {
     const degradedEnv = { DB: fakeDb(), ROOM: {}, ATTACHMENTS: {} };
-    expect((await recordHealthSnapshot(degradedEnv, { now: NOW })).status).toBe("degraded");
+    const degraded = await recordHealthSnapshot(degradedEnv, { now: NOW });
+    expect(degraded.status).toBe("degraded");
+    expect(Number.isInteger(degraded.latencyMs)).toBe(true);
+    expect(degraded.latencyMs).toBeGreaterThanOrEqual(0);
 
     const downEnv = { DB: fakeDb(), RATE_LIMIT_KV: {}, ATTACHMENTS: {} };
-    expect((await recordHealthSnapshot(downEnv, { now: NOW })).status).toBe("down");
+    const down = await recordHealthSnapshot(downEnv, { now: NOW });
+    expect(down.status).toBe("down");
+    expect(Number.isInteger(down.latencyMs)).toBe(true);
+    expect(down.latencyMs).toBeGreaterThanOrEqual(0);
   });
 
   it("fails open without a database or when the insert throws", async () => {
     expect(await recordHealthSnapshot({}, { now: NOW })).toMatchObject({
       recorded: false,
+      latencyMs: null,
       reason: "no_database",
     });
 
@@ -76,6 +91,7 @@ describe("recordHealthSnapshot", () => {
     const env = { DB: fakeDb({ failRun: true }), ROOM: {} };
     expect(await recordHealthSnapshot(env, { now: NOW })).toMatchObject({
       recorded: false,
+      latencyMs: null,
       reason: "insert_failed",
     });
   });

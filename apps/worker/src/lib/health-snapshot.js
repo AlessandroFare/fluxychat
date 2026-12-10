@@ -6,9 +6,14 @@
  * granularity is one sample every 5 minutes, not one per minute.
  * Status mirrors GET /health exactly (routes/public-http.js): critical
  * bindings (database, durableObjects) missing -> "down", optional
- * bindings (kv, r2) missing -> "degraded", otherwise "up". /health only
- * checks binding presence and exposes no timed probe, so latencyMs stays
- * null instead of inventing a new probe.
+ * bindings (kv, r2) missing -> "degraded", otherwise "up".
+ *
+ * latencyMs semantics: the duration of this health evaluation itself
+ * (the binding presence checks plus the status derivation), measured
+ * with performance.now() around that synchronous work and stored as an
+ * integer >= 0. It is not an end-to-end probe: no DB round trip is timed
+ * and the snapshot INSERT is excluded. Snapshots that are not persisted
+ * (no database, failed insert) store no latency and report null.
  *
  * Uptime semantics (honest gaps): uptimePercent counts only samples that
  * are present (up / present). Missing expected samples inside the
@@ -71,19 +76,22 @@ function toMs(value) {
  */
 export async function recordHealthSnapshot(env, options = {}) {
   const ts = toMs(options.now ?? Date.now());
+  const evaluationStartedAt = performance.now();
   const status = healthStatusFromChecks(buildHealthChecks(env));
+  const elapsed = performance.now() - evaluationStartedAt;
+  const latencyMs = Number.isFinite(elapsed) ? Math.max(0, Math.round(elapsed)) : 0;
   if (!env?.DB) return { recorded: false, status, ts, latencyMs: null, reason: "no_database" };
   try {
     await env.DB.prepare(
       "INSERT INTO health_snapshots (ts_ms, created_at, status, latency_ms, version) VALUES (?, ?, ?, ?, ?)",
     )
-      .bind(ts, new Date(ts).toISOString(), status, null, HEALTH_SNAPSHOT_VERSION)
+      .bind(ts, new Date(ts).toISOString(), status, latencyMs, HEALTH_SNAPSHOT_VERSION)
       .run();
   } catch (err) {
     logError("health_snapshot.record_failed", err, {});
     return { recorded: false, status, ts, latencyMs: null, reason: "insert_failed" };
   }
-  return { recorded: true, status, ts, latencyMs: null };
+  return { recorded: true, status, ts, latencyMs };
 }
 
 function pct(numerator, denominator) {

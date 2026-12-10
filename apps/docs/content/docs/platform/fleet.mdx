@@ -88,6 +88,17 @@ useChat({
 
 60 GPS points per vehicle per minute (over that: HTTP **429** `quota_exceeded` + `retryAfterSeconds`). A vehicle lists `offline` after 10 minutes without points. Caps: history 10,000 points, geofence events 500, trips 100.
 
+## Operational guarantees
+
+These are behaviours the room layer provides today. They describe ordering and recovery, not response times. They cover the room event log. GPS points are stored and read through the fleet ingest and history routes above, so use those routes for point history. Do not treat the resume log as a GPS archive.
+
+- **Room events carry a per-room sequence.** Each room message event gets the next integer sequence number for that room. The (project, room, seq) combination is unique. Replay reads return events in ascending seq order, so a client can tell exactly which events it has already seen.
+- **Reconnect can resume from the last seq seen.** A client sends a `resume` frame with `lastSeq`. The server replies with the persisted events after that seq, plus the current seq. One resume reply carries 200 events by default and at most 500. A longer absence can need more than one round trip, or a REST history reload. The history snapshot sent on connect is a separate path: 50 messages by default, 500 at most. See [Limits and costs](/docs/learn/limits-and-costs).
+- **WebSocket location updates are limited per track.** This is the room `location_update` frame, separate from the HTTP GPS ingest quota above. A frame is accepted at most once per second for a given user and track. Faster frames are rejected as rate limited. A track goes stale 30 seconds after its last accepted update, and the room prunes it once it is stale and a location snapshot is sent.
+- **The event log behind resume has a retention window.** `room_message_events` keeps 30 days by default. `RETENTION_DAYS_ROOM_MESSAGE_EVENTS` overrides that on a self-hosted deploy. The scheduled retention purge deletes older rows, so resume cannot fill a gap that reaches past the retained events. Plan on a history reload after long absences.
+
+What is not promised: no end-to-end latency figure and no uptime percentage. GPS ingest is an HTTP post to a Worker, and fan-out adds network time on both sides. The Worker runs on the customer's own Cloudflare account in a self-hosted deploy, so availability and latency are bounded by that account, its plan and its region. Put any numbers you contract on in the contract, not on this page.
+
 ## Readiness
 
 | Piece | Status |

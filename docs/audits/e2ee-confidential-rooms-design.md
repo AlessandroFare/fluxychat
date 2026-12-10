@@ -680,3 +680,129 @@ Default prudenti se l'utente non decide: seed phrase obbligatoria senza
 backup server (decisione 1a), agenti esclusi (decisione 2 si), nessuna
 retention aggiuntiva (decisione 3 no). Sono i default che mantengono
 verificabile il criterio 1 di §5.4.
+
+## Spike implementato (2026-12-10)
+
+Fase 0 (§4.1) realizzata come spike isolato nel core, prima di qualunque
+integrazione: `packages/core/src/confidential-crypto.ts`, esportato solo dal
+subpath dedicato `./confidential-crypto` in `packages/core/package.json`
+(nessuna voce nel barrel `index.ts`, nessun collegamento a `room-session` o
+`useChat`, nessuna nuova dipendenza runtime, nessun endpoint). Nessun flusso
+esistente e toccato: la crittografia stanza attuale (envelope v1
+server-wrapped) resta com'era e nessuna stanza confidenziale esiste ancora.
+Le tre decisioni di prodotto sono assunte come default sopra: seed locale
+come radice, agenti esclusi dalle stanze confidenziali, nessuna retention
+server di backup cifrati in MVP.
+
+### API risultante
+
+WebCrypto iniettabile in ogni operazione tramite
+`ConfidentialCryptoOptions { subtle?, platform? }`: `options.subtle` esplicito
+vince; altrimenti `platform.crypto.subtle` del platform port esistente
+(`platform.ts`); altrimenti `globalThis.crypto.subtle`. Un `subtle: undefined`
+esplicitamente presente nell'options e trattato come assente anche se un
+globale esiste (fail-closed, nessuna fallback in chiaro).
+
+- `generateIdentityFromSeed(seed32, options?) -> ConfidentialIdentity`.
+  Deterministico: HKDF-SHA256 (salt pubblico fisso `fluxy-confidential/v1`) con
+  `info` distinte `fluxy-confidential/v1/sign` (seed Ed25519) e
+  `fluxy-confidential/v1/wrap` (scalare ECDH P-256 normalizzato in [1, n-1]).
+  Restituisce chiavi `CryptoKey` private non esportabili, chiavi pubbliche
+  `CryptoKey` esportabili con relativi SPKI base64url
+  (`signPublicKeySpki`, `wrapPublicKeySpki`), fingerprint separate
+  (`signFingerprint`, `wrapFingerprint`, piu alias `fingerprint` =
+  signFingerprint) definite come prime 16 chars base64url di
+  SHA-256(SPKI), e i materiali derivati sensibili `signSeed`/`wrapSeed`
+  (equivalenti alle private: solo locale/test, mai trasmettere).
+  Nota di implementazione: WebCrypto rifiuta l'import di private key da solo
+  seed (Ed25519 raw/JWK senza `x`, P-256 JWK senza punto pubblico), quindi il
+  punto pubblico e calcolato con moltiplicazione scalare BigInt interna
+  (P-256 affine, Ed25519 twisted-Edwards affine, clamp SHA-512 standard).
+  Verificata contro il vettore RFC 8032, coppie generate dalla piattaforma e
+  vettore pinnato nei test (seed `0..31`: SPKI e fingerprint fissi).
+- `generateRoomSecret(options?) -> Uint8Array(32)`. Solo RNG di piattaforma;
+  assenza di RNG = errore tipizzato, nessun segreto di ripiego.
+- `wrapRoomSecret(secret, recipientPublicKey, signerPrivateKey,
+  {roomId, epoch, fromDeviceId}, options?) -> ConfidentialWrapEnvelope`
+  (JSON-serializzabile, base64url). ECDH effimero P-256 verso la chiave di
+  wrapping del destinatario (accetta `CryptoKey` esportabile o SPKI
+  base64url), HKDF-SHA256 con info che lega AAD canonico ed SPKI effimera,
+  AES-GCM-256; AAD = JSON canonico (chiavi ordinate) di
+  `(v, roomId, epoch, fromDeviceId, recipientFingerprint)`; firma Ed25519 del
+  distributore sui byte canonici dell'envelope senza `sig`.
+- `unwrapRoomSecret(envelope, recipientPrivateKey, expected {roomId, epoch},
+  signerPublicKey?, options?) -> Uint8Array(32)`. Con
+  `options.recipientPublicKey` verifica anche la fingerprint del
+  destinatario; con `signerPublicKey` verifica la firma prima di decifrare.
+- `sealMessage(roomSecret, plaintextUtf8,
+  {roomId, epoch, deviceId, clientMessageId, signKey, signPublicKey?}, options?)
+  -> ConfidentialMessageEnvelope` (`e2e:2, v:1, suite:"AES-256-GCM/HKDF-SHA256"`).
+  AES-GCM-256 con IV casuale 96 bit, AAD = JSON canonico di
+  `(v, roomId, epoch, deviceId, clientMessageId)`, firma Ed25519 per messaggio
+  sull'header senza `sig` + ciphertext (via forma canonica).
+- `openMessage(envelope, roomSecret, expectedAad, signerPublicKey, options?)
+  -> string`. `signerPublicKey` e obbligatorio nel tipo (design §1.6): firma
+  verificata prima della decifratura, poi tag GCM su AAD.
+- Helper esportati: `fingerprintForSpki(spkiB64Url, options?)`,
+  `base64UrlEncode`/`base64UrlDecode` (base64url senza padding, validati).
+
+Semplificazione spike rispetto a §1.1: il segreto di stanza (ruotato a ogni
+epoca, §1.4) e usato direttamente come chiave AES-256; non c'e un ulteriore
+strato HKDF di derivazione chiave-epoca da un segreto master longevo. La
+decisione e dell'integrazione, non cambia i formati envelope qui definiti se
+non per chiavi con significato diverso.
+
+### Semantica degli errori
+
+Unica classe `ConfidentialCryptoError` con `code` stabile (pattern coerente
+con le classi errore del core): `missing_subtle`, `missing_randomness`,
+`unsupported_algorithm`, `invalid_seed`, `invalid_room_secret`,
+`invalid_envelope`, `invalid_key`, `aad_mismatch`, `epoch_mismatch`,
+`bad_signature`, `decrypt_failed`. Controlli in ordine fail-closed: forma e
+lunghezze, epoch (`epoch_mismatch`), room/AAD (`aad_mismatch`; per i wrap
+anche fingerprint destinatario quando la chiave pubblica propria e fornita),
+firma (`bad_signature`; sui messaggi obbligatoria e verificata prima del
+decrypt, quindi un ciphertext manomesso di solito fallisce qui), infine
+decifratura (`decrypt_failed`: membro sbagliato, segreto sbagliato, tag
+invalido). Nessuna operazione restituisce mai plaintext o envelope parziali
+su errore.
+
+### Limiti noti dello spike
+
+- **Niente rotazione automatica qui**: nessuna generazione di epoche, nessun
+  re-key a leave, nessun contatore monotono lato client (design §1.4 e lavoro
+  di integrazione). `epoch` e solo un campo legato da AAD/firma.
+- **Niente integrazione stanza**: nessun ramo fail-closed in `room-session`,
+  nessun endpoint device/epoche/distribuzioni, nessuna directory, nessun
+  rifiuto agente/MCP/FTS, nessuna UI di fingerprint (§5.2 resta da costruire).
+- **Hermes senza subtle richiede injection**: senza `crypto.subtle` iniettato
+  (`options.subtle` o `platform.crypto.subtle`) ogni operazione lancia
+  `missing_subtle`. L'adattatore nativo/puro per React Native e la misura dei
+  vettori web/Node/RN (§4.3/§4.4) restano da fare; i vettori qui sono verdi
+  solo su Node con WebCrypto reale.
+- La moltiplicazione scalare BigInt affine non e constant-time (commento
+  `shortcut:` nel sorgente): su mobile va sostituita da un'implementazione
+  constant-time o dall'import nativo da seed quando l'adattatore esiste.
+  Le `CryptoKey` private sono non esportabili, ma un XSS nel client legge
+  comunque i messaggi in memoria (§4.3).
+- La chiave effimera ECDH e generata estraibile solo per esportarne la
+  pubblica SPKI; la privata effimera non viene mai esportata ed e scartata
+  dopo il wrap.
+- Niente seed phrase/pairing (§3), niente ricerca client-side, niente export
+  client-side: sono interazioni applicative sopra queste primitive.
+- Lo spike non abilita nessuna claim pubblica: restano validi "E2EE not
+  claimed" e il criterio di audit esterno (§5.4 punto 8) prima di qualunque
+  cambio di copy.
+
+### Verifiche dello spike (2026-12-10)
+
+`packages/core/src/confidential-crypto.test.ts` (Node, WebCrypto reale):
+identita deterministica da seed + vettore fisso pinnato, seed diverso ->
+chiavi diverse, wrap/unwrap roundtrip anche via JSON, membro sbagliato non
+decifra, tamper di ciphertext/firma/header -> throw tipizzato, epoca sbagliata
+-> `epoch_mismatch`, roomId sbagliato in open -> `aad_mismatch`, firma con
+chiave diversa -> `bad_signature`, segreto sbagliato con firma valida ->
+`decrypt_failed`, IV sempre diverse, `subtle: undefined` iniettato ->
+`missing_subtle` su identita/wrap/seal (mai plaintext). Esiti comandi al
+momento della consegna dello spike: test mirato 24/24, typecheck e build del
+core verdi (dettaglio nel report di consegna).
