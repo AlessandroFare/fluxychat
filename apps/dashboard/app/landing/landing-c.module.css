@@ -3293,6 +3293,90 @@
   font-weight: 500;
 }
 
+/* Pricing page only (Fase 4A): Fase 3 type tokens and a readable limits
+   table, scoped so the shared .page* classes stay untouched elsewhere. */
+.pricingPage .pageHero {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pricingPage .pageEyebrow {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+.pricingPage .pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.pricingPage .pageLede {
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.pricingPage .pageMeta {
+  justify-self: start;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.pricingPage .pageH2 {
+  font-size: var(--type-h2);
+  line-height: 1.11;
+}
+
+.pricingPage .planCardFeatured {
+  background: color-mix(in srgb, var(--brand) 10%, var(--ground));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand-text) 45%, transparent);
+}
+
+.pricingPage .planTag {
+  font-size: var(--type-label);
+}
+
+.pricingPage .planCtaWrap {
+  margin-top: auto;
+  padding-top: 24px;
+}
+
+.pricingPage .pageTable {
+  font-variant-numeric: tabular-nums;
+}
+
+.pricingPage .pageTable th:not(:first-child),
+.pricingPage .pageTable td:not(:first-child) {
+  text-align: right;
+}
+
+.pricingPage .pageTable th {
+  font-size: var(--type-label);
+}
+
+.pricingPage .pageTable tbody tr:hover td {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.pricingPage .pageFaq summary:hover {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+@media (max-width: 640px) {
+  .pricingPage .pageTable {
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .pricingPage .pageTable th,
+  .pricingPage .pageTable td {
+    padding: 10px 8px;
+    overflow-wrap: break-word;
+  }
+}
+
 @media (max-width: 900px) {
   .planGrid {
     grid-template-columns: 1fr;

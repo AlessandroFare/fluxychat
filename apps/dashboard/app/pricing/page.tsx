@@ -133,7 +133,7 @@ function PlanCard({ planKey, plan }: { planKey: string; plan: PublicPlanRow }) {
 
 export default function PricingPage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.pricingPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Pricing / open beta</span>
@@ -181,7 +181,7 @@ export default function PricingPage() {
           <p className={styles.planNote}>
             <strong>What the same chat costs elsewhere:</strong> at 10K MAU, Stream Start lists
             $399/mo and Ably Pro from $290/mo; FluxyChat Pro is $50/mo at that message volume.{" "}
-            <Link href="/compare#parity-costs" className="text-brand underline underline-offset-2">
+            <Link href="/compare#parity-costs">
               Full parity table with 1K/10K/50K scenarios
             </Link>
             .
