@@ -70,6 +70,14 @@ interface BlocklistSourceFetch {
   error: string | null;
 }
 
+function severityVariant(severity: string): "destructive" | "warning" | "muted" | "outline" {
+  const s = severity.toLowerCase();
+  if (s === "critical" || s === "high") return "destructive";
+  if (s === "medium") return "warning";
+  if (s === "none") return "muted";
+  return "outline";
+}
+
 function parseBlocklistEntriesText(text: string): string[] {
   return text.split(/[\s,;]+/).filter(Boolean);
 }
@@ -92,7 +100,7 @@ async function callAdmin(action: "mute" | "ban", body: Record<string, unknown>, 
 }
 
 export default function ModerationPage() {
-  const { adminJwt, memberJwt } = useDashboardSession();
+  const { adminJwt, memberJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
   const [roomId, setRoomId] = useState("");
   const [queue, setQueue] = useState<QueueEvent[]>([]);
@@ -101,6 +109,7 @@ export default function ModerationPage() {
   const [history, setHistory] = useState<ReviewHistoryItem[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [muteUserId, setMuteUserId] = useState("");
@@ -122,6 +131,7 @@ export default function ModerationPage() {
   const loadData = useCallback(async () => {
     if (!token) {
       setError("Select a session from Projects or Onboarding.");
+      setHasLoaded(true);
       return;
     }
     setLoading(true);
@@ -159,6 +169,7 @@ export default function ModerationPage() {
       setError(messageFromUnknown(err, "Failed to load moderation queue"));
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, [token, roomId]);
 
@@ -412,7 +423,7 @@ export default function ModerationPage() {
   const topCategory = trends?.categoryBreakdown?.[0]?.category ?? null;
 
   return (
-    <ConsoleShell className="max-w-6xl lg:max-w-6xl">
+    <ConsoleShell className="max-w-6xl overflow-x-clip lg:max-w-6xl">
       <ConsolePageHeader
         title="Moderation"
         description={
@@ -430,34 +441,60 @@ export default function ModerationPage() {
       <Section
         title="Queue filters"
         actions={
-          <Button onClick={() => void loadData()} disabled={loading || !token}>
+          <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadData()} disabled={loading || !token}>
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             Refresh
           </Button>
         }
       >
         <div className="max-w-md">
+          <p className="mb-2 text-sm font-medium text-foreground">Room filter</p>
           <RoomPicker token={token} value={roomId} onChange={setRoomId} placeholder="All rooms (optional filter)" />
         </div>
       </Section>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile label="Pending review" value={String(queue.length)} icon={Flag} />
-        <StatTile label="Queue total (period)" value={flaggedTotal != null ? String(flaggedTotal) : "None"} icon={AlertTriangle} />
-        <StatTile label="Top category" value={topCategory ?? "None"} icon={Shield} />
+        <StatTile label="Pending review" value={queue.length > 0 || hasLoaded ? String(queue.length) : "Loading"} icon={Flag} />
+        <StatTile label="Queue total (period)" value={flaggedTotal != null ? String(flaggedTotal) : hasLoaded ? "Unavailable" : "Loading"} icon={AlertTriangle} />
+        <StatTile label="Top category" value={topCategory ?? (hasLoaded ? "Unavailable" : "Loading")} icon={Shield} />
         <StatTile
           label="False positive rate"
-          value={fpRate != null ? `${fpRate.toFixed(1)}%` : "None"}
+          value={fpRate != null ? `${fpRate.toFixed(1)}%` : hasLoaded ? "Unavailable" : "Loading"}
           icon={VolumeX}
           hint={feedback ? `${feedback.falsePositive ?? 0} / ${feedback.total ?? 0} reviews` : undefined}
         />
       </div>
 
-      <Section title="Escalation queue (HITL)" className="mt-8">
-        {loading && queue.length === 0 ? (
-          <div className="space-y-2" aria-busy="true">
-            <SkeletonCard />
-            <SkeletonCard />
+      <Section
+        title={
+          hasLoaded && !(queue.length === 0 && error)
+            ? `Escalation queue (HITL) - ${queue.length} pending`
+            : "Escalation queue (HITL)"
+        }
+        className="mt-8"
+      >
+        {queue.length === 0 && (!hasHydrated || !token || loading || !hasLoaded) ? (
+          !hasHydrated || (hasHydrated && token && (loading || !hasLoaded)) ? (
+            <div className="space-y-2" aria-busy="true" aria-label="Loading moderation queue">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Select a session from Projects or Onboarding to load the queue.</p>
+          )
+        ) : queue.length === 0 && error ? (
+          <div className="rounded-sm border border-border bg-surface-muted px-4 py-5 text-center">
+            <p className="text-sm font-medium text-foreground">Could not load the moderation queue.</p>
+            <p className="mt-1 text-xs text-muted-foreground">Check the error above, then try again.</p>
+            <Button
+              size="sm"
+              className="mt-3 [@media(pointer:coarse)]:min-h-11"
+              onClick={() => void loadData()}
+              disabled={loading || !token}
+            >
+              Retry
+            </Button>
           </div>
         ) : queue.length === 0 ? (
           <EmptyState
@@ -467,85 +504,132 @@ export default function ModerationPage() {
             description="Flagged messages will appear here for review. If you expect items, clear the room filter above."
           />
         ) : (
-          <div className="space-y-2">
-            {queue.map((event) => (
-              <label
-                key={event.id}
-                className="flex cursor-pointer gap-3 rounded-lg bg-card shadow-[var(--shadow-2)] p-3 hover:bg-muted/30"
+          <div aria-busy={loading || undefined}>
+            {selected.size > 0 ? (
+              <div
+                className="sticky top-14 z-10 mb-3 rounded-sm border border-border bg-surface-card p-3 shadow-[var(--shadow-dropdown)]"
+                role="region"
+                aria-label="Bulk actions"
               >
-                <input
-                  type="checkbox"
-                  checked={selected.has(event.id)}
-                  onChange={() => toggleSelect(event.id)}
-                  className="mt-1"
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-medium text-foreground" aria-live="polite">
+                    {selected.size} selected
+                  </p>
+                  <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPendingBulk({ action: "confirm", label: "Confirm suggested action" })}>
+                    Confirm suggested
+                  </Button>
+                  <Button size="sm" variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPendingBulk({ action: "override", overrideAction: "warn", label: "Override: warn" })}>
+                    Override: warn
+                  </Button>
+                  <Button size="sm" variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPendingBulk({ action: "override", overrideAction: "mute", label: "Override: mute" })}>
+                    Override: mute
+                  </Button>
+                  <Button size="sm" variant="destructive" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPendingBulk({ action: "override", overrideAction: "delete", label: "Override: delete" })}>
+                    Override: delete
+                  </Button>
+                  <Button size="sm" variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPendingBulk({ action: "dismiss", label: "Dismiss" })}>
+                    Dismiss
+                  </Button>
+                </div>
+                <Textarea
+                  value={reviewNotes}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  placeholder="Review notes (optional)"
+                  aria-label="Review notes (optional)"
+                  rows={2}
+                  className="mt-2 min-h-[44px]"
                 />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline">{event.severity}</Badge>
-                    <span className="font-mono text-xs text-muted-foreground">{event.roomId}</span>
-                    {event.confidence != null ? (
-                      <span className="text-xs text-muted-foreground">{(event.confidence * 100).toFixed(0)}% conf</span>
+              </div>
+            ) : null}
+            <div className="divide-y divide-border">
+              {queue.map((event) => (
+                <div
+                  key={event.id}
+                  className={`flex gap-3 rounded-sm py-3 hover:bg-muted/30 ${selected.has(event.id) ? "bg-muted/40" : ""}`}
+                >
+                  <label
+                    htmlFor={`mod-select-${event.id}`}
+                    className="flex shrink-0 cursor-pointer items-start justify-center pt-0.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                  >
+                    <input
+                      id={`mod-select-${event.id}`}
+                      type="checkbox"
+                      checked={selected.has(event.id)}
+                      onChange={() => toggleSelect(event.id)}
+                      className="size-4 cursor-pointer"
+                    />
+                    <span className="sr-only">Select flagged item from room {event.roomId}</span>
+                  </label>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={severityVariant(event.severity)}>{event.severity}</Badge>
+                      <span className="font-mono text-xs text-muted-foreground">{event.roomId}</span>
+                      {event.userId ? (
+                        <span className="font-mono text-xs text-muted-foreground">
+                          <span className="sr-only">Author </span>
+                          {event.userId}
+                        </span>
+                      ) : null}
+                      {event.confidence != null ? (
+                        <span className="text-xs text-muted-foreground">
+                          {(event.confidence * 100).toFixed(0)}% conf
+                        </span>
+                      ) : null}
+                    </div>
+                    {event.content ? (
+                      <p className="mt-1 text-sm whitespace-pre-wrap break-words">{event.content}</p>
+                    ) : null}
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {event.reason || event.suggestedAction || "flagged"} ·{" "}
+                      <time dateTime={event.createdAt}>{formatDateTime(event.createdAt)}</time>
+                    </p>
+                    {event.categories.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {event.categories.map((c) => (
+                          <Badge key={c} variant="secondary">
+                            {c}
+                          </Badge>
+                        ))}
+                      </div>
                     ) : null}
                   </div>
-                  {event.content ? <p className="mt-1 truncate text-sm">{event.content}</p> : null}
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {event.reason || event.suggestedAction || "flagged"} · {formatDateTime(event.createdAt)}
-                  </p>
-                  {event.categories.length > 0 ? (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {event.categories.map((c) => (
-                        <Badge key={c} variant="secondary" className="text-[10px]">
-                          {c}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : null}
                 </div>
-              </label>
-            ))}
-          </div>
-        )}
-
-        {selected.size > 0 ? (
-          <div className="mt-4 flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-4 sm:flex-row sm:items-end">
-            <Textarea
-              value={reviewNotes}
-              onChange={(e) => setReviewNotes(e.target.value)}
-              placeholder="Review notes (optional)"
-              className="min-h-[60px] flex-1"
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={() => setPendingBulk({ action: "confirm", label: "Confirm suggested action" })}>
-                Confirm suggested
-              </Button>
-              <Button size="sm" variant="neutral" onClick={() => setPendingBulk({ action: "override", overrideAction: "warn", label: "Override: warn" })}>
-                Override: warn
-              </Button>
-              <Button size="sm" variant="neutral" onClick={() => setPendingBulk({ action: "override", overrideAction: "mute", label: "Override: mute" })}>
-                Override: mute
-              </Button>
-              <Button size="sm" variant="destructive" onClick={() => setPendingBulk({ action: "override", overrideAction: "delete", label: "Override: delete" })}>
-                Override: delete
-              </Button>
-              <Button size="sm" variant="neutral" onClick={() => setPendingBulk({ action: "dismiss", label: "Dismiss" })}>
-                Dismiss
-              </Button>
+              ))}
             </div>
           </div>
-        ) : null}
+        )}
       </Section>
 
       <Section title="Manual mute / ban" className="mt-8">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Input value={muteUserId} onChange={(e) => setMuteUserId(e.target.value)} placeholder="User ID" />
-          <Input
-            type="number"
-            value={muteDuration}
-            onChange={(e) => setMuteDuration(Number(e.target.value))}
-            placeholder="Mute seconds"
-          />
+          <div>
+            <label htmlFor="mod-mute-user-id" className="mb-1.5 block text-sm font-medium text-foreground">
+              User ID
+            </label>
+            <Input
+              id="mod-mute-user-id"
+              value={muteUserId}
+              onChange={(e) => setMuteUserId(e.target.value)}
+              placeholder="User ID"
+              className="[@media(pointer:coarse)]:min-h-11"
+            />
+          </div>
+          <div>
+            <label htmlFor="mod-mute-duration" className="mb-1.5 block text-sm font-medium text-foreground">
+              Mute seconds
+            </label>
+            <Input
+              id="mod-mute-duration"
+              type="number"
+              value={muteDuration}
+              onChange={(e) => setMuteDuration(Number(e.target.value))}
+              placeholder="Mute seconds"
+              className="[@media(pointer:coarse)]:min-h-11"
+            />
+          </div>
           <Button
             variant="outline"
+            className="self-end [@media(pointer:coarse)]:min-h-11"
             onClick={() => {
               if (!adminJwt.trim() || !roomId.trim() || !muteUserId.trim()) void escalateMuteBan("mute");
               else setPendingEscalation("mute");
@@ -556,6 +640,7 @@ export default function ModerationPage() {
           </Button>
           <Button
             variant="destructive"
+            className="self-end [@media(pointer:coarse)]:min-h-11"
             onClick={() => {
               if (!adminJwt.trim() || !roomId.trim() || !muteUserId.trim()) void escalateMuteBan("ban");
               else setPendingEscalation("ban");
@@ -585,9 +670,9 @@ export default function ModerationPage() {
             description="Create a named list of user IDs, or import a fluxychat-blocklist/v1 JSON export below."
           />
         ) : (
-          <div className="space-y-3">
+          <div className="divide-y divide-border">
             {blocklists.map((bl) => (
-              <div key={bl.id} className="rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
+              <div key={bl.id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-sm">{bl.name}</span>
                   <Badge variant={bl.isActive ? "secondary" : "outline"}>{bl.isActive ? "Active" : "Inactive"}</Badge>
@@ -605,23 +690,36 @@ export default function ModerationPage() {
                     </p>
                     <p>Last checked: {bl.lastFetchedAt ? formatDateTime(bl.lastFetchedAt) : "Not yet"}</p>
                     {bl.lastFetchError ? (
-                      <p className="text-red-600 dark:text-red-400">Last fetch error: {bl.lastFetchError}</p>
+                      <p className="text-destructive">Last fetch error: {bl.lastFetchError}</p>
                     ) : null}
                   </div>
                 ) : null}
                 {editingBlId === bl.id ? (
                   <div className="mt-3 space-y-2">
-                    <Textarea
-                      value={blEditText}
-                      onChange={(e) => setBlEditText(e.target.value)}
-                      placeholder="One user ID per line (or comma separated)"
-                      className="min-h-[80px]"
-                    />
-                    <Input
-                      value={blEditSourceUrl}
-                      onChange={(e) => setBlEditSourceUrl(e.target.value)}
-                      placeholder="Source URL (optional, HTTPS only)"
-                    />
+                    <div>
+                      <label htmlFor={`bl-edit-entries-${bl.id}`} className="mb-1.5 block text-sm font-medium text-foreground">
+                        Entries for {bl.name}
+                      </label>
+                      <Textarea
+                        id={`bl-edit-entries-${bl.id}`}
+                        value={blEditText}
+                        onChange={(e) => setBlEditText(e.target.value)}
+                        placeholder="One user ID per line (or comma separated)"
+                        className="min-h-[80px]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`bl-edit-source-${bl.id}`} className="mb-1.5 block text-sm font-medium text-foreground">
+                        Source URL (optional, HTTPS only)
+                      </label>
+                      <Input
+                        id={`bl-edit-source-${bl.id}`}
+                        value={blEditSourceUrl}
+                        onChange={(e) => setBlEditSourceUrl(e.target.value)}
+                        placeholder="Source URL (optional, HTTPS only)"
+                        className="[@media(pointer:coarse)]:min-h-11"
+                      />
+                    </div>
                     <p className="text-xs text-muted-foreground">
                       Leave the source URL empty to unsubscribe. Changing the URL fetches it immediately and replaces
                       the entries only if the fetch succeeds.
@@ -629,6 +727,7 @@ export default function ModerationPage() {
                     <div className="flex flex-wrap gap-2">
                       <Button
                         size="sm"
+                        className="[@media(pointer:coarse)]:min-h-11"
                         disabled={blBusy}
                         onClick={() =>
                           void updateBlocklist(bl, {
@@ -639,27 +738,28 @@ export default function ModerationPage() {
                       >
                         Save entries
                       </Button>
-                      <Button size="sm" variant="neutral" onClick={() => setEditingBlId(null)}>
+                      <Button size="sm" variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setEditingBlId(null)}>
                         Cancel
                       </Button>
                     </div>
                   </div>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" disabled={blBusy} onClick={() => void updateBlocklist(bl, { isActive: !bl.isActive })}>
+                  <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={blBusy} onClick={() => void updateBlocklist(bl, { isActive: !bl.isActive })}>
                     {bl.isActive ? "Deactivate" : "Activate"}
                   </Button>
                   {bl.sourceUrl ? (
-                    <Button size="sm" variant="outline" disabled={blBusy} onClick={() => void refreshBlocklist(bl)}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={blBusy} onClick={() => void refreshBlocklist(bl)}>
                       Refresh now
                     </Button>
                   ) : null}
-                  <Button size="sm" variant="neutral" onClick={() => void exportBlocklist(bl)}>
+                  <Button size="sm" variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void exportBlocklist(bl)}>
                     Export JSON
                   </Button>
                   <Button
                     size="sm"
                     variant="neutral"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     onClick={() => {
                       setEditingBlId(editingBlId === bl.id ? null : bl.id);
                       setBlEditText(bl.entries.join("\n"));
@@ -668,7 +768,7 @@ export default function ModerationPage() {
                   >
                     Edit entries
                   </Button>
-                  <Button size="sm" variant="destructive" disabled={blBusy} onClick={() => setPendingBlDelete(bl)}>
+                  <Button size="sm" variant="destructive" className="[@media(pointer:coarse)]:min-h-11" disabled={blBusy} onClick={() => setPendingBlDelete(bl)}>
                     Delete
                   </Button>
                 </div>
@@ -679,39 +779,66 @@ export default function ModerationPage() {
 
         <div className="mt-6 grid gap-3">
           <p className="text-sm font-medium">Create blocklist</p>
-          <Input value={blName} onChange={(e) => setBlName(e.target.value)} placeholder="List name" />
-          <Textarea
-            value={blEntriesText}
-            onChange={(e) => setBlEntriesText(e.target.value)}
-            placeholder="User IDs, one per line (or comma separated)"
-            className="min-h-[80px]"
-          />
-          <Input
-            value={blSourceUrl}
-            onChange={(e) => setBlSourceUrl(e.target.value)}
-            placeholder="Source URL (optional, HTTPS only)"
-          />
+          <div>
+            <label htmlFor="bl-create-name" className="mb-1.5 block text-sm font-medium text-foreground">
+              List name
+            </label>
+            <Input
+              id="bl-create-name"
+              value={blName}
+              onChange={(e) => setBlName(e.target.value)}
+              placeholder="List name"
+              className="[@media(pointer:coarse)]:min-h-11"
+            />
+          </div>
+          <div>
+            <label htmlFor="bl-create-entries" className="mb-1.5 block text-sm font-medium text-foreground">
+              User IDs
+            </label>
+            <Textarea
+              id="bl-create-entries"
+              value={blEntriesText}
+              onChange={(e) => setBlEntriesText(e.target.value)}
+              placeholder="User IDs, one per line (or comma separated)"
+              className="min-h-[80px]"
+            />
+          </div>
+          <div>
+            <label htmlFor="bl-create-source" className="mb-1.5 block text-sm font-medium text-foreground">
+              Source URL (optional, HTTPS only)
+            </label>
+            <Input
+              id="bl-create-source"
+              value={blSourceUrl}
+              onChange={(e) => setBlSourceUrl(e.target.value)}
+              placeholder="Source URL (optional, HTTPS only)"
+              className="[@media(pointer:coarse)]:min-h-11"
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             Optional URL subscription: accepts fluxychat-blocklist/v1 JSON or one user ID per line. It is fetched on
             save, then about once an hour. If the URL is down, the last good list stays active.
           </p>
           <div>
-            <Button disabled={!adminJwt.trim() || !blName.trim() || blBusy} onClick={() => void createBlocklist()}>
+            <Button className="[@media(pointer:coarse)]:min-h-11" disabled={!adminJwt.trim() || !blName.trim() || blBusy} onClick={() => void createBlocklist()}>
               Create blocklist
             </Button>
           </div>
         </div>
 
         <div className="mt-6 grid gap-3">
-          <p className="text-sm font-medium">Import blocklist</p>
+          <label htmlFor="bl-import-text" className="text-sm font-medium">
+            Import blocklist
+          </label>
           <Textarea
+            id="bl-import-text"
             value={blImportText}
             onChange={(e) => setBlImportText(e.target.value)}
             placeholder="Paste a fluxychat-blocklist/v1 JSON export"
             className="min-h-[100px] font-mono text-xs"
           />
           <div>
-            <Button variant="outline" disabled={!adminJwt.trim() || !blImportText.trim() || blBusy} onClick={() => void importBlocklist()}>
+            <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!adminJwt.trim() || !blImportText.trim() || blBusy} onClick={() => void importBlocklist()}>
               Import blocklist
             </Button>
           </div>
@@ -731,12 +858,19 @@ export default function ModerationPage() {
               <li key={item.id} className="py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">{item.reviewAction || "reviewed"}</Badge>
-                  <Badge variant="secondary">{item.severity}</Badge>
+                  <Badge variant={severityVariant(item.severity)}>{item.severity}</Badge>
                   <span className="font-mono text-xs text-muted-foreground">{item.roomId}</span>
+                  {item.userId ? (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      <span className="sr-only">Author </span>
+                      {item.userId}
+                    </span>
+                  ) : null}
                 </div>
-                {item.content ? <p className="mt-1 truncate">{item.content}</p> : null}
+                {item.content ? <p className="mt-1 whitespace-pre-wrap break-words">{item.content}</p> : null}
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {item.reviewedBy ? `by ${item.reviewedBy}` : "moderator"} · {item.reviewedAt ? formatDateTime(item.reviewedAt) : "None"}
+                  {item.reviewedBy ? `by ${item.reviewedBy}` : "moderator"} ·{" "}
+                  {item.reviewedAt ? <time dateTime={item.reviewedAt}>{formatDateTime(item.reviewedAt)}</time> : "Not recorded"}
                   {item.reviewNotes ? ` · ${item.reviewNotes}` : ""}
                 </p>
               </li>
@@ -809,13 +943,13 @@ function StatTile({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+    <div className="rounded-sm border border-border bg-card p-4">
       <div className="flex items-center gap-2 text-muted-foreground">
         <Icon className="h-4 w-4" />
         <span className="text-xs font-medium">{label}</span>
       </div>
       <p className="mt-2 text-2xl font-semibold">{value}</p>
-      {hint ? <p className="mt-1 text-[10px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
