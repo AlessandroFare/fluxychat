@@ -806,3 +806,7 @@ chiave diversa -> `bad_signature`, segreto sbagliato con firma valida ->
 `missing_subtle` su identita/wrap/seal (mai plaintext). Esiti comandi al
 momento della consegna dello spike: test mirato 24/24, typecheck e build del
 core verdi (dettaglio nel report di consegna).
+
+### Recovery e pairing (Fase 2, 2026-12-10)
+
+Stato: fatto in `packages/core/src/confidential-crypto.ts` (backup code `fluxy-seed1-...` con checksum, non BIP39), `apps/worker/src/routes/rooms-confidential-pairing-http.js` (append-wrap: solo membri, solo epoca latest, destinatario device registrato di un membro), `packages/core/src/confidential-room.ts` (`createPairingPayload`/`wrapCurrentSecretForDevice`, `joinExisting` invariato con `missing_wrap` senza wrap) e dashboard `RoomInfoPanel` (sezione "Confidential backup").

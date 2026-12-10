@@ -42,3 +42,23 @@ function verifyWebhook(rawBody: Buffer, signature: string, secret: string): bool
 ## Replay protection
 
 Each webhook includes a timestamp in the X-FluxyChat-Timestamp header. Reject webhooks older than 5 minutes to prevent replay attacks. The timestamp is included in the signed payload.
+
+## Inspecting and resending deliveries
+
+Project owner and admin JWTs can inspect recent delivery attempts:
+
+```
+GET /admin/webhooks/deliveries?limit=25&status=failed&webhookId=<webhook-id>
+```
+
+`limit` defaults to 100 and is clamped to 200. `status` and `webhookId` are optional filters. Each delivery includes its id, webhook id and url, event type, status, attempt count, next attempt time, last HTTP status, last error (truncated to 500 characters), and timestamps. The stored payload is included only for the owner or admin of the same project, and is `null` when a delivery row has no payload stored. Deliveries of other projects are never returned.
+
+To queue the stored payload again under the same delivery id:
+
+```
+POST /admin/webhooks/deliveries/<delivery-id>/resend
+```
+
+Resend resets the attempt count to zero, clears the last error, last HTTP status, and delivered timestamp, and sets the delivery to `pending` due immediately. The normal retry and backoff schedule applies from there. Your endpoint can receive a duplicate if an earlier attempt reached it but the response was lost, so deduplicate on the `X-Fluxy-Delivery-Id` header. Resend returns `404` for unknown or cross-project delivery ids, and `409` for deliveries that are currently processing or cancelled (pending deliveries mentioned in a GDPR erasure are cancelled and their payload is redacted). Every resend is written to the audit log.
+
+Terminal deliveries (`delivered`, `failed`, and `cancelled`) are purged after 30 days by the scheduled retention job. Pending and processing deliveries are never purged by that job. Override the window with the `RETENTION_DAYS_WEBHOOK_DELIVERIES` environment variable.

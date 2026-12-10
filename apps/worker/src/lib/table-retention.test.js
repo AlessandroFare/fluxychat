@@ -42,12 +42,14 @@ describe("table retention", () => {
 
     expect(result.room_message_events.cutoff).toBe("2026-04-01T03:00:00.000Z");
     expect(result.operational_metrics.cutoff).toBe("2026-04-01T03:00:00.000Z");
-    expect(result.webhook_deliveries.cutoff).toBe("2026-04-24T03:00:00.000Z");
+    expect(result.webhook_deliveries.cutoff).toBe("2026-04-01T03:00:00.000Z");
 
     const byTable = Object.fromEntries(db.calls.map((c) => [c.table, c]));
     expect(byTable.room_message_events.sql).toContain("created_at < ?");
     expect(byTable.operational_metrics.sql).toContain("updated_at < ?");
-    expect(byTable.webhook_deliveries.sql).toContain("status = 'delivered' AND created_at < ?");
+    expect(byTable.webhook_deliveries.sql).toContain(
+      "status IN ('delivered', 'failed', 'cancelled') AND created_at < ?",
+    );
     expect(byTable.room_message_events.params).toEqual([
       "2026-04-01T03:00:00.000Z",
       TABLE_RETENTION_BATCH,

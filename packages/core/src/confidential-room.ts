@@ -93,6 +93,17 @@ export interface ConfidentialRoomHttp {
   ): Promise<unknown>;
   getLatestConfidentialEpoch(roomId: string): Promise<number | null>;
   getConfidentialWraps(roomId: string, epoch: number): Promise<ConfidentialWrapRecord[]>;
+  /**
+   * Append one wrap for the current epoch to an already-registered member
+   * device (`POST .../confidential/epochs/:epoch/wraps`). Server stores the
+   * envelope opaquely; only room members may append, only for the latest
+   * epoch. Optional on older transports: pairing fails closed without it.
+   */
+  appendConfidentialWrap?(
+    roomId: string,
+    epoch: number,
+    body: { deviceId: string; recipientFingerprint: string; envelope: ConfidentialWrapEnvelope },
+  ): Promise<unknown>;
 }
 
 export interface ConfidentialRoomClientOptions {
@@ -243,6 +254,56 @@ export function normalizeConfidentialWraps(raw: unknown): ConfidentialWrapRecord
     });
   }
   return out;
+}
+
+/**
+ * JSON a new device shows so an existing member can wrap the current epoch
+ * secret for it. Public keys only: it carries no secret and is safe to
+ * forward over any channel, but the member should still confirm the device
+ * id / fingerprint with the device owner out of band before wrapping (the
+ * server cannot tell a genuine new device from an attacker's registration).
+ */
+export interface ConfidentialPairingPayload {
+  v: 1;
+  roomId: string;
+  userId: string;
+  deviceId: string;
+  signPublicKeySpki: string;
+  wrapPublicKeySpki: string;
+  /** Fingerprint of the wrapping (ECDH) public key; wraps are bound to it. */
+  wrapFingerprint: string;
+  /** Fingerprint of the signing (Ed25519) public key, for display. */
+  fingerprint: string;
+}
+
+/** Parse a pairing payload (JSON string or object) into the peer device record. */
+export function parsePairingPayload(payload: string | unknown): ConfidentialDeviceRecord {
+  let record: Record<string, unknown>;
+  if (typeof payload === "string") {
+    try {
+      const parsed = JSON.parse(payload) as unknown;
+      record = asRecord(parsed);
+    } catch (error) {
+      roomFail("invalid_response", "Pairing payload is not valid JSON.", error);
+    }
+  } else {
+    record = asRecord(payload);
+  }
+  const deviceId = strField(record, "deviceId", "device_id");
+  const signPublicKeySpki = strField(record, "signPublicKeySpki", "sign_public_key_spki", "signSpki");
+  const wrapPublicKeySpki = strField(record, "wrapPublicKeySpki", "wrap_public_key_spki", "wrapSpki");
+  if (!deviceId || !signPublicKeySpki || !wrapPublicKeySpki) {
+    roomFail(
+      "invalid_response",
+      "Pairing payload must carry deviceId, signPublicKeySpki, and wrapPublicKeySpki.",
+    );
+  }
+  return {
+    userId: strField(record, "userId", "user_id"),
+    deviceId: deviceId!,
+    signPublicKeySpki: signPublicKeySpki!,
+    wrapPublicKeySpki: wrapPublicKeySpki!,
+  };
 }
 
 /** True when `content` parses as a confidential v2 message envelope. */
@@ -442,9 +503,10 @@ export class ConfidentialRoomClient {
    * device, fetch the latest epoch and this device's wrap, and unwrap it.
    *
    * MVP limit (declared): if no member has published a wrap for this device,
-   * the join fails closed with `missing_wrap`. There is no online-member
-   * clinch yet; a current member must rotate the epoch (which wraps for all
-   * registered devices) or re-create the room.
+   * the join fails closed with `missing_wrap`. A current member can fix that
+   * without a rotation by pairing this device
+   * ({@link wrapCurrentSecretForDevice} appends a wrap for the current epoch),
+   * or by rotating the epoch, which wraps for all registered devices.
    */
   async joinExisting(): Promise<{ epoch: number; secret: Uint8Array }> {
     await this.registerDevice();
@@ -518,6 +580,118 @@ export class ConfidentialRoomClient {
     const epoch = latest! + 1;
     await this.publishEpoch(epoch, secret);
     return { epoch, secret: Uint8Array.from(secret) };
+  }
+
+  /**
+   * Build the pairing payload to forward to an existing member. With no
+   * argument this device is the peer: it registers its public keys first
+   * (devices endpoint), then describes itself. With a peer device record it
+   * describes that peer instead (for symmetry with
+   * {@link wrapCurrentSecretForDevice}); it does not register anything.
+   */
+  async createPairingPayload(peerDevice?: ConfidentialDeviceRecord): Promise<ConfidentialPairingPayload> {
+    if (peerDevice) {
+      if (!peerDevice.deviceId || !peerDevice.signPublicKeySpki || !peerDevice.wrapPublicKeySpki) {
+        roomFail(
+          "invalid_response",
+          "Peer device must carry deviceId, signPublicKeySpki, and wrapPublicKeySpki.",
+        );
+      }
+      return {
+        v: 1,
+        roomId: this.roomId,
+        userId: peerDevice!.userId || this.currentUserId,
+        deviceId: peerDevice!.deviceId,
+        signPublicKeySpki: peerDevice!.signPublicKeySpki,
+        wrapPublicKeySpki: peerDevice!.wrapPublicKeySpki,
+        wrapFingerprint: await fingerprintForSpki(peerDevice!.wrapPublicKeySpki, this.cryptoOpts()),
+        fingerprint: await fingerprintForSpki(peerDevice!.signPublicKeySpki, this.cryptoOpts()),
+      };
+    }
+    await this.registerDevice();
+    const identity = await this.identity();
+    const deviceId = await this.resolvedDeviceId();
+    return {
+      v: 1,
+      roomId: this.roomId,
+      userId: this.currentUserId,
+      deviceId,
+      signPublicKeySpki: identity.signPublicKeySpki,
+      wrapPublicKeySpki: identity.wrapPublicKeySpki,
+      wrapFingerprint: identity.wrapFingerprint,
+      fingerprint: identity.fingerprint,
+    };
+  }
+
+  /**
+   * Wrap the current epoch secret for a peer (new) device this member has
+   * just paired with, and append it through the server. The peer device must
+   * already be registered for a room member (no self-wrap for non-members);
+   * the server enforces that plus "current epoch only" and stores the
+   * envelope opaquely. This wraps the current epoch only: older epochs are
+   * published by rotation, not by pairing. Until a member runs this (or
+   * rotates), the new device keeps failing `joinExisting` with
+   * `missing_wrap` and sees no history.
+   */
+  async wrapCurrentSecretForDevice(peerDevice: ConfidentialDeviceRecord): Promise<{
+    epoch: number;
+    recipientUserId: string;
+    deviceId: string;
+    recipientFingerprint: string;
+    envelope: ConfidentialWrapEnvelope;
+  }> {
+    if (!peerDevice?.deviceId || !peerDevice.signPublicKeySpki || !peerDevice.wrapPublicKeySpki) {
+      roomFail(
+        "invalid_response",
+        "Peer device must carry deviceId, signPublicKeySpki, and wrapPublicKeySpki.",
+      );
+    }
+    if (typeof this.http.appendConfidentialWrap !== "function") {
+      roomFail(
+        "http_error",
+        "This transport cannot append a confidential wrap, so device pairing is unavailable.",
+      );
+    }
+    let epoch = await this.latestEpoch();
+    if (epoch === null || !this.secrets.has(epoch)) {
+      try {
+        await this.joinExisting();
+      } catch {
+        /* fall through to the typed failure below */
+      }
+      epoch = this.maxEpochSeen;
+    }
+    const secret = epoch === null ? undefined : this.secrets.get(epoch);
+    if (epoch === null || !secret) {
+      roomFail(
+        "no_room_secret",
+        "Cannot pair a new device: this device holds no current room secret. Join the room first.",
+      );
+    }
+    const identity = await this.identity();
+    const fromDeviceId = await this.resolvedDeviceId();
+    const recipientFingerprint = await fingerprintForSpki(peerDevice!.wrapPublicKeySpki, this.cryptoOpts());
+    const envelope = await wrapRoomSecret(secret!, peerDevice!.wrapPublicKeySpki, identity.signPrivateKey, {
+      roomId: this.roomId,
+      epoch: epoch!,
+      fromDeviceId,
+    }, this.cryptoOpts());
+    try {
+      await this.http.appendConfidentialWrap!(this.roomId, epoch!, {
+        deviceId: peerDevice!.deviceId,
+        recipientFingerprint,
+        envelope,
+      });
+    } catch (error) {
+      mapHttpError(error, "append confidential wrap for pairing");
+    }
+    return {
+      epoch: epoch!,
+      recipientUserId: peerDevice!.userId || "",
+      deviceId: peerDevice!.deviceId,
+      recipientFingerprint,
+      envelope,
+    };
   }
 
   private currentSecret(): { epoch: number; secret: Uint8Array } {
@@ -656,3 +830,5 @@ export async function createConfidentialRoom(
 }
 
 export { ConfidentialCryptoError };
+/** Seed backup code helpers (see confidential-crypto.ts; not BIP39). */
+export { exportSeedBackupCode, importSeedBackupCode } from "./confidential-crypto";

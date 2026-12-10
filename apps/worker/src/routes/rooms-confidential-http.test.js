@@ -31,6 +31,7 @@ function createFakeDb() {
         e2e_enabled: 0,
         e2e_key_ciphertext: null,
         e2e_key_iv: null,
+        confidential_min_epoch: 0,
       };
       if (sql.includes("e2e_enabled")) {
         room.encryption_mode = args[5];
@@ -78,6 +79,30 @@ function createFakeDb() {
         created_by_device_id: args[5],
         created_at: args[6],
       });
+      return { success: true, meta: { changes: 1, last_row_id: 1 } };
+    }
+    if (sql.includes("DELETE FROM room_members")) {
+      const [roomId, userId] = args;
+      state.members = state.members.filter((m) => !(m.room_id === roomId && m.user_id === userId));
+      return { success: true, meta: { changes: 1, last_row_id: 1 } };
+    }
+    if (sql.includes("SET confidential_min_epoch = MAX(")) {
+      const [projectId, roomId, updateRoomId, updateProjectId] = args;
+      const room = state.rooms.get(updateRoomId);
+      if (room && room.project_id === updateProjectId && room.encryption_mode === "confidential") {
+        const latest = state.epochs
+          .filter((e) => e.project_id === projectId && e.room_id === roomId)
+          .reduce((max, e) => Math.max(max, e.epoch), 0);
+        room.confidential_min_epoch = Math.max(room.confidential_min_epoch ?? 0, latest + 1);
+      }
+      return { success: true, meta: { changes: 1, last_row_id: 1 } };
+    }
+    if (sql.includes("SET confidential_min_epoch = 0")) {
+      const [roomId, projectId, epoch] = args;
+      const room = state.rooms.get(roomId);
+      if (room && room.project_id === projectId && (room.confidential_min_epoch ?? 0) <= epoch) {
+        room.confidential_min_epoch = 0;
+      }
       return { success: true, meta: { changes: 1, last_row_id: 1 } };
     }
     if (sql.includes("INSERT INTO room_confidential_wraps")) {
@@ -508,5 +533,95 @@ describe("confidential rooms: devices, epochs, wraps", () => {
     });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("not_confidential_room");
+  });
+});
+
+describe("confidential rooms: mandatory rotation on member removal", () => {
+  const wrap = {
+    userId: "u1",
+    deviceId: "dev-1",
+    recipientFingerprint: FINGERPRINT,
+    envelope: { v: 1, wrappedKey: "abc" },
+  };
+
+  it("member removal raises the min epoch to latest+1 and the next publish clears it", async () => {
+    const { db, state } = createFakeDb();
+    const roomId = await createConfidentialRoom(db, { FEATURE_CONFIDENTIAL_ROOMS: "true" });
+
+    const published = await call(db, owner, `/rooms/${roomId}/confidential/epochs`, {
+      method: "POST",
+      body: { epoch: 2, wraps: [wrap] },
+    });
+    expect(published.status).toBe(201);
+    expect(state.rooms.get(roomId).confidential_min_epoch).toBe(0);
+
+    const announces = [];
+    const roomEnv = {
+      ROOM: {
+        idFromName: (name) => name,
+        get: (id) => ({
+          fetch: async (url, init) => {
+            announces.push({ id, url, body: init?.body });
+            return new Response("{}");
+          },
+        }),
+      },
+    };
+    const removed = await call(db, owner, `/rooms/${roomId}/members/u2`, {
+      method: "DELETE",
+      envExtra: roomEnv,
+    });
+    expect(removed.status).toBe(200);
+    expect(state.members.some((m) => m.room_id === roomId && m.user_id === "u2")).toBe(false);
+    expect(state.rooms.get(roomId).confidential_min_epoch).toBe(3);
+    expect(announces).toHaveLength(1);
+    expect(announces[0].url).toBe("https://internal/announce");
+    expect(JSON.parse(announces[0].body)).toEqual({
+      type: "member_removed",
+      roomId,
+      userId: "u2",
+    });
+
+    const rotated = await call(db, owner, `/rooms/${roomId}/confidential/epochs`, {
+      method: "POST",
+      body: { epoch: 3, wraps: [wrap] },
+    });
+    expect(rotated.status).toBe(201);
+    expect(state.rooms.get(roomId).confidential_min_epoch).toBe(0);
+  });
+
+  it("member removal in a plain room leaves the min epoch untouched", async () => {
+    const { db, state } = createFakeDb();
+    const created = await call(db, owner, "/rooms", {
+      method: "POST",
+      body: {
+        name: "Plain",
+        type: "group",
+        members: [{ userId: "u2", role: "member" }],
+      },
+    });
+    expect(created.status).toBe(200);
+    const roomId = (await created.json()).room.id;
+
+    const announces = [];
+    const roomEnv = {
+      ROOM: {
+        idFromName: (name) => name,
+        get: (id) => ({
+          fetch: async (url, init) => {
+            announces.push({ id, url, body: init?.body });
+            return new Response("{}");
+          },
+        }),
+      },
+    };
+    const removed = await call(db, owner, `/rooms/${roomId}/members/u2`, {
+      method: "DELETE",
+      envExtra: roomEnv,
+    });
+    expect(removed.status).toBe(200);
+    expect(announces).toHaveLength(0);
+    expect(state.members.some((m) => m.room_id === roomId && m.user_id === "u2")).toBe(false);
+    expect(state.rooms.get(roomId).confidential_min_epoch ?? 0).toBe(0);
   });
 });

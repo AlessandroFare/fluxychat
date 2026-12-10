@@ -804,6 +804,7 @@ export type FluxyChatEvent =
       userInfo?: Record<string, unknown>;
     }
   | { type: "member_left"; roomId: string; userId: string; data?: import("./presence-patch").FluxyPresence }
+  | { type: "member_removed"; roomId: string; userId: string }
   | {
       type: "client_event";
       roomId: string;
@@ -2366,6 +2367,30 @@ export class FluxyChatClient {
   }
 
   /** Alias for {@link fetchMessages} â€” chronological room history via REST. */
+  /**
+   * Append one wrap for the current epoch to a registered member device
+   * (`POST .../confidential/epochs/:epoch/wraps`, device pairing). The server
+   * stores the envelope opaquely and refuses non-latest epochs with 409.
+   */
+  async appendConfidentialWrap(
+    roomId: string,
+    epoch: number,
+    body: { deviceId: string; recipientFingerprint: string; envelope: unknown },
+  ): Promise<unknown> {
+    this.requireToken("appendConfidentialWrap requires JWT token");
+    const url = new URL(
+      `/rooms/${encodeURIComponent(roomId.trim())}/confidential/epochs/${encodeURIComponent(String(epoch))}/wraps`,
+      this.baseUrl,
+    );
+    const res = await this.request(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...this.authHeaders() },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw this.confidentialHttpError("appendConfidentialWrap", res.status);
+    return res.json().catch(() => ({}));
+  }
+
   fetchRoomHistory(
     roomId: string,
     options?: FetchMessagesOptions,

@@ -13,6 +13,7 @@ vi.mock("../lib/attachment-storage.js", () => ({
 function createGdprErasureTestDb() {
   const state = {
     attachments: [],
+    minRaises: [],
     automation_events: [
       {
         id: 1,
@@ -86,11 +87,17 @@ function createGdprErasureTestDb() {
               ),
             };
           }
+          if (this._sql.includes("encryption_mode = 'confidential'")) {
+            return { results: [{ room_id: "room-secret" }] };
+          }
           if (this._sql.includes("distinct room_id from room_members")) return { results: [] };
           if (this._sql.includes("distinct room_id from messages")) return { results: [] };
           return { results: [] };
         },
         async run() {
+          if (this._sql.includes("set confidential_min_epoch = max(")) {
+            state.minRaises.push(this._args);
+          }
           if (this._sql.includes("delete from attachments")) {
             const [projectId, userId] = this._args;
             state.attachments = state.attachments.filter(
@@ -251,5 +258,38 @@ describe("dispatchGdprRoutes DELETE /gdpr/delete", () => {
       "gdpr.erasure_completed",
       expect.objectContaining({ projectId: "proj1", userId: "alice" })
     );
+  });
+
+  it("raises the confidential min epoch and announces member_removed for erased confidential memberships", async () => {
+    const db = createGdprErasureTestDb();
+    const announces = [];
+    const deps = buildGdprDeps(db, {
+      ROOM: {
+        idFromName: (name) => name,
+        get: (id) => ({
+          fetch: async (url, init) => {
+            announces.push({ id, url, body: init?.body });
+            return new Response("{}");
+          },
+        }),
+      },
+    });
+    const request = new Request("https://fluxy.local/gdpr/delete", {
+      method: "DELETE",
+      headers: { Authorization: "Bearer test" },
+    });
+
+    const res = await dispatchGdprRoutes(request, new URL(request.url), deps);
+    expect(res?.status).toBe(200);
+
+    // raiseConfidentialMinEpochOnMemberLeave binds (projectId, roomId, roomId, projectId)
+    expect(db.state.minRaises).toEqual([["proj1", "room-secret", "room-secret", "proj1"]]);
+    expect(announces).toHaveLength(1);
+    expect(announces[0].url).toBe("https://internal/announce");
+    expect(JSON.parse(announces[0].body)).toEqual({
+      type: "member_removed",
+      roomId: "room-secret",
+      userId: "alice",
+    });
   });
 });

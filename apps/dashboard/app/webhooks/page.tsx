@@ -11,6 +11,7 @@ import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
 import { fetchWorkerJson } from "@/lib/worker-fetch";
 import { formatDateTime } from "@/lib/format-datetime";
+import { WebhookDeliveriesPanel } from "./webhook-deliveries-panel";
 
 const WORKER_URL = getPublicWorkerUrl();
 
@@ -192,6 +193,13 @@ export default function WebhooksPage() {
             {loading ? "Refreshing…" : "Refresh"}
           </Button>
         </div>
+      </Section>
+
+      <Section
+        title="Recent deliveries"
+        description="Latest delivery attempts for this project. Resend queues the stored payload again under the same delivery id."
+      >
+        <WebhookDeliveriesPanel token={adminJwt} />
       </Section>
 
       <Section title="Event catalog" description="All 17 webhook event types available via createWebhookEventCatalog() SDK module.">

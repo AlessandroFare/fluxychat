@@ -6,6 +6,8 @@ import { isAiConfigured } from "../lib/ai-chat-completion.js";
 import { pickRouteDeps } from "./route-http-deps.js";
 import { safeOutboundFetch } from "../lib/url-ssrf.js";
 import { internalDoHeaders } from "../lib/room-shard.js";
+import { resolveAdminContext } from "../lib/admin-route-context.js";
+import { safeJsonParse, truncateForStorage } from "../lib/storage-utils.js";
 
 export async function dispatchAdminSearchAutomationRoutes(request, url, h) {
   const {
@@ -298,24 +300,52 @@ export async function dispatchAdminSearchAutomationRoutes(request, url, h) {
   }
 
   if (url.pathname === "/admin/webhooks/deliveries" && request.method === "GET") {
-    const adminAuth = await verifyJwtAndGetContext(request, env).catch((err) => {
-      if (err instanceof Response) throw err;
-      console.error("JWT verify error", err);
-      return null;
-    });
-    if (!adminAuth) {
-      return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    // Owner/admin only (resolveAdminContext default roles): the list includes
+    // the stored payload, so moderators and members never see it.
+    const adminCtx = await resolveAdminContext(request, h);
+    if (adminCtx.response) return adminCtx.response;
+    const allowedStatuses = ["pending", "processing", "delivered", "failed", "cancelled"];
+    const status = url.searchParams.get("status");
+    if (status && !allowedStatuses.includes(status)) {
+      return json({ error: "invalid_status", allowed: allowedStatuses }, { status: 400 });
     }
-    if (requireAdminAuth && !hasAnyRole(adminAuth.roles, ["owner", "admin", "moderator"])) {
-      return json({ error: "forbidden" }, { status: 403 });
+    const webhookId = url.searchParams.get("webhookId");
+    const rawLimit = Number(url.searchParams.get("limit") || "100");
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(200, Math.max(1, Math.trunc(rawLimit)))
+      : 100;
+    let sql =
+      "SELECT id, webhook_id, webhook_url, event_type, status, attempt_count, next_attempt_at, last_http_status, last_error, delivered_at, created_at, updated_at, payload FROM webhook_deliveries WHERE project_id = ?";
+    const params = [adminCtx.projectId];
+    if (status) {
+      sql += " AND status = ?";
+      params.push(status);
     }
-    const limit = Number(url.searchParams.get("limit") || "100");
-    const rows = await env.DB.prepare(
-      "SELECT id, project_id, webhook_id, event_type, status, attempt_count, next_attempt_at, last_http_status, last_error, delivered_at, created_at, updated_at FROM webhook_deliveries WHERE project_id = ? ORDER BY created_at DESC LIMIT ?"
-    )
-      .bind(adminAuth.projectId, limit)
-      .all();
-    return json({ deliveries: rows.results || [] });
+    if (webhookId) {
+      sql += " AND webhook_id = ?";
+      params.push(webhookId);
+    }
+    sql += " ORDER BY created_at DESC LIMIT ?";
+    params.push(limit);
+    const rows = await adminCtx.env.DB.prepare(sql).bind(...params).all();
+    const deliveries = (rows.results || []).map((row) => ({
+      id: row.id,
+      webhookId: row.webhook_id,
+      webhookUrl: row.webhook_url,
+      eventType: row.event_type,
+      status: row.status,
+      attemptCount: row.attempt_count,
+      nextAttemptAt: row.next_attempt_at,
+      lastHttpStatus: row.last_http_status,
+      lastError: truncateForStorage(row.last_error),
+      deliveredAt: row.delivered_at,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      // Payload is stored in clear in webhook_deliveries.payload. Honest null
+      // when a row has none; unparsable stored text is returned as-is.
+      payload: row.payload ? (safeJsonParse(row.payload) ?? row.payload) : null,
+    }));
+    return json({ deliveries });
   }
 
   // Webhooks dashboard summary (Area 5.4): one row per webhook with
@@ -444,6 +474,80 @@ export async function dispatchAdminSearchAutomationRoutes(request, url, h) {
       )
     );
     return json({ ok: true, deliveryId, replayScheduledAt: now });
+  }
+
+  // Resend: queue the stored payload again under the same delivery id. Unlike
+  // the legacy replay above, resend refuses in-flight and GDPR-cancelled rows
+  // (their payload was redacted) and records the previous attempt count.
+  const resendMatch = url.pathname.match(
+    /^\/admin\/webhooks\/deliveries\/([^/]+)\/resend$/,
+  );
+  if (resendMatch && request.method === "POST") {
+    const adminCtx = await resolveAdminContext(request, h);
+    if (adminCtx.response) return adminCtx.response;
+    const deliveryId = decodeURIComponent(resendMatch[1]);
+    const adminEnv = adminCtx.env;
+    const existing = await adminEnv.DB.prepare(
+      "SELECT id, webhook_id, event_type, status, attempt_count, payload FROM webhook_deliveries WHERE id = ? AND project_id = ?"
+    )
+      .bind(deliveryId, adminCtx.projectId)
+      .first();
+    if (!existing) {
+      return json({ error: "delivery not found" }, { status: 404 });
+    }
+    if (existing.status === "processing") {
+      return json({ error: "delivery_inflight" }, { status: 409 });
+    }
+    if (existing.status === "cancelled") {
+      return json({ error: "delivery_cancelled" }, { status: 409 });
+    }
+    if (!existing.payload) {
+      return json({ error: "payload_unavailable" }, { status: 409 });
+    }
+    const previousStatus = existing.status;
+    const previousAttemptCount = Number(existing.attempt_count || 0);
+    const now = new Date().toISOString();
+    const res = await adminEnv.DB.prepare(
+      "UPDATE webhook_deliveries SET status = 'pending', attempt_count = 0, next_attempt_at = ?, last_http_status = NULL, last_error = NULL, delivered_at = NULL, updated_at = ? WHERE id = ? AND project_id = ? AND status IN ('pending', 'failed', 'delivered')"
+    )
+      .bind(now, now, deliveryId, adminCtx.projectId)
+      .run();
+    if (!res.meta?.changes) {
+      return json({ error: "delivery_not_resendable" }, { status: 409 });
+    }
+    if (typeof writeAuditEvent === "function") {
+      const auditPromise = writeAuditEvent(adminEnv, {
+        projectId: adminCtx.projectId,
+        actorUserId: adminCtx.userId,
+        actorRoles: adminCtx.roles,
+        action: "admin.webhook_delivery.resend",
+        targetType: "webhook_delivery",
+        targetId: deliveryId,
+        traceId,
+        metadata: {
+          webhookId: existing.webhook_id,
+          eventType: existing.event_type,
+          previousStatus,
+          previousAttemptCount,
+        },
+      }).catch(() => {});
+      if (typeof ctx?.waitUntil === "function") ctx.waitUntil(auditPromise);
+    }
+    if (typeof ctx?.waitUntil === "function") {
+      ctx.waitUntil(
+        processPendingWebhookDeliveries(adminEnv).catch((err) =>
+          logError("webhooks.resend_processing_error", err, requestLogCtx)
+        )
+      );
+    }
+    return json({
+      ok: true,
+      deliveryId,
+      status: "pending",
+      scheduledAt: now,
+      previousStatus,
+      previousAttemptCount,
+    });
   }
 
   // Message search

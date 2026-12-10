@@ -6,6 +6,8 @@ import {
   generateIdentityFromSeed,
   generateRoomSecret,
   openMessage,
+  exportSeedBackupCode,
+  importSeedBackupCode,
   sealMessage,
   unwrapRoomSecret,
   wrapRoomSecret,
@@ -280,6 +282,30 @@ describe("messages", () => {
       "invalid_room_secret",
     );
     await expectCode(openMessage(messageEnvelope, new Uint8Array(16), ROOM, signer.signPublicKey), "invalid_room_secret");
+  });
+});
+
+describe("seed backup code (fluxy-seed1, not BIP39)", () => {
+  it("round-trips grouped and ungrouped forms to the same 32-byte seed", async () => {
+    const code = await exportSeedBackupCode(SEED_A);
+    expect(code).toMatch(/^fluxy-seed1-[A-Za-z0-9_-]{4}(-[A-Za-z0-9_-]{4}){10}$/);
+    expect(base64UrlEncode(await importSeedBackupCode(code))).toBe(base64UrlEncode(SEED_A));
+    const ungrouped = `fluxy-seed1-${code.slice("fluxy-seed1-".length).replace(/-/g, "")}`;
+    expect(base64UrlEncode(await importSeedBackupCode(`  ${ungrouped}\n`))).toBe(base64UrlEncode(SEED_A));
+    // A recovered seed derives the same identity.
+    const recovered = await generateIdentityFromSeed(await importSeedBackupCode(code));
+    expect(recovered.signPublicKeySpki).toBe(signer.signPublicKeySpki);
+  });
+
+  it("rejects tamper, wrong prefix, wrong length, and bad seeds as invalid_seed", async () => {
+    const code = await exportSeedBackupCode(SEED_A);
+    const tampered = flipFirstChar(code.slice("fluxy-seed1-".length));
+    await expectCode(importSeedBackupCode(`fluxy-seed1-${tampered}`), "invalid_seed");
+    await expectCode(importSeedBackupCode(code.replace("fluxy-seed1-", "fluxy-seed2-")), "invalid_seed");
+    await expectCode(importSeedBackupCode(code.slice(0, -1)), "invalid_seed");
+    await expectCode(importSeedBackupCode(`${code}-extra`), "invalid_seed");
+    await expectCode(importSeedBackupCode(""), "invalid_seed");
+    await expectCode(exportSeedBackupCode(new Uint8Array(16)), "invalid_seed");
   });
 });
 

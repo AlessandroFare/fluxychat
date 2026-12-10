@@ -15,6 +15,8 @@ import { resolvePlatform, type FluxyPlatform } from "./platform";
 
 export const CONFIDENTIAL_CRYPTO_VERSION = 1;
 export const CONFIDENTIAL_SUITE = "AES-256-GCM/HKDF-SHA256";
+/** Seed backup code prefix. This is a Fluxy backup code, not BIP39. */
+export const SEED_BACKUP_PREFIX = "fluxy-seed1-";
 
 const SIGN_INFO = "fluxy-confidential/v1/sign";
 const WRAP_INFO = "fluxy-confidential/v1/wrap";
@@ -466,6 +468,68 @@ export async function generateIdentityFromSeed(
     signSeed: Uint8Array.from(signSeed),
     wrapSeed: Uint8Array.from(wrapSeed),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Seed backup code (NOT BIP39): fluxy-seed1-<base64url(seed || checksum)>
+// where checksum is the first byte of SHA-256(seed). 33 bytes encode to 44
+// base64url chars, grouped in 4s for readability. Anyone holding the code
+// holds the seed and therefore the identity; the 1-byte checksum only catches
+// transcription errors, it is not authentication.
+// ---------------------------------------------------------------------------
+
+/**
+ * Encode a 32-byte seed as a grouped backup code:
+ * `fluxy-seed1-xxxx-xxxx-...` (11 groups of 4 base64url chars).
+ */
+export async function exportSeedBackupCode(
+  seed32: Uint8Array,
+  options?: ConfidentialCryptoOptions,
+): Promise<string> {
+  if (!(seed32 instanceof Uint8Array) || seed32.byteLength !== 32) {
+    fail("invalid_seed", "seed must be 32 bytes");
+  }
+  const subtle = resolveSubtle(options);
+  const digest = new Uint8Array(await subtle.digest("SHA-256", ab(seed32)));
+  const payload = new Uint8Array(33);
+  payload.set(seed32, 0);
+  payload[32] = digest[0];
+  const encoded = base64UrlEncode(payload);
+  const groups: string[] = [];
+  for (let i = 0; i < encoded.length; i += 4) groups.push(encoded.slice(i, i + 4));
+  return `${SEED_BACKUP_PREFIX}${groups.join("-")}`;
+}
+
+/**
+ * Decode a backup code back to the 32-byte seed. Strict: exact prefix,
+ * grouping separators (`-` and whitespace) are ignored, the payload must be
+ * exactly 44 base64url chars decoding to 33 bytes, and the checksum byte must
+ * match SHA-256(seed)[0]. Every failure is a typed `invalid_seed` error.
+ */
+export async function importSeedBackupCode(
+  code: string,
+  options?: ConfidentialCryptoOptions,
+): Promise<Uint8Array> {
+  if (typeof code !== "string") fail("invalid_seed", "backup code must be a string");
+  const trimmed = code.trim();
+  if (!trimmed.startsWith(SEED_BACKUP_PREFIX)) {
+    fail("invalid_seed", `backup code must start with ${SEED_BACKUP_PREFIX}`);
+  }
+  const compact = trimmed.slice(SEED_BACKUP_PREFIX.length).replace(/[-\s]/g, "");
+  if (compact.length !== 44 || /[^A-Za-z0-9_-]/.test(compact)) {
+    fail("invalid_seed", "backup code payload must be 44 base64url characters");
+  }
+  const payload = base64UrlDecode(compact, "invalid_seed");
+  if (payload.byteLength !== 33) {
+    fail("invalid_seed", "backup code payload must decode to 33 bytes (32-byte seed plus 1 checksum byte)");
+  }
+  const seed = payload.subarray(0, 32);
+  const subtle = resolveSubtle(options);
+  const digest = new Uint8Array(await subtle.digest("SHA-256", ab(seed)));
+  if (payload[32] !== digest[0]) {
+    fail("invalid_seed", "backup code checksum mismatch");
+  }
+  return Uint8Array.from(seed);
 }
 
 // ---------------------------------------------------------------------------

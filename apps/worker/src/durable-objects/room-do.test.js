@@ -1002,6 +1002,28 @@ describe("RoomDurableObject message handlers", () => {
     });
   });
 
+  it("/announce broadcasts member_removed as its own frame (not a message)", async () => {
+    const { roomDo } = createRoomDo();
+    const ws = createMockWebSocket();
+    roomDo.clients.add(ws);
+    roomDo.socketIds.set(ws, "socket-removed");
+
+    const req = new Request("https://internal/announce", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "member_removed", roomId, userId: "user_bob" }),
+    });
+
+    const res = await roomDo.fetch(req);
+    expect(res.status).toBe(200);
+    expect(ws.sent).toHaveLength(1);
+    expect(JSON.parse(ws.sent[0])).toEqual({
+      type: "member_removed",
+      roomId,
+      userId: "user_bob",
+    });
+  });
+
   it("/announce broadcasts message_updated with failed transcription (P12-B UI)", async () => {
     const { roomDo } = createRoomDo();
     const ws = createMockWebSocket();
@@ -1511,7 +1533,7 @@ describe("RoomDurableObject message handlers", () => {
 });
 
 describe("RoomDurableObject confidential send gate", () => {
-  function confidentialDb({ mode = "confidential", latestEpoch = 2 } = {}) {
+  function confidentialDb({ mode = "confidential", latestEpoch = 2, minEpoch = 0 } = {}) {
     const inserts = [];
     return {
       inserts,
@@ -1524,6 +1546,9 @@ describe("RoomDurableObject confidential send gate", () => {
                 return { meta: { last_row_id: 99, changes: 1 } };
               },
               first: async () => {
+                if (sql.includes("confidential_min_epoch")) {
+                  return { confidential_min_epoch: minEpoch };
+                }
                 if (sql.includes("encryption_mode")) {
                   return { encryption_mode: mode, e2e_enabled: 0 };
                 }
@@ -1599,6 +1624,36 @@ describe("RoomDurableObject confidential send gate", () => {
     expect(errorFrames(sender)).toContainEqual(
       expect.objectContaining({ code: "confidential_epoch_stale" }),
     );
+  });
+
+  it("rejects an envelope at the latest epoch but below the min epoch (no insert)", async () => {
+    const db = confidentialDb({ latestEpoch: 2, minEpoch: 3 });
+    const { roomDo, sender } = setup(db);
+    await roomDo.onMessage(sender, {
+      data: JSON.stringify({
+        type: "message",
+        content: envelope({ epoch: 2, clientMessageId: "msg-min-1" }),
+        clientMessageId: "msg-min-1",
+      }),
+    });
+    expect(db.inserts).toHaveLength(0);
+    expect(errorFrames(sender)).toContainEqual(
+      expect.objectContaining({ code: "confidential_epoch_stale" }),
+    );
+  });
+
+  it("accepts an envelope at the min epoch in a confidential room (insert + broadcast)", async () => {
+    const db = confidentialDb({ latestEpoch: 3, minEpoch: 3 });
+    const { roomDo, sender } = setup(db);
+    await roomDo.onMessage(sender, {
+      data: JSON.stringify({
+        type: "message",
+        content: envelope({ epoch: 3, clientMessageId: "msg-min-ok" }),
+        clientMessageId: "msg-min-ok",
+      }),
+    });
+    expect(db.inserts).toHaveLength(1);
+    expect(errorFrames(sender)).toHaveLength(0);
   });
 
   it("accepts a current-epoch envelope in a confidential room (insert + broadcast)", async () => {

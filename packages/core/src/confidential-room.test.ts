@@ -4,6 +4,7 @@ import {
   ConfidentialRoomClient,
   ConfidentialRoomError,
   createConfidentialRoom,
+  parsePairingPayload,
   type ConfidentialWrapRecord,
 } from "./confidential-room";
 import { ConfidentialCryptoError } from "./confidential-crypto";
@@ -95,6 +96,28 @@ class FakeConfidentialServer {
     const latestMatch = path.match(/^\/rooms\/([^/]+)\/confidential\/epochs\/latest$/);
     if (latestMatch && method === "GET") {
       return json({ epoch: this.latest.get(decodeURIComponent(latestMatch[1])) ?? null });
+    }
+
+    const appendMatch = path.match(/^\/rooms\/([^/]+)\/confidential\/epochs\/(\d+)\/wraps$/);
+    if (appendMatch && method === "POST") {
+      const roomId = decodeURIComponent(appendMatch[1]);
+      const epoch = Number(appendMatch[2]);
+      if (epoch !== (this.latest.get(roomId) ?? null)) return json({ error: "epoch_not_latest" }, 409);
+      const peer = (this.devices.get(roomId) ?? []).find((d) => d.deviceId === String(body.deviceId));
+      if (!peer) return json({ error: "recipient_device_not_registered" }, 400);
+      const byEpoch = this.epochs.get(roomId) ?? new Map();
+      const existing = (byEpoch.get(epoch) ?? []).filter(
+        (w) => !(w.userId === peer.userId && w.deviceId === peer.deviceId),
+      );
+      existing.push({
+        userId: peer.userId,
+        deviceId: peer.deviceId,
+        recipientFingerprint: String(body.recipientFingerprint),
+        envelope: body.envelope as ConfidentialWrapRecord["envelope"],
+      });
+      byEpoch.set(epoch, existing);
+      this.epochs.set(roomId, byEpoch);
+      return json({ ok: true, epoch, recipientUserId: peer.userId, deviceId: peer.deviceId });
     }
 
     const wrapsMatch = path.match(/^\/rooms\/([^/]+)\/confidential\/epochs\/(\d+)\/wraps$/);
@@ -216,6 +239,34 @@ describe("confidential room client (mock contract server)", () => {
 
     const sealedEpoch2 = await created.client.sealContent("second secret", "msg-2");
     await expect(bobClient.open(sealedEpoch2)).resolves.toBe("second secret");
+  });
+
+  it("pairing: a member appends a wrap for a new device of the same user, which then joins", async () => {
+    const alice = makeUser(server, "alice");
+    const created = await createConfidentialRoom(
+      alice.client,
+      { name: "vault", type: "group" },
+      { platform: { storage: alice.storage } },
+    );
+
+    // Second device for alice: own storage, own seed/identity, no wrap yet.
+    const aliceSecondDevice = makeUser(server, "alice");
+    const newDevice = aliceSecondDevice.roomClientFor(created.room.id);
+    await expectRoomError(newDevice.joinExisting(), "missing_wrap");
+
+    // New device registers its public keys and shows a pairing payload; the
+    // existing member parses it and appends a wrap for the current epoch.
+    const payload = await newDevice.createPairingPayload();
+    expect(payload.deviceId).toBeTruthy();
+    expect(payload.wrapFingerprint).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    const peer = parsePairingPayload(JSON.stringify(payload));
+    const appended = await created.client.wrapCurrentSecretForDevice(peer);
+    expect(appended).toMatchObject({ epoch: 1, recipientUserId: "alice", deviceId: payload.deviceId });
+
+    // The new device now unwraps on join and can open messages.
+    await expect(newDevice.joinExisting()).resolves.toMatchObject({ epoch: 1 });
+    const sealed = await created.client.sealContent("paired hello", "msg-pair-1");
+    await expect(newDevice.open(sealed)).resolves.toBe("paired hello");
   });
 
   it("tampered ciphertext fails closed with a typed crypto error", async () => {

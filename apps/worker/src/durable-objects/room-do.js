@@ -84,6 +84,7 @@ import { parseRpcRequest, ROOM_RPC_METHODS } from "../lib/do-rpc.js";
 import { callAgentDo } from "../lib/agent-do-session.js";
 import { isRoomMember, canAccessRoom } from "../lib/room-access.js";
 import {
+  getConfidentialMinEpoch,
   getLatestConfidentialEpoch,
   getRoomEncryptionMode,
   validateConfidentialMessageContent,
@@ -346,7 +347,7 @@ export class RoomDurableObject {
     /** @type {Map<string, MessageEvent[]>} SSE writers cannot survive hibernation. */
     this.sseClients = new Set();
     this.moderationCache = new Map();
-    /** @type {{ roomId: string, confidential: boolean, latestEpoch: number | null, fetchedAt: number } | null} */
+    /** @type {{ roomId: string, confidential: boolean, latestEpoch: number | null, minEpoch: number, fetchedAt: number } | null} */
     this.confidentialGateCache = null;
     /** Per-socket user id (attachment field `u`). */
     this.userIds = this.sessions.field("u");
@@ -1912,6 +1913,7 @@ export class RoomDurableObject {
           const verdict = validateConfidentialMessageContent(content, {
             roomId,
             latestEpoch: confidentialGate.latestEpoch,
+            minEpoch: confidentialGate.minEpoch,
             clientMessageId,
           });
           if (!verdict.ok) {
@@ -4115,8 +4117,9 @@ export class RoomDurableObject {
 
   /**
    * Confidential send gate for this room: encryption mode plus latest
-   * published epoch, cached in DO memory and reloaded from D1 when absent
-   * or older than CONFIDENTIAL_GATE_TTL_MS. Shape+epoch only, never decrypt.
+   * published epoch and the min epoch floor raised on member removal
+   * (migration 0271), cached together in DO memory under the same TTL and
+   * reloaded from D1 when absent or stale. Shape+epoch only, never decrypt.
    */
   async confidentialGate(roomId) {
     const now = Date.now();
@@ -4127,10 +4130,14 @@ export class RoomDurableObject {
     const { found, mode } = await getRoomEncryptionMode(this.env, this.projectId, roomId);
     const confidential = found && mode === "confidential";
     let latestEpoch = null;
+    let minEpoch = 0;
     if (confidential) {
-      latestEpoch = await getLatestConfidentialEpoch(this.env, this.projectId, roomId).catch(() => null);
+      [latestEpoch, minEpoch] = await Promise.all([
+        getLatestConfidentialEpoch(this.env, this.projectId, roomId).catch(() => null),
+        getConfidentialMinEpoch(this.env, this.projectId, roomId),
+      ]);
     }
-    const gate = { roomId, confidential, latestEpoch, fetchedAt: now };
+    const gate = { roomId, confidential, latestEpoch, minEpoch, fetchedAt: now };
     this.confidentialGateCache = gate;
     return gate;
   }
@@ -5253,6 +5260,18 @@ export class RoomDurableObject {
             roomId: body.roomId || roomIdStr,
             sessionId: body.sessionId,
             step: body.step,
+          },
+          broadcastOpts,
+        );
+      } else if (body.type === "member_removed") {
+        // Additive typed frame: a DB member removal in a confidential room
+        // (route-driven, internal only). Confidential clients rotate the
+        // epoch on this; the presence member_left frame never rotates.
+        this.broadcast(
+          {
+            type: "member_removed",
+            roomId: body.roomId || roomIdStr,
+            userId: body.userId,
           },
           broadcastOpts,
         );

@@ -25,6 +25,7 @@ import {
   fetchAggregatedRoomLive,
   normalizeShardCount,
   forEachRoomShard,
+  fanoutRoomInternal,
   getRoomShardCount,
   internalDoHeaders,
 } from "../lib/room-shard.js";
@@ -41,6 +42,7 @@ import {
   parseEpochPublish,
   publishConfidentialEpoch,
   getLatestConfidentialEpoch,
+  raiseConfidentialMinEpochOnMemberLeave,
   listMyConfidentialWraps,
 } from "../lib/confidential-rooms.js";
 
@@ -899,6 +901,21 @@ export async function dispatchRoomsMutationsRoutes(request, url, h) {
     await env.DB.prepare("DELETE FROM room_members WHERE room_id = ? AND user_id = ?")
       .bind(roomId, targetUserId)
       .run();
+    // Confidential rooms: mandatory rotation. Raising the min epoch here
+    // blocks sends sealed under the epoch the removed member holds until a
+    // remaining member publishes the next epoch (which clears the floor).
+    // Fail-open pre-0271 (helper never throws); plain rooms are untouched.
+    // The ephemeral member_removed frame tells online confidential clients
+    // to rotate now; presence member_left (disconnect) never rotates.
+    // Broadcast is best-effort: a failed announce keeps the removal valid.
+    const modeInfo = await getRoomEncryptionMode(env, auth.projectId, roomId);
+    if (modeInfo.found && modeInfo.mode === "confidential") {
+      await raiseConfidentialMinEpochOnMemberLeave(env, auth.projectId, roomId);
+      await fanoutRoomInternal(env, auth.projectId, roomId, "/announce", {
+        method: "POST",
+        body: JSON.stringify({ type: "member_removed", roomId, userId: targetUserId }),
+      }).catch(() => {});
+    }
     ctx.waitUntil(
       writeAuditEvent(env, {
         projectId: auth.projectId,

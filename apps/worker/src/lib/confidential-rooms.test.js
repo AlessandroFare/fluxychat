@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   evaluateEncryptionMode,
+  getConfidentialMinEpoch,
   getRoomEncryptionMode,
   parseConfidentialMessageEnvelope,
   validateConfidentialMessageContent,
@@ -171,5 +172,77 @@ describe("confidential message envelope validation (shape only)", () => {
         latestEpoch: 2,
       }),
     ).toMatchObject({ ok: false, error: "confidential_epoch_stale" });
+  });
+
+  it("rejects an epoch below minEpoch even when it equals the latest published epoch", () => {
+    expect(
+      validateConfidentialMessageContent(envelopeJson({ epoch: 2 }), {
+        roomId: "room-1",
+        latestEpoch: 2,
+        minEpoch: 3,
+      }),
+    ).toMatchObject({ ok: false, error: "confidential_epoch_stale" });
+  });
+
+  it("accepts an envelope at minEpoch and ignores an absent or zero minEpoch", () => {
+    expect(
+      validateConfidentialMessageContent(envelopeJson({ epoch: 3 }), {
+        roomId: "room-1",
+        latestEpoch: 2,
+        minEpoch: 3,
+      }).ok,
+    ).toBe(true);
+    expect(
+      validateConfidentialMessageContent(envelopeJson({ epoch: 2 }), {
+        roomId: "room-1",
+        latestEpoch: 2,
+        minEpoch: 0,
+      }).ok,
+    ).toBe(true);
+    expect(
+      validateConfidentialMessageContent(envelopeJson({ epoch: 2 }), {
+        roomId: "room-1",
+        latestEpoch: 2,
+      }).ok,
+    ).toBe(true);
+  });
+});
+
+describe("getConfidentialMinEpoch", () => {
+  it("fails open to 0 when the column is missing (pre-0271)", async () => {
+    const env = {
+      DB: {
+        prepare() {
+          return {
+            bind() {
+              return {
+                first: async () => {
+                  throw new Error("no such column: confidential_min_epoch");
+                },
+              };
+            },
+          };
+        },
+      },
+    };
+    await expect(getConfidentialMinEpoch(env, "p1", "r1")).resolves.toBe(0);
+  });
+
+  it("returns the stored floor and 0 for unknown rooms", async () => {
+    const env = {
+      DB: {
+        prepare() {
+          return {
+            bind(...args) {
+              return {
+                first: async () => (args[0] === "r1" ? { confidential_min_epoch: 3 } : null),
+              };
+            },
+          };
+        },
+      },
+    };
+    await expect(getConfidentialMinEpoch(env, "p1", "r1")).resolves.toBe(3);
+    await expect(getConfidentialMinEpoch(env, "p1", "gone")).resolves.toBe(0);
   });
 });

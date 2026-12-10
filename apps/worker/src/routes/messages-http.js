@@ -82,6 +82,7 @@ import {
 } from "../lib/room-message-seq.js";
 import { mergeMessageExtras, parseOperationDetails, parseQuotedMessageId } from "../lib/message-extras.js";
 import {
+  getConfidentialMinEpoch,
   getLatestConfidentialEpoch,
   isRoomConfidential,
   validateConfidentialMessageContent,
@@ -308,14 +309,20 @@ export async function dispatchMessagesRoutes(request, url, h) {
     }
 
     // Confidential rooms: the create content must be a well-formed v2
-    // envelope for this room at an epoch >= the latest published one.
-    // Shape+epoch only; the server holds no keys and never decrypts.
-    // Mirrors the room-do WS gate (same error codes; stale epoch is 409).
+    // envelope for this room at an epoch >= the latest published one and
+    // >= the min epoch raised on member removal (migration 0271, read
+    // direct from D1 here). Shape+epoch only; the server holds no keys and
+    // never decrypts. Mirrors the room-do WS gate (same error codes;
+    // stale epoch is 409).
     if (await isRoomConfidential(env, authProjectId, roomId)) {
-      const latestEpoch = await getLatestConfidentialEpoch(env, authProjectId, roomId).catch(() => null);
+      const [latestEpoch, minEpoch] = await Promise.all([
+        getLatestConfidentialEpoch(env, authProjectId, roomId).catch(() => null),
+        getConfidentialMinEpoch(env, authProjectId, roomId),
+      ]);
       const verdict = validateConfidentialMessageContent(content, {
         roomId,
         latestEpoch,
+        minEpoch,
         clientMessageId,
       });
       if (!verdict.ok) {

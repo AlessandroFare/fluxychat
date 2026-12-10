@@ -1,6 +1,7 @@
 /**
  * Fixed retention for high-volume internal tables that have no per-project
- * data_retention_policies row (message event log, metrics, delivered webhooks).
+ * data_retention_policies row (message event log, metrics, terminal webhook
+ * deliveries).
  * Deletes run in batches so one nightly purge never holds a long D1 write.
  */
 import { logInfo, logError } from "./worker-log.js";
@@ -9,7 +10,13 @@ import { logInfo, logError } from "./worker-log.js";
 export const TABLE_RETENTION_DEFAULTS = Object.freeze({
   room_message_events: { column: "created_at", days: 30 },
   operational_metrics: { column: "updated_at", days: 30 },
-  webhook_deliveries: { column: "created_at", days: 7, where: "status = 'delivered'" },
+  // Terminal deliveries only: pending/processing rows are never purged, so a
+  // queued retry cannot vanish. 30 days matches the data_retention default.
+  webhook_deliveries: {
+    column: "created_at",
+    days: 30,
+    where: "status IN ('delivered', 'failed', 'cancelled')",
+  },
   // Public status history: keep exactly the window GET /status aggregates.
   health_snapshots: { column: "created_at", days: 90 },
 });

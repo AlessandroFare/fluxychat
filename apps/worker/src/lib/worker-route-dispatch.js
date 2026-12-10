@@ -112,6 +112,7 @@ import { dispatchRoomVoiceStageRoutes } from "../routes/room-voice-stage-http.js
 import { dispatchRoomTranslationSettingsRoutes } from "../routes/room-translation-settings-http.js";
 import { dispatchSupportRoutingRoutes } from "../routes/support-routing-http.js";
 import { dispatchRoomsMutationsRoutes } from "../routes/rooms-mutations-http.js";
+import { dispatchRoomsConfidentialPairingRoutes } from "../routes/rooms-confidential-pairing-http.js";
 import { dispatchAdminProjectsRoutes } from "../routes/admin-projects-http.js";
 import { dispatchIntegrationsSentRoutes } from "../routes/integrations-sent-http.js";
 import { dispatchStripeWebhookRoutes } from "../routes/billing-stripe-http.js";
@@ -369,6 +370,7 @@ export const WORKER_ROUTE_DISPATCHERS_AFTER_PRIVACY = [
   dispatchRoomVoiceStageRoutes,
   dispatchRoomTranslationSettingsRoutes,
   dispatchSupportRoutingRoutes,
+  dispatchRoomsConfidentialPairingRoutes,
   dispatchRoomsMutationsRoutes,
   dispatchAdminProjectsRoutes,
   dispatchIntegrationsSentRoutes,
@@ -758,6 +760,7 @@ export const WORKER_ROUTE_PREFIX_INDEX = {
     dispatchRoomVoiceStageRoutes,
     dispatchRoomTranslationSettingsRoutes,
     dispatchSupportRoutingRoutes,
+    dispatchRoomsConfidentialPairingRoutes,
     dispatchRoomsMutationsRoutes,
   ],
   "saml": [
@@ -830,7 +833,7 @@ export const WORKER_ROUTE_DISPATCHER_COUNT =
   WORKER_ROUTE_DISPATCHERS_AFTER_PRIVACY.length;
 
 export const WORKER_ROUTE_LAZY_COUNT = 59;
-export const WORKER_ROUTE_EAGER_COUNT = 113;
+export const WORKER_ROUTE_EAGER_COUNT = 114;
 
 /**
  * @param {Array<(request: Request, url: URL, deps: Record<string, unknown>) => Promise<Response|null>>} ordered

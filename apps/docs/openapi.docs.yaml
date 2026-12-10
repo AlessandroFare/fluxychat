@@ -866,6 +866,43 @@ paths:
         "503":
           description: Critical dependency missing (e.g. database)
 
+  /status:
+    get:
+      tags:
+        - Status
+      summary: Public status history (90 days)
+      description: Aggregated health snapshots from the last 90 days. Uptime is computed over samples present only; missing samples are unknown gaps and are reported as coverage, never counted as up or down. Returns dataAvailable false before the first snapshot or before migration 0268 is applied.
+      security: []
+      responses:
+        "200":
+          description: Status history aggregate
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /demo/events:
+    post:
+      tags:
+        - Demo
+      summary: Record a demo playground metric event
+      description: Validated allowlist payload only (event type plus fixed fields). No message content is accepted or stored. Rate limited per IP. Returns 404 when demo metrics are disabled.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "204":
+          description: Accepted (validated and discarded)
+        "400":
+          description: Invalid event payload
+        "404":
+          description: Demo metrics disabled
+        "429":
+          description: Rate limited
+
   /approvals/require:
     post:
       tags:
@@ -5006,6 +5043,55 @@ paths:
                     items:
                       type: object
 
+  /admin/audit-export/hitl-decisions:
+    get:
+      tags:
+        - Admin
+      summary: Export HITL approval decisions (owner/admin)
+      description: Project-scoped audit export of human-in-the-loop decisions. Query params format (json or csv), status, startTime, endTime, limit (default 5000, max 10000). Response includes truncated flag when more rows exist.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: format
+          in: query
+          schema:
+            type: string
+            enum: [json, csv]
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: startTime
+          in: query
+          schema:
+            type: string
+        - name: endTime
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Decisions export (JSON body, or CSV text when format=csv)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  decisions:
+                    type: array
+                    items:
+                      type: object
+                  truncated:
+                    type: boolean
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden (owner/admin only)
+
   /admin/webhooks:
     get:
       tags:
@@ -5029,7 +5115,7 @@ paths:
     get:
       tags:
         - Admin
-      summary: List webhook delivery attempts
+      summary: List webhook delivery attempts for the caller's project (owner/admin only)
       security:
         - bearerAuth: []
       parameters:
@@ -5038,6 +5124,16 @@ paths:
           schema:
             type: integer
             default: 100
+            maximum: 200
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, processing, delivered, failed, cancelled]
+        - name: webhookId
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           content:
@@ -5076,6 +5172,43 @@ paths:
                     type: string
         "404":
           description: Delivery not found
+
+  /admin/webhooks/deliveries/{deliveryId}/resend:
+    parameters:
+      - name: deliveryId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      tags:
+        - Admin
+      summary: Re-queue the stored payload of a delivery for a new attempt (owner/admin only)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                  deliveryId:
+                    type: string
+                  status:
+                    type: string
+                  scheduledAt:
+                    type: string
+                  previousStatus:
+                    type: string
+                  previousAttemptCount:
+                    type: integer
+        "404":
+          description: Delivery not found
+        "409":
+          description: Delivery is processing, cancelled, or has no stored payload
 
   /admin/alerts/rules:
     get:
@@ -9223,3 +9356,5 @@ tags:
   - name: Overlays
   - name: Forms
   - name: Well-Known
+  - name: Status
+  - name: Demo

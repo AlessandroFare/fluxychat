@@ -3,6 +3,7 @@ import { FluxyChatClient } from "./client";
 import { createFluxyRoomSession } from "./room-session";
 import type { FluxyChatEvent, FluxyChatMessage } from "./client";
 import type { FluxyChatRoomConnection } from "./client";
+import type { ConfidentialRoomClient } from "./confidential-room";
 
 type MessageListener = (event: FluxyChatEvent) => void;
 
@@ -537,6 +538,120 @@ describe("room-session message_updated (P12-B UI)", () => {
     });
     expect(store.getState().agentStatuses.bot_2?.status).toBe("error");
 
+    stop();
+  });
+});
+
+describe("room-session confidential rotation on member_removed", () => {
+  let fetchMock: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function setupSession({
+    rotateEpoch,
+    hasSecret = true,
+  }: {
+    rotateEpoch: ReturnType<typeof vi.fn>;
+    hasSecret?: boolean;
+  }) {
+    const client = new FluxyChatClient({
+      baseUrl: "http://127.0.0.1:8787",
+      userId: "alice",
+      token: "jwt_abc",
+    });
+    const fake = makeFakeConnection();
+    vi.spyOn(client, "connectRoom").mockReturnValue(
+      fake as unknown as FluxyChatRoomConnection,
+    );
+    vi.spyOn(client, "getRoomInfo").mockResolvedValue({ encryptionMode: "confidential" } as never);
+    const confidential = {
+      registerDevice: vi.fn(async () => {}),
+      joinExisting: vi.fn(async () => {}),
+      roomSecret: vi.fn(() => (hasSecret ? new Uint8Array(32) : undefined)),
+      knownEpoch: vi.fn(() => 2),
+      rotateEpoch,
+      sealContent: vi.fn(async (content: string) => content),
+      open: vi.fn(async (content: string) => content),
+    } as unknown as ConfidentialRoomClient;
+    const { store, stop } = createFluxyRoomSession({
+      roomId: "lobby",
+      client,
+      replay: "connect",
+      confidential,
+    });
+    const fire = (event: FluxyChatEvent) => {
+      for (const listener of fake.listeners) listener(event);
+    };
+    return { fake, fire, store, stop };
+  }
+
+  it("presence member_left never rotates; member_removed rotates exactly once and ignores self-removal", async () => {
+    let resolveRotate: (() => void) | null = null;
+    const rotateEpoch = vi.fn(
+      () =>
+        new Promise<{ epoch: number; secret: Uint8Array }>((resolve) => {
+          resolveRotate = () => resolve({ epoch: 3, secret: new Uint8Array(32) });
+        }),
+    );
+    const { fire, stop } = setupSession({ rotateEpoch });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    // Presence leave / disconnect: no rotation, ever.
+    fire({ type: "member_left", roomId: "lobby", userId: "bob" });
+    expect(rotateEpoch).not.toHaveBeenCalled();
+
+    // Self-removal: no rotation.
+    fire({ type: "member_removed", roomId: "lobby", userId: "alice" });
+    expect(rotateEpoch).not.toHaveBeenCalled();
+
+    // Another member removed: exactly one rotation while in flight.
+    fire({ type: "member_removed", roomId: "lobby", userId: "bob" });
+    fire({ type: "member_removed", roomId: "lobby", userId: "bob" });
+    expect(rotateEpoch).toHaveBeenCalledTimes(1);
+
+    resolveRotate?.();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(rotateEpoch).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("treats a 409 epoch_rollback race as benign and does not retry the same epoch", async () => {
+    const rollback = Object.assign(new Error("epoch_rollback"), { status: 409 });
+    const rotateEpoch = vi.fn(async () => {
+      throw rollback;
+    });
+    const { fire, stop } = setupSession({ rotateEpoch });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    fire({ type: "member_removed", roomId: "lobby", userId: "bob" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fire({ type: "member_removed", roomId: "lobby", userId: "carol" });
+
+    expect(rotateEpoch).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it("does not rotate when this device holds no room secret yet", async () => {
+    const rotateEpoch = vi.fn(async () => ({ epoch: 3, secret: new Uint8Array(32) }));
+    const { fire, stop } = setupSession({ rotateEpoch, hasSecret: false });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    fire({ type: "member_removed", roomId: "lobby", userId: "bob" });
+
+    expect(rotateEpoch).not.toHaveBeenCalled();
     stop();
   });
 });

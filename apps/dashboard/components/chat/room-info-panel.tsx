@@ -2,11 +2,19 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Info, Loader2, Lock, Pin, Shield, Users, X } from "lucide-react";
+import { Copy, Info, Loader2, Lock, Pin, Shield, Users, X } from "lucide-react";
+import {
+  ConfidentialRoomClient,
+  FluxyChatClient,
+  exportSeedBackupCode,
+  loadOrCreateConfidentialSeed,
+} from "@fluxy-chat/sdk";
 import { Badge } from "~/components/ui/badge";
 import { formatDateTime } from "@/lib/format-datetime";
 import { messageFromUnknown } from "@/lib/error-message";
+import { readJwtSub } from "@/lib/jwt-claims";
 import { fetchRoomInfoPanel, type RoomInfoPanelData } from "@/lib/room-info-client";
+import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { RoomBookmarksSection } from "~/components/chat/room-bookmarks-section";
 import { cn } from "@/lib/utils";
 
@@ -30,6 +38,20 @@ export function RoomInfoPanel({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<RoomInfoPanelData | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupCode, setBackupCode] = useState<string | null>(null);
+  const [pairingBusy, setPairingBusy] = useState(false);
+  const [pairingPayload, setPairingPayload] = useState<string | null>(null);
+  const [confidentialNotice, setConfidentialNotice] = useState<string | null>(null);
+  const [confidentialError, setConfidentialError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per-room confidential assistance when the room changes
+    setBackupCode(null);
+    setPairingPayload(null);
+    setConfidentialNotice(null);
+    setConfidentialError(null);
+  }, [roomId]);
 
   const load = useCallback(async () => {
     if (!token.trim() || !roomId.trim()) return;
@@ -51,7 +73,51 @@ export function RoomInfoPanel({
     void load();
   }, [open, load]);
 
+  const copyText = async (text: string, okMessage: string) => {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard is not available here.");
+    await navigator.clipboard.writeText(text);
+    setConfidentialNotice(okMessage);
+  };
+
+  const onCopyBackupCode = async () => {
+    setBackupBusy(true);
+    setConfidentialError(null);
+    setConfidentialNotice(null);
+    try {
+      const seed = await loadOrCreateConfidentialSeed();
+      const code = await exportSeedBackupCode(seed);
+      setBackupCode(code);
+      await copyText(code, "Backup code copied. Store it offline, not in chat.");
+    } catch (err) {
+      setConfidentialError(messageFromUnknown(err, "Failed to create the backup code"));
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
+  const onAddThisDevice = async () => {
+    setPairingBusy(true);
+    setConfidentialError(null);
+    setConfidentialNotice(null);
+    try {
+      const userId = readJwtSub(token) ?? "dashboard-user";
+      const http = new FluxyChatClient({ baseUrl: getPublicWorkerUrl(), userId, token });
+      const client = new ConfidentialRoomClient({ http, roomId });
+      const payload = await client.createPairingPayload();
+      const text = JSON.stringify(payload);
+      setPairingPayload(text);
+      await copyText(text, "Pairing payload copied. Forward it to a member already in this room.");
+    } catch (err) {
+      setConfidentialError(messageFromUnknown(err, "Failed to create the pairing payload"));
+    } finally {
+      setPairingBusy(false);
+    }
+  };
+
   if (!open) return null;
+
+  const isConfidential =
+    (data?.room.encryptionMode ?? data?.room.encryption_mode) === "confidential";
 
   const liveWatching =
     data?.live != null
@@ -105,7 +171,7 @@ export function RoomInfoPanel({
                     <Shield className="size-3" /> E2E
                   </Badge>
                 ) : null}
-                {(data.room.encryptionMode ?? data.room.encryption_mode) === "confidential" ? (
+                {isConfidential ? (
                   <Badge variant="secondary" className="gap-1">
                     <Lock className="size-3" /> Confidential
                   </Badge>
@@ -171,6 +237,73 @@ export function RoomInfoPanel({
             ) : null}
 
             <RoomBookmarksSection roomId={roomId} token={token} />
+
+            <details className="border-t border-border pt-3">
+              <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Confidential backup
+              </summary>
+              <div className="mt-2 space-y-2 text-xs">
+                <p className="text-muted-foreground">
+                  The seed for confidential rooms stays on this device. The backup code is that
+                  seed with a checksum, grouped for readability. It is not a BIP39 phrase. Anyone
+                  who has the code can use your identity on a new device.
+                </p>
+                <p className="text-muted-foreground">
+                  Losing this device and the backup code means losing access to confidential
+                  rooms. The server never stores the seed or the code.
+                </p>
+                <button
+                  type="button"
+                  disabled={backupBusy}
+                  onClick={() => void onCopyBackupCode()}
+                  className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-muted disabled:opacity-60"
+                >
+                  {backupBusy ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Copy className="size-3" />
+                  )}
+                  Copy backup code
+                </button>
+                {backupCode ? (
+                  <code className="block select-all break-all rounded bg-muted/40 p-2 font-mono">
+                    {backupCode}
+                  </code>
+                ) : null}
+                {isConfidential ? (
+                  <>
+                    <p className="text-muted-foreground">
+                      Add this device: this device registers its public keys and shows a pairing
+                      payload. Forward it to a member already in this room. That member wraps the
+                      current room key for this device. Until then, joining fails closed and this
+                      device sees no history. This MVP pairing wraps only the current epoch.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={pairingBusy}
+                      onClick={() => void onAddThisDevice()}
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-muted disabled:opacity-60"
+                    >
+                      {pairingBusy ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Copy className="size-3" />
+                      )}
+                      Add this device
+                    </button>
+                    {pairingPayload ? (
+                      <code className="block select-all break-all rounded bg-muted/40 p-2 font-mono">
+                        {pairingPayload}
+                      </code>
+                    ) : null}
+                  </>
+                ) : null}
+                {confidentialNotice ? <p>{confidentialNotice}</p> : null}
+                {confidentialError ? (
+                  <p className="text-destructive">{confidentialError}</p>
+                ) : null}
+              </div>
+            </details>
 
             <section className="border-t border-border pt-3 text-xs text-muted-foreground">
               <Link href={`/settings/e2e?room=${encodeURIComponent(roomId)}`} className="text-brand underline underline-offset-2">

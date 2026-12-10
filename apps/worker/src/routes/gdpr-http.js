@@ -5,6 +5,8 @@
 import { pickRouteDeps } from "./route-http-deps.js";
 import { deleteUserAttachmentObjects } from "../lib/attachment-storage.js";
 import { redactUserPayloadsInTable, escapeLike } from "../lib/gdpr-payload-redaction.js";
+import { fanoutRoomInternal } from "../lib/room-shard.js";
+import { raiseConfidentialMinEpochOnMemberLeave } from "../lib/confidential-rooms.js";
 
 export async function dispatchGdprRoutes(request, url, h) {
   const {
@@ -162,6 +164,25 @@ export async function dispatchGdprRoutes(request, url, h) {
       if (r.room_id) gdprErasureRoomIds.add(String(r.room_id));
     }
 
+    // Confidential rooms this erasure removes the user from: capture before
+    // the membership delete below (afterwards the join finds nothing).
+    // Best-effort: pre-0269 schemas have no encryption_mode column.
+    let gdprConfidentialRoomIds = [];
+    try {
+      const confidentialRooms = await env.DB.prepare(
+        `SELECT DISTINCT rm.room_id AS room_id FROM room_members rm
+         INNER JOIN rooms r ON r.id = rm.room_id
+         WHERE r.project_id = ? AND rm.user_id = ? AND r.encryption_mode = 'confidential'`
+      )
+        .bind(projectId, userId)
+        .all();
+      gdprConfidentialRoomIds = (confidentialRooms.results || [])
+        .map((r) => String(r.room_id))
+        .filter(Boolean);
+    } catch {
+      gdprConfidentialRoomIds = [];
+    }
+
     await env.DB.prepare(
       "UPDATE messages SET content = '[REDACTED BY GDPR ERASURE REQUEST]', edited_at = ? WHERE project_id = ? AND user_id = ? AND deleted_at IS NULL"
     )
@@ -189,6 +210,17 @@ export async function dispatchGdprRoutes(request, url, h) {
     )
       .bind(projectId, userId, userId)
       .run();
+
+    // Confidential rotation for the rooms just left: raise the min epoch
+    // (fail-open pre-0271) and notify online clients to rotate. Both
+    // best-effort; erasure itself already succeeded.
+    for (const roomId of gdprConfidentialRoomIds) {
+      await raiseConfidentialMinEpochOnMemberLeave(env, projectId, roomId);
+      await fanoutRoomInternal(env, projectId, roomId, "/announce", {
+        method: "POST",
+        body: JSON.stringify({ type: "member_removed", roomId, userId }),
+      }).catch(() => {});
+    }
 
     await env.DB.prepare(
       "DELETE FROM message_mentions WHERE project_id = ? AND mentioned_user_id = ?"

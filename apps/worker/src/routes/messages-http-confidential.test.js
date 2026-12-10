@@ -23,7 +23,7 @@ function envelope(overrides = {}) {
   });
 }
 
-function fakeDb({ mode = "confidential", latestEpoch = 2 } = {}) {
+function fakeDb({ mode = "confidential", latestEpoch = 2, minEpoch = 0 } = {}) {
   const inserts = [];
   return {
     inserts,
@@ -36,6 +36,7 @@ function fakeDb({ mode = "confidential", latestEpoch = 2 } = {}) {
                 return { encryption_mode: mode, e2e_enabled: 0 };
               }
               if (sql.includes("MAX(epoch)")) return { epoch: latestEpoch };
+              if (sql.includes("confidential_min_epoch")) return { confidential_min_epoch: minEpoch };
               if (sql.includes("FROM rooms")) {
                 return { type: "group", name: "general", encryption_mode: mode };
               }
@@ -113,6 +114,35 @@ describe("POST /messages confidential send gate", () => {
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ code: "confidential_epoch_stale" });
     expect(db.inserts).toHaveLength(0);
+  });
+
+  it("rejects an envelope at the latest epoch but below the min epoch after a removal (409, no insert)", async () => {
+    const db = fakeDb({ latestEpoch: 2, minEpoch: 3 });
+    const res = await post(
+      {
+        roomId: "room-1",
+        content: envelope({ epoch: 2, clientMessageId: "cm-min" }),
+        clientMessageId: "cm-min",
+      },
+      deps(db),
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "confidential_epoch_stale" });
+    expect(db.inserts).toHaveLength(0);
+  });
+
+  it("accepts an envelope at the min epoch once the floor is published (insert happens)", async () => {
+    const db = fakeDb({ latestEpoch: 3, minEpoch: 3 });
+    const res = await post(
+      {
+        roomId: "room-1",
+        content: envelope({ epoch: 3, clientMessageId: "cm-min-ok" }),
+        clientMessageId: "cm-min-ok",
+      },
+      deps(db),
+    );
+    expect(res.status).toBe(200);
+    expect(db.inserts).toHaveLength(1);
   });
 
   it("accepts a current-epoch envelope (insert happens)", async () => {

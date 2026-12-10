@@ -131,7 +131,7 @@ async function purgePolicy(env, policy, now) {
 
   if (policy.data_type === "webhook_deliveries") {
     const result = await env.DB.prepare(
-      "DELETE FROM webhook_delivery_queue WHERE project_id = ? AND created_at < ?",
+      "DELETE FROM webhook_deliveries WHERE project_id = ? AND created_at < ?",
     )
       .bind(policy.project_id, cutoff)
       .run();

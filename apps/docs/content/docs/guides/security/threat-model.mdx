@@ -58,6 +58,22 @@ External agents can join a room over MCP instead of a browser client.
 - Anyone holding a token that passes those checks can read and write as that token allows. Mint a dedicated bot or member user per agent, keep TTL short, and revoke by `jti` when the job ends.
 - Tool calls are written to the MCP identity audit log. Entries keep server and tool names plus outcome hashes, not full argument payloads. See [MCP identity and audit](/docs/guides/enterprise/mcp-identity).
 
+## Confidential rooms: recovery and pairing (experimental)
+
+The experimental client-side confidential flow is built around a 32-byte seed held on the member's own devices. The seed derives the signing and wrapping keys, so the same seed on a new device derives the same identity. The server never stores the seed, the backup code below, or any room secret in readable form.
+
+Recovery has two routes, and there is no account-level reset that replaces them:
+
+- **Backup code.** The client can export the seed as a Fluxy backup code: `fluxy-seed1-` followed by the base64url encoding of the seed plus one checksum byte (the first byte of SHA-256 of the seed), grouped in fours for readability. This is not a BIP39 mnemonic and carries no wordlist. Anyone who holds the valid code holds the seed and can therefore use that identity on a new device, so treat it like a password and store it offline. The checksum only catches transcription errors.
+- **Device pairing.** A new device registers its public keys for the room and shows a pairing payload (public keys and fingerprints only, no secrets). A member who already is in the room can then wrap the current epoch's room secret for that new device and append the opaque envelope through the server (`POST /rooms/:roomId/confidential/epochs/:epoch/wraps`). The server checks that the caller is a room member, that the epoch is the latest published epoch, and that the recipient device is already registered for a member. It cannot verify the envelope cryptographically, because it holds no keys; recipients verify the wrapping member's signature on their device before trusting an unwrapped secret.
+
+Limits to state plainly:
+
+- Losing the seed, every device that holds it, and the backup code means losing access. The account still exists, but confidential history cannot be recovered for that identity.
+- Pairing wraps the current epoch only. Until a member wraps for the new device or rotates the epoch, joining fails closed and the new device sees no history.
+- Pairing trusts the wrapping member: a malicious member can wrap a wrong secret for a device, which that device will fail to use for genuine messages. Membership is the trust boundary here, and the server cannot distinguish a genuine new device registration from an attacker's without the out-of-band fingerprint check by the users.
+- Agents and MCP stay excluded from confidential rooms, as described in the design notes. This experimental flow does not by itself upgrade the "E2EE not claimed" status at the top of this page.
+
 ## Who can read what
 
 | Actor | Normal room | Room with agents | Envelope room |
@@ -93,7 +109,7 @@ Work from the written processor terms, not from this page. The hosted DPA is pub
 True client-side E2EE is not shipped. Shipping it would be a key management product, not a flag:
 
 - Keys generated and held on member devices only, with no server copy to unwrap.
-- A join and leave story: how a new member receives the room key, and how the key rotates when a member leaves.
+- A join and leave story: how a new member receives the room key, and how the key rotates when a member leaves. In the confidential room code, removing a member raises a minimum epoch that rejects sends under the old epoch until a remaining member holding the current secret publishes the next epoch. Online confidential clients rotate when the server announces the removal; a presence leave alone does not rotate.
 - A recovery story for lost devices, because a server-side key fetch is exactly what this model removes.
 - A decision on search, presence, and replay for content the server cannot read.
 

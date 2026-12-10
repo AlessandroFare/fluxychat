@@ -96,6 +96,10 @@ const ALLOWLIST = new Map([
     "packages/agent/src/index.ts",
     "re-exports signApproval/verifyApprovalSignature from tool-approval which delegates to cmk-encryption",
   ],
+  [
+    "apps/worker/src/lib/confidential-rooms.js",
+    "server validation only (encryption modes, envelope shape, epoch gates); all cryptography happens client-side in @fluxy-chat/core confidential-crypto",
+  ],
 ]);
 
 /** Fake-crypto smells: an encrypt/decrypt implemented with encodings. */

@@ -294,6 +294,41 @@ export function startFluxyRoomSession(
     return encryptRoomContent(content, e2eKeyRef);
   }
 
+  // Mandatory rotation on member removal: when another member is removed
+  // from a confidential room (DB removal, announced as member_removed) and
+  // this device holds the current epoch secret, rotate once. The presence
+  // member_left frame (disconnect / presence_leave) never rotates. A
+  // rotation already in flight (or one already attempted from the epoch we
+  // still hold) is not relaunched; a 409 epoch_rollback means another
+  // member published the next epoch first and is benign.
+  let confidentialRotationInFlight: Promise<void> | null = null;
+  let confidentialRotationFromEpoch: number | null = null;
+
+  const maybeRotateConfidentialEpochOnMemberRemoved = (removedUserId: string): void => {
+    if (!confidentialActive() || !confidentialRef) return;
+    if (client && removedUserId === client.userId) return;
+    if (!confidentialRef.roomSecret()) return;
+    if (confidentialRotationInFlight) return;
+    const epochAtTrigger = confidentialRef.knownEpoch();
+    if (epochAtTrigger !== null && epochAtTrigger === confidentialRotationFromEpoch) return;
+    confidentialRotationInFlight = (async () => {
+      try {
+        await confidentialRef.rotateEpoch();
+        confidentialRotationFromEpoch = epochAtTrigger;
+      } catch (error) {
+        const status = (error as { status?: unknown } | null)?.status;
+        const code = (error as { code?: unknown } | null)?.code;
+        if (status === 409 || code === "rollback_detected") {
+          confidentialRotationFromEpoch = epochAtTrigger;
+        }
+        // Other failures stay silent here: this is a background hook on an
+        // inbound frame, and the next leave (or a manual rotate) retries.
+      } finally {
+        confidentialRotationInFlight = null;
+      }
+    })();
+  };
+
   const appendToolThreadEvent = (entry: FluxyToolThreadEvent) => {
     setState((s) => {
       if (s.toolThreadEvents.some((e) => e.key === entry.key)) return s;
@@ -563,6 +598,11 @@ export function startFluxyRoomSession(
           ),
         };
       });
+    } else if (data.type === "member_removed") {
+      // DB removal in a confidential room: rotate once here, never on the
+      // presence member_left above. No store mutation: roster/presence
+      // still follow member_left when the removed socket actually goes.
+      maybeRotateConfidentialEpochOnMemberRemoved(data.userId);
     } else if (data.type === "cache_snapshot") {
       const inner = data.event;
       if (inner && typeof inner === "object" && inner.type === "message") {
