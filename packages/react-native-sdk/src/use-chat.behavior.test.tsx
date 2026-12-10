@@ -361,7 +361,7 @@ describe("useChat behavior (shared core session)", () => {
       // added web-parity keys
       "historyLoaded", "loadLive", "live", "typingByThread", "typingIntents", "seenBy",
       "onlineUsers", "reconnectAttempt", "connectionError", "connectionErrorInfo",
-      "pendingMessages", "failedMessages", "retryMessage", "typingAgentId",
+      "pendingMessages", "failedMessages", "retryMessage", "typingAgentId", "agentStatuses",
       "invokeAgent", "stopAgentStream", "sendRoomReaction", "store",
     ];
     for (const key of expectedKeys) {
@@ -382,7 +382,11 @@ describe("useChat behavior (shared core session)", () => {
       expect(typeof result.current[action], action).toBe("function");
     }
     for (const key of FLUXY_USE_CHAT_PARITY_STATE_KEYS) {
-      expect(Array.isArray(result.current[key]), key).toBe(true);
+      if (key === "agentStatuses") {
+        expect(result.current[key], key).toEqual({});
+      } else {
+        expect(Array.isArray(result.current[key]), key).toBe(true);
+      }
     }
   });
 });

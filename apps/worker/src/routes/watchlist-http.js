@@ -1,6 +1,7 @@
 import { verifyJwtAndGetContext } from "../lib/jwt-request.js";
 import { logError } from "../lib/worker-log.js";
 import { pickRouteDeps } from "./route-http-deps.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 import {
   listUserWatchlist,
   addUserWatchlistTarget,
@@ -8,7 +9,9 @@ import {
   isWatchlistTargetType,
 } from "../lib/user-watchlist.js";
 
-const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+// Mirrors lib/valid-ids.js: plain ids plus one optional `prefix:suffix`
+// namespace segment (demo guest `demo-guest:<deviceId>`), total ≤128.
+const VALID_ID_REGEX = /^(?=.{1,128}$)[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+)?$/;
 
 function canManageUser(auth, targetUserId) {
   if (auth.userId === targetUserId) return true;
@@ -40,6 +43,9 @@ export async function dispatchWatchlistRoutes(request, url, h) {
   }
   if (!canManageUser(auth, targetUserId)) {
     return json({ error: "forbidden" }, 403);
+  }
+  if (request.method !== "GET" && isReadOnlyAuth(auth)) {
+    return json({ error: "readonly_connection" }, 403);
   }
 
   if (request.method === "GET") {

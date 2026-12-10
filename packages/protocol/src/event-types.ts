@@ -32,6 +32,7 @@ export const FLUXY_INBOUND_EVENT_TYPES = [
   "tool_result",
   "tool_error",
   "approval_request",
+  "approval_requested",
   "approval_decision",
   "agentRun",
   "presence",

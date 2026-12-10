@@ -27,6 +27,9 @@ describe("INERT_FLUXY_ROOM_SNAPSHOT", () => {
       if (key === "roomReactions") {
         expect(INERT_FLUXY_ROOM_SNAPSHOT.roomReactions).toEqual([]);
       }
+      if (key === "agentStatuses") {
+        expect(INERT_FLUXY_ROOM_SNAPSHOT.agentStatuses).toEqual({});
+      }
     }
     expect(new Set(FLUXY_USE_CHAT_PARITY_ACTIONS).size).toBe(FLUXY_USE_CHAT_PARITY_ACTIONS.length);
   });

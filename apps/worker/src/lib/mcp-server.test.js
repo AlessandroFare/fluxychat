@@ -26,6 +26,8 @@ vi.mock("./mcp-room-message.js", () => ({
 
 vi.mock("./room-access.js", () => ({
   canAccessRoom: vi.fn(async (_env, _auth, roomId) => roomId === "room_1"),
+  scopedRoomId: (auth) =>
+    typeof auth?.roomId === "string" && auth.roomId.trim() ? auth.roomId.trim() : null,
 }));
 
 describe("MCP Server", () => {
@@ -70,7 +72,9 @@ describe("MCP Server", () => {
                 },
                 async all() {
                   if (sql.includes("FROM rooms r") && sql.includes("room_members rm")) {
-                    return { results: rooms.filter((r) => members.some((m) => m.room_id === r.id && m.user_id === args[0])) };
+                    let found = rooms.filter((r) => members.some((m) => m.room_id === r.id && m.user_id === args[0]));
+                    if (sql.includes("r.id = ?")) found = found.filter((r) => r.id === args[2]);
+                    return { results: found };
                   }
                   if (sql.includes("FROM messages") && sql.includes("ORDER BY created_at DESC")) {
                     return { results: messages.filter((m) => m.room_id === args[1]) };
@@ -277,6 +281,29 @@ describe("MCP Server", () => {
       expect(data.id).toBe(99);
     });
 
+    it("send_message with a read-only token is refused before publish", async () => {
+      const { publishMcpRoomMessage } = await import("./mcp-room-message.js");
+      publishMcpRoomMessage.mockClear();
+      const result = await handleMcpRequest(
+        {
+          method: "tools/call",
+          params: {
+            name: "send_message",
+            arguments: { roomId: "room_1", content: "must not persist" },
+          },
+          id: 33,
+        },
+        {
+          env: createMcpEnv(),
+          auth: { ...auth, ro: true },
+          logError: createLogError(),
+        },
+      );
+      expect(result.result.isError).toBe(true);
+      expect(result.result.content[0].text).toContain("readonly_connection");
+      expect(publishMcpRoomMessage).not.toHaveBeenCalled();
+    });
+
     it("returns error when content is empty", async () => {
       const result = await handleMcpRequest(
         {
@@ -356,6 +383,72 @@ describe("MCP Server", () => {
         { env: createMcpEnv(), auth, logError: createLogError() },
       );
       expect(result.result.isError).toBe(true);
+    });
+  });
+
+  describe("roomId claim scope", () => {
+    const scopedAuth = { ...auth, roomId: "room_1" };
+
+    it("list_rooms returns only the scoped room", async () => {
+      const result = await handleMcpRequest(
+        { method: "tools/call", params: { name: "list_rooms", arguments: {} }, id: 80 },
+        { env: createMcpEnv(), auth: scopedAuth, logError: createLogError() },
+      );
+      const data = JSON.parse(result.result.content[0].text);
+      expect(data.rooms.map((r) => r.id)).toEqual(["room_1"]);
+    });
+
+    it("rejects get_room_messages and get_room_info for another room", async () => {
+      for (const name of ["get_room_messages", "get_room_info"]) {
+        const result = await handleMcpRequest(
+          { method: "tools/call", params: { name, arguments: { roomId: "room_2" } }, id: 81 },
+          { env: createMcpEnv(), auth: scopedAuth, logError: createLogError() },
+        );
+        expect(result.result.isError).toBe(true);
+        expect(result.result.content[0].text).toContain("token_not_valid_for_room");
+      }
+    });
+
+    it("rejects send_message and search_chat for another room", async () => {
+      const send = await handleMcpRequest(
+        {
+          method: "tools/call",
+          params: { name: "send_message", arguments: { roomId: "room_2", content: "hi" } },
+          id: 82,
+        },
+        { env: createMcpEnv(), auth: scopedAuth, logError: createLogError() },
+      );
+      expect(send.result.isError).toBe(true);
+      expect(send.result.content[0].text).toContain("token_not_valid_for_room");
+
+      const search = await handleMcpRequest(
+        {
+          method: "tools/call",
+          params: { name: "search_chat", arguments: { query: "hello", roomId: "room_2" } },
+          id: 83,
+        },
+        { env: createMcpEnv(), auth: scopedAuth, logError: createLogError() },
+      );
+      expect(search.result.isError).toBe(true);
+      expect(search.result.content[0].text).toContain("token_not_valid_for_room");
+    });
+
+    it("still allows the scoped room and unscoped tokens", async () => {
+      const scoped = await handleMcpRequest(
+        {
+          method: "tools/call",
+          params: { name: "get_room_messages", arguments: { roomId: "room_1" } },
+          id: 84,
+        },
+        { env: createMcpEnv(), auth: scopedAuth, logError: createLogError() },
+      );
+      expect(scoped.result.isError).toBeUndefined();
+
+      const search = await handleMcpRequest(
+        { method: "tools/call", params: { name: "search_chat", arguments: { query: "hello" } }, id: 85 },
+        { env: createMcpEnv(), auth: scopedAuth, logError: createLogError() },
+      );
+      expect(search.result.isError).toBeUndefined();
     });
   });
 

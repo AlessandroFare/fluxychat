@@ -78,14 +78,29 @@ Mint JWTs server-side in production. Do not ship long-lived tokens in client app
 
 ## Auth and scope: what the server enforces today
 
-- Required header on both MCP endpoints: `Authorization: Bearer <project JWT>`. The Worker verifies the HS256 project JWT (signature, `exp`, `jti` revocation) before routing. No token returns 401 with a `WWW-Authenticate` header pointing at `/.well-known/oauth-protected-resource`. There is no OAuth authorization server issuing tokens, and no granular OAuth scopes (read-only vs write, per-room grants for member tokens) today. The protected-resource metadata advertises a single scope name, `mcp`, as a label. Mint a dedicated bot/member user per agent with a short TTL instead, and revoke by `jti` when done.
-- Room access then follows the usual rules: room member, public room, or `owner`/`admin` bypass (logged). The room comes from the URL path, never from a tool argument.
-- The one real per-room token scope: a guest-only JWT (`roles: ["guest"]` with a `roomId` claim, as issued for public-room guest sessions) is rejected for any other room with 403 `token_not_valid_for_room`, and guest tokens only reach public rooms. A member JWT carrying a `roomId` claim is not scoped by it: membership governs, so do not rely on a member token to confine an agent to one room. Use the room endpoint plus a dedicated user instead.
-- Verified against the route with a guest-only token for a different room:
+- Required header on both MCP endpoints: `Authorization: Bearer <project JWT>`. The Worker verifies the HS256 project JWT (signature, `exp`, `jti` revocation) before routing. No token returns 401 with a `WWW-Authenticate` header pointing at `/.well-known/oauth-protected-resource`. There is no OAuth authorization server issuing tokens and no OAuth grants (read-only vs write scopes) today. The protected-resource metadata advertises a single scope name, `mcp`, as a label. Mint a dedicated bot/member user per agent with a short TTL, and revoke by `jti` when done.
+- Per-room token scope, for every role: any JWT carrying a non-empty `roomId` claim can only use that one room. On `POST /mcp/rooms/:roomId` and on the SSE alias `GET /mcp/rooms/:roomId/events`, a request for any other room fails with 403, error `-32003` `token_not_valid_for_room`. On the project endpoint `POST /mcp`, `get_room_messages`, `send_message`, and `get_room_info` reject other rooms the same way at tool level, `search_chat` is forced to the scoped room, and `list_rooms` returns only the scoped room. Guest-only tokens (`roles: ["guest"]`, as issued for public-room guest sessions) also stay limited to public rooms.
+- The scope is a restriction, not a grant. A scoped member or bot token still needs normal room access (membership, public room, or the logged `owner`/`admin` bypass) for its room. A token without a `roomId` claim is unchanged: membership governs across all rooms the user can access. The room on the room endpoint comes from the URL path, never from a tool argument.
+- Minting a scoped token: `POST /auth/token` accepts an optional `roomId` in the JSON body, server-side only. The caller must present a secret project API key (`fc_...` in `X-Fluxy-Api-Key`); publishable (`pk_...`) keys are rejected with 403 and never mint member tokens. A supplied `roomId` must be a valid id (400 otherwise) and must name a room in the project the API key resolves to (404 `room_not_found` otherwise, including rooms of other projects). Nothing is minted on validation failure. The returned JWT then carries the `roomId` claim, and the response `claims` object shows it.
+
+Mint a scoped bot token and call its own room, then another one:
 
 ```bash
+# Server-side only: $FLUXY_SECRET_KEY is a secret (fc_) project API key.
+curl -sS -X POST "https://api.fluxychat.com/auth/token" \
+  -H "X-Fluxy-Api-Key: $FLUXY_SECRET_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"claude-bot","roomId":"support"}'
+# Take the "token" field from the response into $SCOPED_JWT.
+
+curl -sS -X POST "https://api.fluxychat.com/mcp/rooms/support" \
+  -H "Authorization: Bearer $SCOPED_JWT" \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","method":"tools/list","params":{},"id":1}'
+# 200: tools for the support room.
+
 curl -sS -X POST "https://api.fluxychat.com/mcp/rooms/other-room" \
-  -H "Authorization: Bearer $GUEST_ROOM_JWT" \
+  -H "Authorization: Bearer $SCOPED_JWT" \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"tools/list","params":{},"id":1}'
 # 403: error -32003 token_not_valid_for_room
@@ -93,7 +108,7 @@ curl -sS -X POST "https://api.fluxychat.com/mcp/rooms/other-room" \
 
 ## Security and limits
 
-- JWT must be a **member** of the room (same rules as REST and WebSocket), or a guest-only token for that public room (see Auth and scope above).
+- JWT must be a **member** of the room (same rules as REST and WebSocket), or a guest-only token for that public room (see Auth and scope above). If the JWT carries a `roomId` claim, it must match the room.
 - Rate limits per user: `RATE_LIMIT_MCP_PER_MINUTE` (default 120, all MCP calls), `RATE_LIMIT_MCP_TOOLS_PER_MINUTE` (default 120, room tools), `RATE_LIMIT_MCP_MESSAGES_PER_MINUTE` (default 30, `send_message`).
 - Tool calls are logged in the MCP identity audit log (Settings → MCP).
 

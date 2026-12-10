@@ -33,6 +33,7 @@ export type SvelteUseChatResult = Readable<FluxyRoomStoreState> & {
   stopAgentStream: FluxyRoomStoreState["stopAgentStream"];
   retryMessage: FluxyRoomStoreState["retryMessage"];
   roomReactions: FluxyRoomStoreState["roomReactions"];
+  agentStatuses: FluxyRoomStoreState["agentStatuses"];
   pendingMessages: FluxyRoomStoreState["messages"];
   failedMessages: FluxyRoomStoreState["messages"];
 };
@@ -105,6 +106,7 @@ export function useChat(options: UseChatOptions): SvelteUseChatResult {
   // Live views over the current store state (not snapshots taken at creation).
   Object.defineProperties(result, {
     roomReactions: { enumerable: true, get: () => store.getState().roomReactions },
+    agentStatuses: { enumerable: true, get: () => store.getState().agentStatuses },
     pendingMessages: {
       enumerable: true,
       get: () => store.getState().messages.filter((m) => m.deliveryStatus === "pending"),

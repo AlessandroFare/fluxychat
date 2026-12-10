@@ -1,5 +1,6 @@
-import { canAccessRoom } from "./room-access.js";
+import { canAccessRoom, scopedRoomId } from "./room-access.js";
 import { publishMcpRoomMessage } from "./mcp-room-message.js";
+import { isReadOnlyAuth } from "./jwt-auth.js";
 import { checkAndConsumeRateLimit } from "./rate-limit.js";
 import { messageVisibilitySql } from "./message-visibility.js";
 import { incrementOperationalMetric } from "./operational-metrics.js";
@@ -262,6 +263,18 @@ function jsonToolResult(data) {
   };
 }
 
+/** Tool error when a roomId-scoped token targets a different room. */
+function tokenScopeError(auth, roomId) {
+  const scoped = scopedRoomId(auth);
+  if (scoped && scoped !== roomId) {
+    return {
+      content: [{ type: "text", text: "Error: token_not_valid_for_room" }],
+      isError: true,
+    };
+  }
+  return null;
+}
+
 /**
  * Handle an MCP JSON-RPC 2.0 request.
  *
@@ -365,6 +378,14 @@ async function handleToolCall(params, { env, auth, logError, era }) {
         result = await toolGetRoomMessages(args, { env, auth });
         break;
       case "send_message":
+        // Read-only JWT: refuse before elicitation/publish — no message persisted.
+        if (isReadOnlyAuth(auth)) {
+          result = {
+            content: [{ type: "text", text: "Error: readonly_connection" }],
+            isError: true,
+          };
+          break;
+        }
         if (!String(args?.content || "").trim() && era === "modern") {
           if (!clientSupportsElicitation(params)) {
             // Spec: never elicit from a client that did not declare the capability.
@@ -424,6 +445,8 @@ async function handleToolCall(params, { env, auth, logError, era }) {
 async function toolListRooms(args, { env, auth }) {
   const limit = Math.min(Math.max(Number(args?.limit) || 20, 1), 100);
   const offset = Math.max(Number(args?.offset) || 0, 0);
+  // A roomId-scoped token only ever sees its own room here.
+  const scoped = scopedRoomId(auth);
 
   const rows = await env.DB.prepare(
     `SELECT r.id, r.name, r.type, r.created_at,
@@ -432,10 +455,17 @@ async function toolListRooms(args, { env, auth }) {
      FROM rooms r
      JOIN room_members rm ON rm.room_id = r.id AND rm.user_id = ?
      WHERE r.project_id = ?
+     ${scoped ? "AND r.id = ?" : ""}
      ORDER BY last_activity DESC NULLS LAST
      LIMIT ? OFFSET ?`
   )
-    .bind(auth.userId, auth.projectId, limit, offset)
+    .bind(
+      auth.userId,
+      auth.projectId,
+      ...(scoped ? [scoped] : []),
+      limit,
+      offset,
+    )
     .all();
 
   const rooms = (rows.results || []).map((r) => ({
@@ -458,6 +488,9 @@ async function toolGetRoomMessages(args, { env, auth }) {
   if (!roomId) {
     return { content: [{ type: "text", text: "Error: roomId is required" }], isError: true };
   }
+
+  const scopeError = tokenScopeError(auth, roomId);
+  if (scopeError) return scopeError;
 
   const allowed = await canAccessRoom(env, auth, roomId);
   if (!allowed) {
@@ -508,6 +541,9 @@ async function toolSendMessage(args, { env, auth, logError }) {
       isError: true,
     };
   }
+
+  const scopeError = tokenScopeError(auth, roomId);
+  if (scopeError) return scopeError;
 
   const toolRate = await checkAndConsumeRateLimit(env, {
     key: `mcp-msg:${auth.projectId}:${auth.userId}:${roomId}`,
@@ -566,7 +602,19 @@ async function toolSearchChat(args, { env, auth }) {
   }
 
   const limit = Math.min(Math.max(Number(args?.limit) || 20, 1), 50);
-  const roomId = args?.roomId || null;
+  // A roomId-scoped token searches only its own room, even when the caller
+  // omits roomId or asks for another one.
+  const scoped = scopedRoomId(auth);
+  let roomId = args?.roomId || null;
+  if (scoped) {
+    if (roomId && roomId !== scoped) {
+      return {
+        content: [{ type: "text", text: "Error: token_not_valid_for_room" }],
+        isError: true,
+      };
+    }
+    roomId = scoped;
+  }
 
   const { searchMessages } = await import("./message-search.js");
   const result = await searchMessages(env, {
@@ -596,6 +644,9 @@ async function toolGetRoomInfo(args, { env, auth }) {
   if (!roomId) {
     return { content: [{ type: "text", text: "Error: roomId is required" }], isError: true };
   }
+
+  const scopeError = tokenScopeError(auth, roomId);
+  if (scopeError) return scopeError;
 
   const allowed = await canAccessRoom(env, auth, roomId);
   if (!allowed) {

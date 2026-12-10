@@ -18,7 +18,7 @@ This checklist covers Turnstile, origin allowlists, rate limits, and guest-token
 | IP rate limit | `RATE_LIMIT_DEMO_SESSIONS_PER_MINUTE` | ✅ `checkAndConsumeIpRateLimit` scope `demo-session` |
 | Origin allowlist | `DEMO_ALLOWED_ORIGINS` | ✅ `Origin` / `Referer` match |
 | Turnstile | `TURNSTILE_SECRET_KEY` + `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | ✅ POST `/demo/session` with `turnstileToken` |
-| Read-only demo | `DEMO_READ_ONLY=true` | ✅ UI + no send |
+| Read-only demo | `DEMO_READ_ONLY=true` | ✅ server-enforced via JWT `ro` claim: every mutating HTTP method (central gate in `worker.js`) plus route-level gates on WS frames, message writes, agent invoke/AG-UI, HITL decisions and MCP `send_message` rejected; UI mounts no composer |
 | Short JWT TTL | `DEMO_TOKEN_TTL_SECONDS` (300–3600) | ✅ default 1800 |
 | Auth token mint RL | `RATE_LIMIT_AUTH_TOKEN_PER_MINUTE` | ✅ `/auth/token` per IP + key fingerprint |
 | WS connect RL | `RATE_LIMIT_WS_CONNECTIONS_PER_MINUTE` | ✅ optional per-IP |

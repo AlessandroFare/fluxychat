@@ -34,7 +34,11 @@ describe("useChat mount/unmount", () => {
       expect(typeof result.current[action], action).toBe("function");
     }
     for (const key of FLUXY_USE_CHAT_PARITY_STATE_KEYS) {
-      expect(Array.isArray(result.current[key]), key).toBe(true);
+      if (key === "agentStatuses") {
+        expect(result.current[key], key).toEqual({});
+      } else {
+        expect(Array.isArray(result.current[key]), key).toBe(true);
+      }
     }
     // loadMore contract: Promise<boolean>, not void.
     await expect(result.current.loadMore()).resolves.toBe(false);

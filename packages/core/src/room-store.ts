@@ -14,6 +14,174 @@ import type {
 /** WebSocket status plus Portal-style degraded / blocked and legacy SSE/polling aliases. */
 export type FluxyUseChatConnectionStatus = FluxyConnectionStateStatus;
 
+export type FluxyAgentStatusKind = "running" | "idle" | "waiting_approval" | "error";
+
+export interface FluxyAgentStatus {
+  status: FluxyAgentStatusKind;
+  /** Tool currently executing or awaiting approval, when a run-scoped event named it. */
+  currentTool?: string;
+  /** Run this status belongs to, when a run-scoped event named it. Cleared when the run finishes. */
+  runId?: string;
+  /** Epoch ms when `status` last changed. */
+  since: number;
+}
+
+/** Per-agent participant status for this room session, keyed by agentId. */
+export type FluxyAgentStatusMap = Record<string, FluxyAgentStatus>;
+
+/** Normalized agent lifecycle events the room session derives `agentStatuses` from. */
+export type FluxyAgentStatusEvent =
+  | { kind: "run_started"; agentId: string; runId?: string }
+  | {
+      kind: "run_finished";
+      agentId: string;
+      runId?: string;
+      outcome: "completed" | "failed" | "interrupted" | "queued";
+    }
+  | { kind: "tool_call"; agentId: string; runId: string; toolName: string }
+  | { kind: "tool_finished"; agentId: string; runId: string; toolName: string; failed?: boolean }
+  | { kind: "approval_requested"; agentId: string; runId: string; toolName?: string }
+  | { kind: "approval_decided"; agentId: string; runId: string }
+  | { kind: "typing_stopped"; agentId: string };
+
+/**
+ * Pure reducer for `agentStatuses`. Returns the input map unchanged (same
+ * reference) for stale-run events and no-ops, so callers can skip `setState`.
+ * A late finish for an old run never clobbers a newer run of the same agent.
+ */
+export function reduceAgentStatuses(
+  statuses: FluxyAgentStatusMap,
+  event: FluxyAgentStatusEvent,
+  now: number = Date.now(),
+): FluxyAgentStatusMap {
+  const agentId = event.agentId?.trim();
+  if (!agentId) return statuses;
+  const prev = statuses[agentId];
+  const eventRunId = "runId" in event ? event.runId : undefined;
+  const sameRun =
+    prev?.runId === undefined || eventRunId === undefined || prev.runId === eventRunId;
+  if (prev?.runId && eventRunId && !sameRun && event.kind !== "run_started") return statuses;
+
+  const put = (next: FluxyAgentStatus): FluxyAgentStatusMap => {
+    if (
+      prev &&
+      prev.status === next.status &&
+      prev.runId === next.runId &&
+      prev.currentTool === next.currentTool &&
+      prev.since === next.since
+    ) {
+      return statuses;
+    }
+    return { ...statuses, [agentId]: next };
+  };
+  const withRun = (
+    base: Omit<FluxyAgentStatus, "runId"> & { runId?: string },
+  ): FluxyAgentStatus =>
+    base.runId ? { ...base, runId: base.runId } : { ...base };
+
+  switch (event.kind) {
+    case "run_started": {
+      const continuing = prev?.status === "running" && sameRun;
+      return put(
+        withRun({
+          status: "running",
+          since: continuing ? prev!.since : now,
+          runId: event.runId ?? prev?.runId,
+          currentTool: continuing ? prev!.currentTool : undefined,
+        }),
+      );
+    }
+    case "typing_stopped": {
+      if (!prev || prev.status === "idle" || prev.status === "error") return statuses;
+      return put({ status: "idle", since: now });
+    }
+    case "tool_call": {
+      // AG-UI interrupt path announces approval_requested, then tool_call for
+      // the same pending tool. Keep waiting_approval until the run interrupts.
+      if (
+        prev?.status === "waiting_approval" &&
+        sameRun &&
+        prev.currentTool === event.toolName
+      ) {
+        return statuses;
+      }
+      const continuing = prev?.status === "running" && sameRun;
+      return put({
+        status: "running",
+        since: continuing ? prev!.since : now,
+        runId: event.runId,
+        currentTool: event.toolName,
+      });
+    }
+    case "tool_finished": {
+      if (!prev) {
+        return put({ status: "running", since: now, runId: event.runId });
+      }
+      if (prev.status === "waiting_approval" && prev.currentTool === event.toolName) {
+        return put({ status: "running", since: now, runId: event.runId });
+      }
+      if (prev.currentTool === event.toolName) {
+        return put({ status: "running", since: prev.since, runId: event.runId });
+      }
+      return put(
+        withRun({
+          status: "running",
+          since: prev.status === "running" ? prev.since : now,
+          runId: event.runId ?? prev.runId,
+          currentTool: prev.currentTool,
+        }),
+      );
+    }
+    case "approval_requested": {
+      const continuing = prev?.status === "waiting_approval" && sameRun;
+      return put(
+        withRun({
+          status: "waiting_approval",
+          since: continuing ? prev!.since : now,
+          runId: event.runId,
+          currentTool: event.toolName ?? prev?.currentTool,
+        }),
+      );
+    }
+    case "approval_decided": {
+      if (!prev || prev.status !== "waiting_approval") return statuses;
+      return put({ status: "running", since: now, runId: event.runId });
+    }
+    case "run_finished": {
+      if (event.outcome === "queued") {
+        const continuing =
+          (prev?.status === "running" || prev?.status === "waiting_approval") && sameRun;
+        return put(
+          withRun({
+            status: "running",
+            since: continuing ? prev!.since : now,
+            runId: event.runId ?? prev?.runId,
+            currentTool: continuing ? prev!.currentTool : undefined,
+          }),
+        );
+      }
+      if (event.outcome === "interrupted") {
+        const continuing = prev?.status === "waiting_approval" && sameRun;
+        return put(
+          withRun({
+            status: "waiting_approval",
+            since: continuing ? prev!.since : now,
+            runId: event.runId ?? prev?.runId,
+            currentTool: prev?.currentTool,
+          }),
+        );
+      }
+      if (event.outcome === "failed") {
+        return put({
+          status: "error",
+          since: prev?.status === "error" && sameRun ? prev.since : now,
+        });
+      }
+      return put({ status: "idle", since: prev?.status === "idle" ? prev.since : now });
+    }
+  }
+}
+
 export interface FluxyToolThreadEvent {
   key: string;
   kind: "tool_call" | "tool_result" | "tool_error";
@@ -72,6 +240,8 @@ export interface FluxyRoomStoreState {
   agentTyping: boolean;
   wsTypingAgentId: string | null;
   invokeTypingAgentId: string | null;
+  /** Derived per-agent participant status (see `reduceAgentStatuses`); absent key means no run seen this session. */
+  agentStatuses: FluxyAgentStatusMap;
   reactions: Record<number, Record<string, number>>;
   /** Last room-level bursts (Ably ChatWindow footer). */
   roomReactions: Array<{ name: string; userId: string }>;
@@ -162,6 +332,7 @@ export const FLUXY_USE_CHAT_PARITY_STATE_KEYS = [
   "pendingMessages",
   "failedMessages",
   "roomReactions",
+  "agentStatuses",
 ] as const;
 
 export type FluxyRoomStore = StoreApi<FluxyRoomStoreState>;
@@ -269,6 +440,7 @@ export const INERT_FLUXY_ROOM_SNAPSHOT: FluxyRoomStoreState = Object.freeze({
   agentTyping: false,
   wsTypingAgentId: null,
   invokeTypingAgentId: null,
+  agentStatuses: {} as FluxyAgentStatusMap,
   reactions: {} as Record<number, Record<string, number>>,
   roomReactions: [] as Array<{ name: string; userId: string }>,
   lastDiscontinuity: null,
@@ -315,6 +487,7 @@ export function createFluxyRoomStore(): FluxyRoomStore {
     agentTyping: false,
     wsTypingAgentId: null,
     invokeTypingAgentId: null,
+    agentStatuses: {},
     reactions: {},
     roomReactions: [],
     lastDiscontinuity: null,

@@ -2,6 +2,7 @@ import { pickRouteDeps } from "./route-http-deps.js";
 import { resolveAppKv } from "../lib/app-kv.js";
 import { createApprovalStore } from "../lib/hitl-approval.js";
 import { createD1ApprovalStore } from "../lib/hitl-approval-d1.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 
 function approvalStoreForEnv(env) {
   try {
@@ -72,6 +73,9 @@ export async function dispatchHitlApprovalRoutes(request, url, h) {
     }
 
     if (request.method === "PUT") {
+      if (isReadOnlyAuth(auth)) {
+        return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
+      }
       const body = await request.json().catch(() => ({}));
       const slackUserId = String(body.slackUserId || "").trim();
       const fluxyUserId = String(body.fluxyUserId || auth.userId || "").trim();
@@ -89,6 +93,9 @@ export async function dispatchHitlApprovalRoutes(request, url, h) {
     }
 
     if (request.method === "DELETE") {
+      if (isReadOnlyAuth(auth)) {
+        return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
+      }
       const slackUserId = String(url.searchParams.get("slackUserId") || "").trim();
       if (!isValidSlackUserId(slackUserId)) {
         return json({ error: "invalid_slack_user_id" }, { status: 400, headers: corsHeaders });
@@ -110,6 +117,9 @@ export async function dispatchHitlApprovalRoutes(request, url, h) {
   if (isRequire) {
     if (request.method !== "POST") {
       return json({ error: "method_not_allowed" }, { status: 405, headers: corsHeaders });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
     }
     const body = await request.json().catch(() => ({}));
     const { requireApprovalRoom } = await import("../lib/require-approval-room.js");
@@ -197,6 +207,13 @@ export async function dispatchHitlApprovalRoutes(request, url, h) {
   const isLegacyAction = Boolean(legacyMatch && request.method === "POST");
 
   if (!isDecisionRoute && !isLegacyAction) return null;
+
+  // Read-only JWT: deciding an approval is a write — refuse before any
+  // store read/write. Covers POST /approvals/:id/decision and the legacy
+  // POST /api/hitl/approvals/:id/approve|deny sharing this block.
+  if (isReadOnlyAuth(auth)) {
+    return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
+  }
 
   const approvalId = decodeURIComponent(idFromPath);
   const body = await request.json().catch(() => ({}));

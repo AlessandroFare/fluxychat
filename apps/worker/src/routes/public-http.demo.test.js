@@ -153,10 +153,106 @@ describe("GET /demo/session", () => {
     const body = await response.json();
     expect(body.enabled).toBe(true);
     expect(body.roomId).toBe("public-demo");
-    expect(body.userId).toBe("demo-guest");
+    // No deviceId sent: server falls back to a random per-session guest.
+    expect(body.userId).toMatch(/^demo-guest:[0-9a-f-]{36}$/);
     expect(body.token).toBe("demo.jwt.token");
     expect(body.agentId).toBe("builtin-assistant-proj-demo");
     expect(body.agentName).toBe("FluxyBot");
+  });
+
+  it("namespaces the subject with a valid ?deviceId= on the GET contract", async () => {
+    const captured = {};
+    const deps = buildDemoHandlerDeps({
+      signJwtHs256: async (_secret, payload) => {
+        captured.payload = payload;
+        return "demo.jwt.token";
+      },
+    });
+    const deviceId = "11111111-2222-3333-4444-555555555555";
+    const request = new Request(
+      `https://api.example.com/demo/session?deviceId=${deviceId}`,
+      { headers: { Origin: "https://api.example.com" } },
+    );
+    const response = await dispatchPublicRoutes(request, new URL(request.url), deps);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(`demo-guest:${deviceId}`);
+    expect(captured.payload.sub).toBe(`demo-guest:${deviceId}`);
+    expect(captured.payload.roles).toEqual(["member"]);
+    expect(captured.payload.ro).toBeUndefined();
+  });
+
+  it("two different deviceIds mint two different guest identities", async () => {
+    async function mint(deviceId) {
+      const request = new Request(
+        `https://api.example.com/demo/session?deviceId=${deviceId}`,
+        { headers: { Origin: "https://api.example.com" } },
+      );
+      const response = await dispatchPublicRoutes(
+        request,
+        new URL(request.url),
+        buildDemoHandlerDeps(),
+      );
+      return (await response.json()).userId;
+    }
+    expect(await mint("11111111-2222-3333-4444-555555555555")).not.toBe(
+      await mint("99999999-8888-7777-6666-555555555555"),
+    );
+  });
+
+  it("an invalid ?deviceId= falls back to a server-random guest", async () => {
+    const request = new Request(
+      "https://api.example.com/demo/session?deviceId=..%2F..%2Fetc%2Fpasswd",
+      { headers: { Origin: "https://api.example.com" } },
+    );
+    const response = await dispatchPublicRoutes(
+      request,
+      new URL(request.url),
+      buildDemoHandlerDeps(),
+    );
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toMatch(/^demo-guest:[0-9a-f-]{36}$/);
+  });
+
+  it("accepts deviceId in the POST body (Turnstile contract)", async () => {
+    const captured = {};
+    const deps = buildDemoHandlerDeps({
+      signJwtHs256: async (_secret, payload) => {
+        captured.payload = payload;
+        return "demo.jwt.token";
+      },
+    });
+    const deviceId = "11111111-2222-3333-4444-555555555555";
+    const request = new Request("https://api.example.com/demo/session", {
+      method: "POST",
+      headers: { Origin: "https://api.example.com", "Content-Type": "application/json" },
+      body: JSON.stringify({ turnstileToken: "tok", deviceId }),
+    });
+    const response = await dispatchPublicRoutes(request, new URL(request.url), deps);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.userId).toBe(`demo-guest:${deviceId}`);
+    expect(captured.payload.sub).toBe(`demo-guest:${deviceId}`);
+  });
+
+  it("DEMO_READ_ONLY=true mints the ro claim into the JWT payload", async () => {
+    const captured = {};
+    const deps = buildDemoHandlerDeps({
+      signJwtHs256: async (_secret, payload) => {
+        captured.payload = payload;
+        return "demo.jwt.token";
+      },
+    });
+    deps.env.DEMO_READ_ONLY = "true";
+    const request = new Request("https://api.example.com/demo/session", {
+      headers: { Origin: "https://api.example.com" },
+    });
+    const response = await dispatchPublicRoutes(request, new URL(request.url), deps);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.readOnly).toBe(true);
+    expect(captured.payload.ro).toBe(true);
   });
 });
 

@@ -3,11 +3,11 @@
  *
  * POST /mcp/rooms/:roomId — JSON-RPC 2.0 (discover, initialize, tools/list, tools/call)
  */
-import { canAccessRoom } from "./room-access.js";
-import { isGuestOnlyAuth } from "./guest-auth.js";
+import { canAccessRoom, scopedRoomId } from "./room-access.js";
 import { isValidId } from "./valid-ids.js";
 import { messageVisibilitySql } from "./message-visibility.js";
 import { fetchAggregatedRoomLive } from "./room-shard.js";
+import { isReadOnlyAuth } from "./jwt-auth.js";
 import { publishMcpRoomMessage } from "./mcp-room-message.js";
 import { checkAndConsumeRateLimit } from "./rate-limit.js";
 import { listKbSources, searchKbDocuments } from "./kb-connectors.js";
@@ -274,13 +274,17 @@ export function mcpRoomToolsFor(auth) {
 }
 
 /**
- * Reject tokens scoped to a different guest room.
+ * Reject tokens scoped to a different room. Any role counts: a non-empty
+ * `roomId` claim confines the token to that room (restriction, not a grant;
+ * room access is still checked separately). Tokens without the claim are
+ * unscoped and governed by membership as before.
  * @param {{ roomId?: string } | null} auth
  * @param {string} roomId
  */
 export function assertMcpRoomTokenScope(auth, roomId) {
   if (!auth) return { ok: false, error: "unauthorized", status: 401 };
-  if (isGuestOnlyAuth(auth) && auth.roomId && auth.roomId !== roomId) {
+  const scoped = scopedRoomId(auth);
+  if (scoped && scoped !== roomId) {
     return { ok: false, error: "token_not_valid_for_room", status: 403 };
   }
   return { ok: true };
@@ -463,6 +467,11 @@ async function handleMcpRoomToolCall(params, deps) {
     let result;
     switch (name) {
       case "send_message":
+        // Read-only JWT: refuse before elicitation/publish — no message persisted.
+        if (isReadOnlyAuth(auth)) {
+          result = mcpTextResult({ error: "readonly_connection" }, true);
+          break;
+        }
         if (!String(args?.content || "").trim() && era === "modern") {
           if (!clientSupportsElicitation(params)) {
             // Spec: never elicit from a client that did not declare the capability.

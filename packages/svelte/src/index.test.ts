@@ -28,7 +28,12 @@ describe("@fluxy-chat/svelte README exports", () => {
       expect(typeof get(chat)[action], `$chat.${action}`).toBe("function");
     }
     for (const key of FLUXY_USE_CHAT_PARITY_STATE_KEYS) {
-      expect(Array.isArray(chat[key]), key).toBe(true);
+      if (key === "agentStatuses") {
+        expect(chat[key], key).toEqual({});
+        expect(get(chat).agentStatuses, "state.agentStatuses").toEqual({});
+      } else {
+        expect(Array.isArray(chat[key]), key).toBe(true);
+      }
     }
     // loadMore contract: Promise<boolean>, not void.
     await expect(chat.loadMore()).resolves.toBe(false);

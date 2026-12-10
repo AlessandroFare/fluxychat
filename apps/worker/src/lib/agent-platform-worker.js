@@ -128,39 +128,85 @@ export async function commitAgentVersion(env, auth, agentId, input) {
   };
 }
 
-export async function deployAgentVersion(env, auth, agentId, input) {
+const AGENT_DEPLOY_STAGES = ["dev", "staging", "production"];
+
+/**
+ * Shared activation core: the version must exist in this project, its
+ * stored config becomes the agent's live config, and the activation is
+ * recorded as an active deploy row. This is the rollback path: activating
+ * an older version restores its config exactly as committed.
+ */
+async function activateVersion(env, auth, agentId, versionLabel, stage) {
   const current = await getAgentConfig(env, auth, agentId);
   if (!current.ok) return current;
 
-  const stage = String(input.stage ?? "dev");
-  if (!["dev", "staging", "production"].includes(stage)) {
+  if (!AGENT_DEPLOY_STAGES.includes(stage)) {
     return { ok: false, error: "invalid_stage" };
   }
 
-  const version = String(input.version ?? "").trim();
-  if (!version) return { ok: false, error: "version_required" };
+  const versionRow = await env.DB.prepare(
+    `SELECT * FROM agent_platform_versions
+     WHERE project_id = ? AND agent_id = ? AND version = ?`,
+  )
+    .bind(auth.projectId, agentId, versionLabel)
+    .first();
+  if (!versionRow) return { ok: false, error: "version_not_found" };
 
   const id = `dep_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
   const now = nowIso();
+
+  await env.DB.prepare(
+    `UPDATE agent_platform_configs SET config_json = ?, status = ?, updated_at = ? WHERE id = ? AND project_id = ?`,
+  )
+    .bind(versionRow.config_json, stage, now, agentId, auth.projectId)
+    .run();
 
   await env.DB.prepare(
     `INSERT INTO agent_platform_deploys
      (id, agent_id, project_id, stage, version, deployed_by, status, deployed_at)
      VALUES (?, ?, ?, ?, ?, ?, 'active', ?)`,
   )
-    .bind(id, agentId, auth.projectId, stage, version, auth.userId, now)
-    .run();
-
-  await env.DB.prepare(
-    `UPDATE agent_platform_configs SET status = ?, updated_at = ? WHERE id = ? AND project_id = ?`,
-  )
-    .bind(stage === "production" ? "production" : stage, now, agentId, auth.projectId)
+    .bind(id, agentId, auth.projectId, stage, versionLabel, auth.userId, now)
     .run();
 
   return {
     ok: true,
-    deploy: { id, agentId, stage, version, deployedBy: auth.userId, status: "active", deployedAt: now },
+    deploy: { id, agentId, stage, version: versionLabel, deployedBy: auth.userId, status: "active", deployedAt: now },
+    version: {
+      id: versionRow.id,
+      agentId,
+      version: versionRow.version,
+      commitHash: versionRow.commit_hash,
+      createdAt: versionRow.created_at,
+    },
+    agent: {
+      id: agentId,
+      workspaceId: current.agent.workspaceId,
+      name: current.agent.name,
+      status: stage,
+      config: parseJson(versionRow.config_json, {}),
+      createdAt: current.agent.createdAt,
+      updatedAt: now,
+    },
   };
+}
+
+export async function deployAgentVersion(env, auth, agentId, input) {
+  const stage = String(input.stage ?? "dev");
+  const version = String(input.version ?? "").trim();
+  if (!version) return { ok: false, error: "version_required" };
+  return activateVersion(env, auth, agentId, version, stage);
+}
+
+/**
+ * Activate (or roll back to) an existing committed version. Stage defaults
+ * to production; pass `stage` to activate into dev/staging instead.
+ */
+export async function activateAgentVersion(env, auth, agentId, versionLabel, input = {}) {
+  const version = String(versionLabel ?? "").trim();
+  if (!version) return { ok: false, error: "version_required" };
+  const stage = String(input.stage ?? "production");
+  return activateVersion(env, auth, agentId, version, stage);
 }
 
 export async function upsertAgentMemory(env, auth, agentId, input) {

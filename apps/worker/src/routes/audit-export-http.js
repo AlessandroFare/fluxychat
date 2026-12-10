@@ -11,6 +11,11 @@ import {
   getExportRuns,
   getAuditStats,
 } from "../lib/audit-log-export.js";
+import {
+  queryHitlDecisions,
+  hitlDecisionsToCsv,
+  HITL_DECISION_EXPORT_MAX_LIMIT,
+} from "../lib/hitl-decision-export.js";
 
 export async function dispatchAuditExportRoutes(request, url, h) {
   const path = url.pathname;
@@ -96,6 +101,41 @@ export async function dispatchAuditExportRoutes(request, url, h) {
       endTime: url.searchParams.get("endTime"),
     });
     return respond({ stats }, h);
+  }
+
+  if (request.method === "GET" && path === "/admin/audit-export/hitl-decisions") {
+    const format = (url.searchParams.get("format") || "json").toLowerCase();
+    if (format !== "json" && format !== "csv") {
+      return respond({ error: "bad_request", message: "format must be json or csv" }, h, 400);
+    }
+    const startTime = url.searchParams.get("startTime");
+    const endTime = url.searchParams.get("endTime");
+    for (const [name, value] of [["startTime", startTime], ["endTime", endTime]]) {
+      if (value && Number.isNaN(Date.parse(value))) {
+        return respond({ error: "bad_request", message: `${name} must be an ISO date` }, h, 400);
+      }
+    }
+    const limitResult = validateLimit(url.searchParams.get("limit"), {
+      defaultValue: 5000,
+      max: HITL_DECISION_EXPORT_MAX_LIMIT,
+    });
+    if (limitResult.error) return respond({ error: "bad_request", message: limitResult.error }, h, 400);
+    const { decisions, truncated } = await queryHitlDecisions(env, {
+      projectId,
+      startTime,
+      endTime,
+      status: url.searchParams.get("status"),
+      limit: limitResult.value,
+    });
+    if (format === "csv") {
+      return new Response(hitlDecisionsToCsv(decisions), {
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": `attachment; filename="hitl-decisions-${projectId}-${Date.now()}.csv"`,
+        },
+      });
+    }
+    return respond({ decisions, count: decisions.length, truncated }, h);
   }
 
   return null;

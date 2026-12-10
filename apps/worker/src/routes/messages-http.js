@@ -23,6 +23,7 @@ import {
 } from "../lib/in-app-notifications.js";
 import { isBlockedBetween, filterBlockedUserIds } from "../lib/user-blocks.js";
 import { assertGuestCanWrite } from "../lib/guest-auth.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 import { assertCanPostToRoom } from "../lib/room-post-policy.js";
 import { isValidEmoji, normalizeEmoji } from "../lib/emoji.js";
 import {
@@ -151,6 +152,12 @@ export async function dispatchMessagesRoutes(request, url, h) {
     const guestWrite = assertGuestCanWrite(env, auth);
     if (!guestWrite.ok) {
       return json({ error: guestWrite.error }, { status: guestWrite.status });
+    }
+
+    // Read-only JWT (demo `ro` claim, surfaced as auth.readOnly): the socket
+    // may listen but must not write. Mirrors the room-do WS rejection.
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
 
     const rawBody = await request.json().catch(() => null);
@@ -961,6 +968,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const messageId = Number(decisionAckMatch[1]);
     if (!Number.isFinite(messageId)) {
       return json({ error: "invalid message id" }, { status: 400 });
@@ -1032,6 +1042,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const messageId = Number(pollVoteMatch[1]);
     if (!Number.isFinite(messageId)) {
       return json({ error: "invalid message id" }, { status: 400 });
@@ -1085,6 +1098,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     });
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
     const messageId = Number(pollCloseMatch[1]);
     if (!Number.isFinite(messageId)) {
@@ -1165,6 +1181,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const messageId = Number(translateMatch[1]);
     if (!Number.isFinite(messageId)) {
       return json({ error: "invalid message id" }, { status: 400 });
@@ -1203,6 +1222,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     const auth = await verifyJwtAndGetContext(request, env).catch(() => null);
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
     const messageId = Number(deliveredMatch[1]);
     if (!Number.isFinite(messageId)) {
@@ -1318,6 +1340,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const messageId = Number(messageSaveMatch[1]);
     if (!Number.isFinite(messageId) || messageId < 1) {
       return json({ error: "invalid message id" }, { status: 400 });
@@ -1359,6 +1384,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     });
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
     const messageId = Number(messageForwardMatch[1]);
     if (!Number.isFinite(messageId) || messageId < 1) {
@@ -1433,6 +1461,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
         status: 401,
         headers: corsHeaders,
       });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
 
     const messageId = url.pathname.split("/")[2];
@@ -1566,6 +1597,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
         headers: corsHeaders,
       });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
 
     const parts = url.pathname.split("/");
     const roomId = parts[2];
@@ -1669,6 +1703,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const parts = url.pathname.split("/");
     const roomId = parts[2];
     if (!roomId || !isValidId(roomId)) {
@@ -1765,6 +1802,10 @@ export async function dispatchMessagesRoutes(request, url, h) {
         status: 401,
         headers: corsHeaders,
       });
+    }
+
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
 
     const messageId = url.pathname.split("/")[2];
@@ -2004,6 +2045,9 @@ export async function dispatchMessagesRoutes(request, url, h) {
         status: 401,
         headers: corsHeaders,
       });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
 
     const parts = url.pathname.split("/");

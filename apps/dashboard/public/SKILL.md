@@ -153,10 +153,10 @@ curl -sS -X POST "https://api.fluxychat.com/mcp" \
 Auth and scope, as enforced by the Worker today:
 
 - Required header: `Authorization: Bearer <project JWT>` (HS256, verified against the project secret; `exp` and `jti` required). No token returns 401 with a `WWW-Authenticate` header pointing at the protected-resource metadata.
-- The metadata at `/.well-known/oauth-protected-resource` advertises `scopes_supported: ["mcp"]`. That is a label, not an OAuth grant: there is no OAuth authorization server issuing tokens, and no granular scopes (read-only vs write, per-room for member tokens) today.
-- Room endpoint checks, in order: guest-token scope, then room access (room member, public room, or `owner`/`admin` bypass, which is logged).
-- The one real per-room token scope: a guest-only JWT (`roles: ["guest"]`, `roomId` claim, minted for a public room guest session) is rejected for any other room. A member JWT carrying a `roomId` claim is not scoped by it: membership governs.
-- Practical substitute: mint a dedicated bot/member user per agent, short TTL, revoke by `jti` when done. Tool calls are rate-limited per user and written to the MCP identity audit log.
+- The metadata at `/.well-known/oauth-protected-resource` advertises `scopes_supported: ["mcp"]`. That is a label, not an OAuth grant: there is no OAuth authorization server issuing tokens and no read-only vs write OAuth scopes today.
+- Per-room token scope, for every role: any JWT with a non-empty `roomId` claim can only use that room. On `POST /mcp/rooms/:roomId` and `GET /mcp/rooms/:roomId/events` another room returns 403 `-32003` `token_not_valid_for_room`; on `POST /mcp`, `get_room_messages`/`send_message`/`get_room_info` reject other rooms, `search_chat` is forced to the scoped room, and `list_rooms` returns only it. Guest-only tokens (`roles: ["guest"]`) also stay limited to public rooms. Tokens without the claim are unchanged: membership governs.
+- The scope is a restriction, not a grant: a scoped member/bot token still needs normal room access (member, public room, or logged `owner`/`admin` bypass) for its room.
+- Minting a scoped token: `POST /auth/token` with a secret (`fc_`) project API key accepts an optional `roomId` body field, validated as a room of that project (400 invalid id, 404 `room_not_found`); publishable (`pk_`) keys never mint member tokens. Practical substitute stays: mint a dedicated bot/member user per agent, short TTL, revoke by `jti` when done. Tool calls are rate-limited per user and written to the MCP identity audit log.
 
 ## AG-UI
 

@@ -4,9 +4,12 @@ import { logError } from "../lib/worker-log.js";
 import { fanoutRoomInternal } from "../lib/room-shard.js";
 import { pickRouteDeps } from "./route-http-deps.js";
 import { parseEventsTriggerBody } from "../lib/http-body.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 
 const MAX_ROOMS_PER_TRIGGER = 50;
-const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+// Mirrors lib/valid-ids.js: plain ids plus one optional `prefix:suffix`
+// namespace segment (demo guest `demo-guest:<deviceId>`), total ≤128.
+const VALID_ID_REGEX = /^(?=.{1,128}$)[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+)?$/;
 
 /**
  * Pusher-style HTTP trigger: publish an event to one or more rooms.
@@ -22,6 +25,10 @@ export async function dispatchEventsRoutes(request, url, h) {
   const auth = await verifyJwtAndGetContext(request, env).catch(() => null);
   if (!auth) {
     return json({ error: "unauthorized" }, 401);
+  }
+  // Triggering an event broadcasts into rooms — a write for read-only JWTs.
+  if (isReadOnlyAuth(auth)) {
+    return json({ error: "readonly_connection" }, 403);
   }
 
   let body;

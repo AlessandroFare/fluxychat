@@ -1,4 +1,5 @@
 import { verifyJwtAndGetContext } from "../lib/jwt-request.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 import { internalDoHeaders } from "../lib/room-shard.js";
 import { FLUXY_MAX_WS_FRAME_CHARS, FLUXY_PROTOCOL_INTEGER } from "@fluxy-chat/protocol";
 import { WsSessionRegistry, installWsAutoResponse } from "../lib/do-ws-sessions.js";
@@ -921,6 +922,9 @@ export class RoomDurableObject {
       queryReadonly: connectOptsEarly.readonly ? "1" : "",
       roles: auth.roles,
       capabilities: authz.capabilities,
+      // JWT `ro` claim (e.g. read-only demo guest): enforced in onMessage,
+      // where every non-ping/resume frame is rejected as readonly_connection.
+      tokenReadonly: isReadOnlyAuth(auth),
     });
 
     // Persist identity/authorisation into the socket attachment in a single
@@ -4976,11 +4980,20 @@ export class RoomDurableObject {
           broadcastOpts,
         );
       } else if (body.type === "agentRun" && body.run) {
+        // Stamp explicit agent identity from the frame/run when a poster
+        // supplied it there, so clients never need runId correlation.
+        const framedRun = { ...body.run };
+        const framedAgentId = framedRun.agentId || framedRun.agent_id || body.agentId;
+        if (framedAgentId && !framedRun.agentId) framedRun.agentId = framedAgentId;
+        if (!framedRun.agentHandle && body.agentHandle) {
+          framedRun.agentHandle = body.agentHandle;
+        }
         this.broadcast(
           {
             type: "agentRun",
             roomId: body.roomId || roomIdStr,
-            run: body.run,
+            ...(framedAgentId ? { agentId: framedAgentId } : {}),
+            run: framedRun,
           },
           broadcastOpts,
         );

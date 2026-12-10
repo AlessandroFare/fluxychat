@@ -543,16 +543,21 @@ export interface FluxyChatToolCall {
 
 export interface FluxyChatAgentRun {
   id: string;
-  status: "queued" | "completed" | "failed";
+  status: "queued" | "completed" | "failed" | "interrupted";
   latency_ms?: number;
   input_tokens?: number;
   output_tokens?: number;
   estimated_cost?: number;
   error?: string | null;
   room_id?: string | null;
+  /** Present on REST run rows and stamped on live `agentRun` frames by the Worker. */
+  agent_id?: string | null;
+  agentId?: string | null;
+  agentHandle?: string | null;
   tool_calls?: FluxyChatToolCall[];
   context_fetched?: boolean;
   iterations?: number;
+  interrupts?: Array<Record<string, unknown>>;
   created_at: string;
 }
 /** Query params for `FluxyChatClient.connect()`. */
@@ -846,15 +851,30 @@ export type FluxyChatEvent =
       expiresAt?: string;
     }
   | {
+      /** Room timeline frame broadcast when a tool call needs human approval (HITL / askHuman). */
+      type: "approval_requested";
+      roomId?: string;
+      runId: string;
+      agentId: string;
+      approvalRequestId?: string;
+      toolCallId?: string;
+      toolName?: string;
+      name?: string;
+      arguments?: string;
+      currentApproverId?: string | null;
+      approvalChainSnapshot?: unknown;
+    }
+  | {
       type: "approval_decision";
       approvalId: string;
       runId: string;
+      agentId?: string;
       toolCallId: string;
       status: "approved" | "denied" | "expired" | "cancelled";
       decidedBy?: string;
       note?: string;
     }
-  | { type: "agentRun"; run: FluxyChatAgentRun }
+  | { type: "agentRun"; run: FluxyChatAgentRun; agentId?: string; agentHandle?: string | null }
   | {
       type: "agent_step";
       roomId: string;

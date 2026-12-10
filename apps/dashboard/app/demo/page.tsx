@@ -17,6 +17,7 @@ import { DemoWavesBackground } from "./demo-waves-background";
 import { DemoWorkbench } from "./demo-workbench";
 import { parseMissionParam } from "./missions";
 import { LandingFooter } from "../landing/landing-chrome";
+import { getOrCreateDemoDeviceId } from "@/lib/demo-device-id";
 
 interface DemoSession {
   enabled: boolean;
@@ -190,13 +191,18 @@ function DemoRoomPageContent() {
       setShowSimulated(false);
       try {
         const usePost = isDemoTurnstileEnabled();
-        const res = await fetch(`${workerUrl}/demo/session`, {
+        // Per-device guest identity: the worker mints demo-guest:<deviceId>,
+        // so this browser is a distinct presence in the shared demo room.
+        const deviceId = getOrCreateDemoDeviceId();
+        const sessionUrl = usePost
+          ? `${workerUrl}/demo/session`
+          : `${workerUrl}/demo/session?deviceId=${encodeURIComponent(deviceId)}`;
+        const res = await fetch(sessionUrl, {
           method: usePost ? "POST" : "GET",
           headers: usePost ? { "Content-Type": "application/json" } : undefined,
-          body:
-            usePost && turnstileToken
-              ? JSON.stringify({ turnstileToken, roomHint })
-              : undefined,
+          body: usePost
+            ? JSON.stringify({ turnstileToken, roomHint, deviceId })
+            : undefined,
         });
         const body = await res.json();
         if (!res.ok) {
@@ -332,8 +338,11 @@ function DemoRoomPageContent() {
             </div>
           )}
 
-          {/* Demo Chat — Live, or read-only guided scene (workbench stays, with
-              backend actions disabled and everything simulated labeled SCENE) */}
+          {/* Demo Chat — Live, or read-only guided scene. FluxyChat has no
+              readOnly prop, so the read-only branch mounts no active composer:
+              the workbench stays (missions/inspector, backend actions off,
+              simulated parts labeled SCENE) and the server enforces the JWT
+              `ro` claim on WS + POST /messages. */}
           {session?.enabled && client && (
             <DemoChatShell
               badge={readOnly ? "Read only: SCENE" : "Live"}
@@ -349,19 +358,34 @@ function DemoRoomPageContent() {
                 readOnly={readOnly}
                 initialMissionId={initialMissionId}
               >
-                <FluxyChat
-                  roomId={session.roomId}
-                  agentId={session.agentId ?? ""}
-                  agentName={session.agentName ?? "FluxyBot"}
-                  agentHandle={session.agentHandle ?? "@assistant"}
-                  memberUserId={session.userId}
-                  memberJwt={session.token}
-                  client={client}
-                  variant="demo"
-                  coPilotConfirm={false}
-                  suggestedPrompts={SUGGESTED_PROMPTS}
-                  className="min-h-[520px]"
-                />
+                {readOnly ? (
+                  <div
+                    data-testid="demo-readonly-scene"
+                    className="flex min-h-[520px] flex-col items-center justify-center gap-3 rounded-sm border border-dashed border-border p-6 text-center"
+                  >
+                    <p className="text-sm font-medium">SCENA · Read-only session</p>
+                    <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+                      This deployment&apos;s demo room is read-only: the composer is
+                      disabled and the server rejects sends, reactions and edits
+                      for this guest token. Explore the missions —
+                      simulated elements are labeled SCENE.
+                    </p>
+                  </div>
+                ) : (
+                  <FluxyChat
+                    roomId={session.roomId}
+                    agentId={session.agentId ?? ""}
+                    agentName={session.agentName ?? "FluxyBot"}
+                    agentHandle={session.agentHandle ?? "@assistant"}
+                    memberUserId={session.userId}
+                    memberJwt={session.token}
+                    client={client}
+                    variant="demo"
+                    coPilotConfirm={false}
+                    suggestedPrompts={SUGGESTED_PROMPTS}
+                    className="min-h-[520px]"
+                  />
+                )}
               </DemoWorkbench>
             </DemoChatShell>
           )}

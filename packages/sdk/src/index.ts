@@ -1104,6 +1104,7 @@ export {
 
 export {
   createFluxyRoomStore,
+  reduceAgentStatuses,
   syncRoomConnectionState,
   FLUXY_USE_CHAT_PARITY_ACTIONS,
   FLUXY_USE_CHAT_PARITY_STATE_KEYS,
@@ -1112,6 +1113,10 @@ export {
   type FluxyRoomStoreState,
   type FluxyUseChatConnectionStatus,
   type FluxyToolThreadEvent,
+  type FluxyAgentStatus,
+  type FluxyAgentStatusEvent,
+  type FluxyAgentStatusKind,
+  type FluxyAgentStatusMap,
 } from "./fluxy-room-store";
 
 export {

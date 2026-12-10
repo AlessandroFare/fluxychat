@@ -62,6 +62,28 @@ describe("dispatchMcpRoutes conformance", () => {
     expect(res.status).toBe(405);
   });
 
+  it("rejects a room-scoped member token on another room events stream", async () => {
+    const res = await dispatchMcpRoutes(
+      new Request("http://chat.example/mcp/rooms/room_2/events", {
+        method: "GET",
+        headers: { Accept: "text/event-stream" },
+      }),
+      new URL("http://chat.example/mcp/rooms/room_2/events"),
+      buildDeps({
+        verifyJwt: async () => ({
+          userId: "user_1",
+          projectId: "proj_1",
+          roles: ["member"],
+          roomId: "room_1",
+        }),
+      }),
+    );
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error.code).toBe(-32003);
+    expect(body.error.message).toBe("token_not_valid_for_room");
+  });
+
   it("answers server/discover on POST /mcp", async () => {
     const res = await dispatchMcpRoutes(
       new Request("http://chat.example/mcp", {

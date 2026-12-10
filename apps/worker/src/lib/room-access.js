@@ -1,6 +1,15 @@
 import { isGuestOnlyAuth } from "./guest-auth.js";
 import { logInfo } from "./worker-log.js";
 
+/**
+ * Room a token is confined to, from its `roomId` claim. Null when the token
+ * carries no usable claim (unscoped: membership governs, as before).
+ */
+export function scopedRoomId(auth) {
+  const roomId = auth?.roomId;
+  return typeof roomId === "string" && roomId.trim() ? roomId.trim() : null;
+}
+
 export async function isRoomMember(env, projectId, roomId, userId) {
   // Audit P1: membership must be scoped to the room's project, otherwise a
   // JWT from tenant B with the same `sub` as a member of tenant A's room passes.

@@ -3,8 +3,11 @@ import { logError } from "../lib/worker-log.js";
 import { deliverWebhooks } from "../lib/webhook-delivery.js";
 import { internalDoHeaders } from "../lib/room-shard.js";
 import { pickRouteDeps } from "./route-http-deps.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 
-const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+// Mirrors lib/valid-ids.js: plain ids plus one optional `prefix:suffix`
+// namespace segment (demo guest `demo-guest:<deviceId>`), total ≤128.
+const VALID_ID_REGEX = /^(?=.{1,128}$)[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+)?$/;
 const MAX_ROOM_FANOUT = 100;
 
 function userDoId(env, projectId, userId) {
@@ -46,6 +49,9 @@ export async function dispatchUsersEventsRoutes(request, url, h) {
     const auth = await verifyJwtAndGetContext(request, env).catch(() => null);
     if (!auth) {
       return json({ error: "unauthorized" }, 401);
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, 403);
     }
     if (!isAdminOnly(auth) && auth.userId !== targetUserId) {
       return json({ error: "forbidden" }, 403);
@@ -133,6 +139,9 @@ export async function dispatchUsersEventsRoutes(request, url, h) {
   const auth = await verifyJwtAndGetContext(request, env).catch(() => null);
   if (!auth) {
     return json({ error: "unauthorized" }, 401);
+  }
+  if (isReadOnlyAuth(auth)) {
+    return json({ error: "readonly_connection" }, 403);
   }
   if (!canTargetUser(auth, targetUserId)) {
     return json({ error: "forbidden" }, 403);

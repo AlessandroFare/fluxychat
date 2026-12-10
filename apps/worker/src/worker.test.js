@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import worker, {
   checkAndConsumeRateLimit,
   hasAnyRole,
+  readonlyWriteBlocked,
   resolveCacheVersionKey,
   retryDelayMsForAttempt,
   sampledMetricValue,
@@ -446,6 +447,80 @@ describe("verifyJwtAndGetContext", () => {
     await expect(verifyJwtAndGetContext(req, env)).rejects.toMatchObject({
       status: 401,
     });
+  });
+});
+
+describe("central read-only write gate", () => {
+  it("blocks mutating methods except open-by-design paths", () => {
+    expect(readonlyWriteBlocked("POST", "/rooms")).toBe(true);
+    expect(readonlyWriteBlocked("DELETE", "/messages/1")).toBe(true);
+    expect(readonlyWriteBlocked("PATCH", "/messages/1/poll")).toBe(true);
+    expect(readonlyWriteBlocked("PUT", "/agents/bot-1/kill-switch")).toBe(true);
+    expect(readonlyWriteBlocked("GET", "/rooms")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/ag-ui/join")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/auth/channel")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/auth/token")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/demo/session")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/mcp")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/mcp/rooms/room_1")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/kb/search")).toBe(false);
+    expect(readonlyWriteBlocked("POST", "/agents/tool-policy/evaluate")).toBe(false);
+  });
+
+  it("worker fetch refuses a mutating request carrying an ro JWT before routing", async () => {
+    const secret = "test-secret-at-least-32-chars-long!!";
+    const exp = Math.floor(Date.now() / 1000) + 3600;
+    const stmt = {
+      bind: () => stmt,
+      first: async () => ({ jwt_secret: secret }),
+      all: async () => ({ results: [] }),
+      run: async () => ({ meta: { changes: 0 } }),
+    };
+    const env = {
+      NODE_ENV: "test",
+      RATE_LIMIT_FALLBACK_ALLOW: "true",
+      DB: { prepare: () => stmt, batch: async () => [] },
+    };
+    const ctx = { waitUntil: () => {}, passThroughOnException: () => {} };
+
+    const roToken = await signJwtHs256Test(secret, {
+      sub: "demo-guest:11111111-2222-3333-4444-555555555555",
+      tid: "proj-1",
+      roles: ["member"],
+      ro: true,
+      exp,
+    });
+    const blocked = await worker.fetch(
+      new Request("https://example.test/rooms", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${roToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "nope" }),
+      }),
+      env,
+      ctx,
+    );
+    expect(blocked.status).toBe(403);
+    expect((await blocked.json()).error).toBe("readonly_connection");
+
+    // Same request with a writable token must NOT hit the readonly gate
+    // (whatever the route itself answers with this minimal DB mock).
+    const memberToken = await signJwtHs256Test(secret, {
+      sub: "user-1",
+      tid: "proj-1",
+      roles: ["member"],
+      exp,
+    });
+    const allowed = await worker.fetch(
+      new Request("https://example.test/rooms", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${memberToken}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "nope" }),
+      }),
+      env,
+      ctx,
+    );
+    const allowedBody = await allowed.json().catch(() => ({}));
+    expect(allowedBody.error).not.toBe("readonly_connection");
   });
 });
 

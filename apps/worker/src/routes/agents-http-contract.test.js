@@ -32,7 +32,7 @@ function agentRow() {
   };
 }
 
-function agentDb({ handoff = false, missingAgent = false } = {}) {
+function agentDb({ handoff = false, missingAgent = false, disabled = false } = {}) {
   return {
     prepare(sql) {
       const text = String(sql);
@@ -41,11 +41,17 @@ function agentDb({ handoff = false, missingAgent = false } = {}) {
           return {
             first: async () => {
               if (text.includes("FROM room_handoffs")) return handoff ? { ok: 1 } : null;
+              if (text.includes("disabled FROM bots")) {
+                return missingAgent ? null : { id: "bot-1", disabled: disabled ? 1 : 0 };
+              }
               if (text.includes("FROM bots")) return missingAgent ? null : agentRow();
               return null;
             },
             all: async () => ({ results: [] }),
-            run: async () => ({ success: true, meta: { last_row_id: 99 } }),
+            run: async () =>
+              text.includes("UPDATE bots SET disabled")
+                ? { success: true, meta: { changes: 1, last_row_id: 99 } }
+                : { success: true, meta: { last_row_id: 99 } },
           };
         },
       };
@@ -424,5 +430,171 @@ describe("agent HTTP — list and create", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toBe("name required");
+  });
+});
+
+describe("agent HTTP — kill-switch (Trust OS-lite)", () => {
+  const adminJwt = async () => ({ userId: "u1", projectId: "p1", roles: ["admin"] });
+
+  it("POST /agents/:id/invoke on a disabled agent is 403 agent_disabled and never runs", async () => {
+    const executeAgentRun = vi.fn(async () => ({ status: "completed" }));
+    const req = jsonReq("/agents/bot-1/invoke", {
+      method: "POST",
+      body: { roomId: "room-1", content: "hi" },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ db: agentDb({ disabled: true }), executeAgentRun }),
+    );
+    expect(res.status).toBe(403);
+    const body = await res.json();
+    expect(body.error).toBe("agent_disabled");
+    expect(body.agentId).toBe("bot-1");
+    expect(executeAgentRun).not.toHaveBeenCalled();
+  });
+
+  it("GET /agents/:id/kill-switch reads the flag for any member, 404 for unknown agents", async () => {
+    const req = jsonReq("/agents/bot-1/kill-switch");
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ db: agentDb({ disabled: true }) }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ agentId: "bot-1", disabled: true });
+
+    const missing = await dispatchAgentsRoutes(
+      jsonReq("/agents/nope/kill-switch"),
+      new URL("https://x/agents/nope/kill-switch"),
+      deps({ db: agentDb({ missingAgent: true }) }),
+    );
+    expect(missing.status).toBe(404);
+  });
+
+  it("PUT /agents/:id/kill-switch is admin-only and validates the body", async () => {
+    const asMember = await dispatchAgentsRoutes(
+      jsonReq("/agents/bot-1/kill-switch", { method: "PUT", body: { disabled: true } }),
+      new URL("https://x/agents/bot-1/kill-switch"),
+      deps({ db: agentDb() }),
+    );
+    expect(asMember.status).toBe(403);
+
+    const badBody = await dispatchAgentsRoutes(
+      jsonReq("/agents/bot-1/kill-switch", { method: "PUT", body: { disabled: "yes" } }),
+      new URL("https://x/agents/bot-1/kill-switch"),
+      deps({ db: agentDb(), verifyJwt: adminJwt }),
+    );
+    expect(badBody.status).toBe(400);
+
+    const res = await dispatchAgentsRoutes(
+      jsonReq("/agents/bot-1/kill-switch", { method: "PUT", body: { disabled: true } }),
+      new URL("https://x/agents/bot-1/kill-switch"),
+      deps({ db: agentDb(), verifyJwt: adminJwt }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ agentId: "bot-1", disabled: true });
+  });
+
+  it("PUT /agents/:id/kill-switch without JWT is 401", async () => {
+    const req = jsonReq("/agents/bot-1/kill-switch", { method: "PUT", body: { disabled: true } });
+    const res = await dispatchAgentsRoutes(req, new URL(req.url), createAuthMatrixDeps());
+    expect(res.status).toBe(401);
+  });
+});
+
+describe("agent HTTP — read-only (demo ro) JWT", () => {
+  const readonlyJwt = async () => ({
+    userId: "demo-guest:11111111-2222-3333-4444-555555555555",
+    projectId: "p1",
+    roles: ["member"],
+    readOnly: true,
+  });
+
+  it("POST /agents/:id/invoke is 403 readonly_connection before quota/kill-switch/DO/LLM", async () => {
+    const executeAgentRun = vi.fn(async () => ({ status: "completed" }));
+    const checkAndConsumeProjectQuota = vi.fn(async () => ({ allowed: true }));
+    const req = jsonReq("/agents/bot-1/invoke", {
+      method: "POST",
+      body: { roomId: "room-1", content: "hi" },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ verifyJwt: readonlyJwt, executeAgentRun, checkAndConsumeProjectQuota }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
+    expect(executeAgentRun).not.toHaveBeenCalled();
+    expect(checkAndConsumeProjectQuota).not.toHaveBeenCalled();
+  });
+
+  it("POST /rooms/:roomId/agent-steer is 403 readonly_connection", async () => {
+    const req = jsonReq("/rooms/room-1/agent-steer", {
+      method: "POST",
+      body: { content: "steer it" },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ verifyJwt: readonlyJwt }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
+  });
+
+  it("POST /rooms/:roomId/agent-stop is 403 readonly_connection", async () => {
+    const req = jsonReq("/rooms/room-1/agent-stop", { method: "POST", body: {} });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ verifyJwt: readonlyJwt }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
+  });
+
+  it("POST /agents/:id/copilot/turns is 403 readonly_connection before any agent DO turn", async () => {
+    const req = jsonReq("/agents/bot-1/copilot/turns", {
+      method: "POST",
+      body: { content: "hello agent" },
+    });
+    // No AGENT binding in deps env: reaching the DO call would 503, so a
+    // 403 here proves the gate fired first.
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ verifyJwt: readonlyJwt }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
+  });
+
+  it("POST /rooms/:id/messages/from-bot is 403 readonly_connection before insert", async () => {
+    const req = jsonReq("/rooms/room-1/messages/from-bot", {
+      method: "POST",
+      body: { botId: "bot-1", content: "injected" },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ verifyJwt: readonlyJwt }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
+  });
+
+  it("PUT /agents/:id/kill-switch with a read-only token is 403 readonly_connection", async () => {
+    const req = jsonReq("/agents/bot-1/kill-switch", {
+      method: "PUT",
+      body: { disabled: true },
+    });
+    const res = await dispatchAgentsRoutes(
+      req,
+      new URL(req.url),
+      deps({ verifyJwt: readonlyJwt }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
   });
 });

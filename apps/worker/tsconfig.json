@@ -3,6 +3,8 @@
     "src/**/*.ts",
     "src/lib/do-alarm-scheduler.js",
     "src/lib/agent-budget.js",
+    "src/lib/agent-kill-switch.js",
+    "src/lib/hitl-decision-export.js",
     "src/lib/do-ws-sessions.js",
     "src/lib/room-cost-ledger.js",
     "src/lib/token-revocation.js",

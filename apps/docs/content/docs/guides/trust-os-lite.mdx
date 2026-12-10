@@ -1,0 +1,79 @@
+---
+title: "Trust OS-lite"
+description: "Exportable HITL decision evidence, a per-agent kill-switch, and config version activation."
+---
+
+# Trust OS-lite
+
+Three small operator controls over agents that act in rooms: a bulk export of human approval decisions, a kill-switch per agent, and activation of a committed config version (the rollback path). This is evidence and control plumbing, not a certification: nothing here claims ISO 42001, SOC 2, or EU AI Act conformity by itself.
+
+## HITL decision export
+
+Approvals already happen through the [HITL approval chain](/docs/guides/hitl-approval-chain): every sensitive tool call can require a human decision, with a maker-checker rule by default. The export turns those rows into an audit trail an auditor can keep outside the product.
+
+```http
+GET /admin/audit-export/hitl-decisions?format=json&status=rejected&startTime=2026-12-01T00:00:00.000Z&endTime=2026-12-31T00:00:00.000Z&limit=1000
+Authorization: Bearer <owner-or-admin-jwt>
+```
+
+Owner or admin JWT only, always scoped to the caller's project. Parameters:
+
+- `format`: `json` (default) or `csv` (download attachment).
+- `status`: `approved`, `rejected` (stored as `denied`), `expired`, `pending`, or `cancelled`.
+- `startTime` / `endTime`: ISO dates matched against the decision time, falling back to creation time while a request is pending.
+- `limit`: rows returned, capped at 10000 like the GDPR export. The JSON response carries `truncated: true` when more rows match than the limit returned, so page by narrowing the date range.
+
+Each row carries: id, project, room, agent, tool name and call id, run id, a summary of the tool input (truncated at 500 characters), the stored status and the outcome (`approved`, `rejected`, `expired`, `pending`), the requester (maker), who decided (checker), whether maker and checker are the same person when both are known, the approval chain flags from the request snapshot including `policyVersion` when the snapshot has one, the decision note, and the started, created, expiry and decided timestamps.
+
+Two honest limits. The bulk rows are plain export rows, not individually sealed; for one decision you can get a hashed evidence pack at `GET /api/hitl/approvals/:id/evidence`. And the input is a truncated summary here on purpose: keep full inputs in the evidence pack, not in a spreadsheet.
+
+## Per-agent kill-switch
+
+An admin can stop one agent from being invoked again:
+
+```http
+GET /agents/:agentId/kill-switch
+PUT /agents/:agentId/kill-switch
+Authorization: Bearer <jwt>
+Content-Type: application/json
+
+{ "disabled": true }
+```
+
+`GET` is any project member. `PUT` is owner or admin and writes an `agent.kill_switch` audit event. The flag lives in `bots.disabled` (migration `0266_agent_disabled.sql`; run the D1 migrations as usual).
+
+While disabled, the agent is refused before any LLM call on the two user-triggered paths:
+
+- `POST /agents/:id/invoke` answers `403` with `error: "agent_disabled"`, before quota, rate limit and the room turn queue.
+- A mention in a room announces an `agent_disabled` event for that agent and skips it. Other mentioned agents in the same message still run.
+
+What the switch does not cover today, same documented limits as the [hourly invoke budget](/docs/guides/agent-budget):
+
+- AG-UI runs (`POST /ag-ui/run`) do not pass through this gate.
+- Scheduled and ambient agent runs do not pass through this gate.
+- Nested `run_agent` children are not re-checked; a parent that started enabled keeps running, and disabling an agent mid-run does not stop the in-flight run.
+
+Before migration `0266` is applied the check reads as not disabled (fail-open, like the room budget table), but the `PUT` endpoint answers `503` instead of pretending the flag was saved.
+
+## Config versions and rollback
+
+Platform agent configs already had versioning: commit a version, list versions, record deploys. What was missing was real activation: deploying a version label did not restore that version's config. Now it does.
+
+```http
+GET  /agents/platform/agents/:agentId/versions
+POST /agents/platform/agents/:agentId/versions/:version/activate
+Content-Type: application/json
+
+{ "stage": "production" }
+```
+
+Activation verifies the version exists in the caller's project, sets the agent's live config to the committed config of that version, updates the config status to the stage, and records an active deploy row. `stage` defaults to `production`. Rollback is the same call with an older version label. The existing `POST .../deploy` endpoint shares the same core now: it also verifies the version and restores its config, and answers `404 version_not_found` for a label that was never committed.
+
+Scope note: versioning covers platform agent configs (`/agents/platform/...`). Room bots edited through `PATCH /agents/:id` keep their config in the `bots` row and are not versioned by this mechanism.
+
+## Limits
+
+- The export is a snapshot at query time. Decisions change state only once (first decision wins), and expired pending requests are marked `expired` when read or swept by the approval tick.
+- CSV carries the same columns as JSON; the full approval chain snapshot is not in either format. Use the per-request evidence endpoint when you need the chain and the full input.
+- The kill-switch is per agent across the whole project, not per room. For a per-room lever, use the [room token budget](/docs/guides/agent-budget).
+- No scorecard, eval hook, or certification is bundled with this page. Those stay separate work; this surface is the exportable trail, the switch, and the rollback.

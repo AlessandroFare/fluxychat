@@ -36,7 +36,7 @@ The kernel is rooms, presence, Yjs, agents on that timeline, feeds (not chat), `
 | MCP official registry | [guide](/docs/guides/mcp-registry) | Listed on the official MCP registry (`io.github.AlessandroFare/fluxychat` 1.0.1, schema 2025-12-11). Manifest in-repo at `apps/worker/server.json`. |
 | npm | `@fluxy-chat/sdk` (pin **0.8.0**), `react`, `ui`, `ui-kit`, `vue`, `svelte`, `agent`, `protocol`, `config`, `create-fluxy-chat` | `@fluxy-chat/auth` is in-repo with `publishConfig` but may not be on npm yet. `@fluxy-chat/ai-sdk-workflow` is **private**. `chat-adapter-fluxychat` is unpublished. Swift/Kotlin/Flutter/.NET are **source** under `packages/`. Python HTTP + WS stub: `packages/python`, **not published to PyPI**. Go WS: `packages/sdk-go`. Generated REST: OpenAPI Generator, Apache-2.0, see `scripts/generate-rest-sdks.md`. Confirm with `npm view @fluxy-chat/sdk version`. Current release: SDK 0.8.0 on the unified core (`@fluxy-chat/core` 0.1.0). |
 | Clone | `github.com/AlessandroFare/fluxychat` | |
-| E2EE | [Compare](https://fluxychat.com/compare) | Not claimed. |
+| E2EE | [Compare](https://fluxychat.com/compare) | Not claimed. See [Threat model](/docs/guides/security/threat-model). |
 | HIPAA / SOC 2 | README | Checklists are not attestations. **No BAA. We do not sell healthcare.** |
 | Bridges | Console | You create the vendor app. Not a 14-channel desk. |
 | System One | `SYSTEM_ONE_PROVIDER` | Gate next to the room LLM (e.g. Groq). Not a replacement chat model. See [Room Decisions](/docs/guides/room-decisions). |

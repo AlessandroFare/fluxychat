@@ -207,6 +207,7 @@ export function useChat({
     failedMessages,
     retryMessage: state.retryMessage,
     agentTyping: state.agentTyping,
+    agentStatuses: state.agentStatuses,
     typingAgentId: state.wsTypingAgentId ?? state.invokeTypingAgentId,
     reactions: state.reactions,
     roomReactions: state.roomReactions,

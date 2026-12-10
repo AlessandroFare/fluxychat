@@ -32,7 +32,7 @@ import { maybeHandleDevProvision } from "./routes/dev-provision-http.js";
 import { resolveProjectId } from "./lib/resolve-project-id.js";
 import { provisionBuiltinAgents } from "./lib/provision-builtin-agents.js";
 import { hashApiKey } from "./lib/api-key-hash.js";
-import { base64urlEncode } from "./lib/jwt-auth.js";
+import { base64urlEncode, isReadOnlyAuth } from "./lib/jwt-auth.js";
 import { listLlmProvidersForApi } from "./lib/llm-providers.js";
 import { createAgentStreamHooks } from "./lib/room-stream.js";
 import {
@@ -111,7 +111,9 @@ export { truncateForStorage } from "./lib/storage-utils.js";
 
 // ========== INPUT VALIDATION HELPERS ==========
 
-const VALID_ID_REGEX = /^[a-zA-Z0-9_-]{1,128}$/;
+// Mirrors lib/valid-ids.js: plain ids plus one optional `prefix:suffix`
+// namespace segment (demo guest `demo-guest:<deviceId>`), total ≤128.
+const VALID_ID_REGEX = /^(?=.{1,128}$)[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+)?$/;
 const VALID_HANDLE_REGEX = /^[a-zA-Z0-9_-]{1,64}$/;
 const MAX_ROOM_NAME_LENGTH = 256;
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
@@ -270,6 +272,35 @@ function generateJwtSecret() {
  * carry the weight in the value, so the aggregate total stays correct while
  * the write volume drops by the same factor.
  */
+/**
+ * Central read-only gate predicate: a JWT carrying the `ro` claim may not
+ * write through ANY mutating HTTP method. Per-route gates (messages, agent
+ * invoke, AG-UI run, HITL decisions, MCP send_message) enforce the same
+ * rule at the handler; this predicate lets workerFetch enforce it for every
+ * other mutating route without touching each route file.
+ *
+ * Open by design (no gate): non-mutating methods; join/info-only POSTs
+ * (`/ag-ui/join`, `/auth/channel`); credential entrances where the JWT is
+ * not the credential (`/auth/*`, `/demo/session` mint); MCP JSON-RPC
+ * (`/mcp`, `/mcp/rooms/*` — read tools stay open, write tools are gated in
+ * the tool layer); and read-like POST computations whose last path segment
+ * is search/evaluate/check/parse/preview.
+ * @param {string} method
+ * @param {string} pathname
+ * @returns {boolean} true when a read-only token must be refused
+ */
+export function readonlyWriteBlocked(method, pathname) {
+  const m = String(method || "").toUpperCase();
+  if (m !== "POST" && m !== "PUT" && m !== "PATCH" && m !== "DELETE") return false;
+  const path = String(pathname || "");
+  if (path === "/ag-ui/join" || path === "/auth/channel" || path === "/demo/session") return false;
+  if (path === "/mcp" || path.startsWith("/mcp/")) return false;
+  if (path.startsWith("/auth/")) return false;
+  const lastSegment = path.split("/").filter(Boolean).pop() || "";
+  if (["search", "evaluate", "check", "parse", "preview"].includes(lastSegment)) return false;
+  return true;
+}
+
 export function sampledMetricValue(interval, random = Math.random) {
   const n = Math.max(1, Math.floor(Number(interval) || 1));
   return random() * n < 1 ? n : 0;
@@ -411,6 +442,20 @@ async function workerFetch(request, env, ctx) {
     // Mounted before public routes so it short-circuits cleanly.
     const devRes = maybeHandleDevProvision(request, url, env);
     if (devRes) return devRes;
+
+    // Central read-only gate: a JWT with the `ro` claim cannot write through
+    // any mutating method (see readonlyWriteBlocked for open-by-design
+    // paths). Only spend a verification when a JWT is actually presented;
+    // failures fall through so each route produces its own auth error.
+    if (readonlyWriteBlocked(request.method, url.pathname)) {
+      const authHeader = request.headers.get("Authorization") || "";
+      if (authHeader.startsWith("Bearer ") || url.searchParams.has("token")) {
+        const roAuth = await boundVerifyJwt(request).catch(() => null);
+        if (isReadOnlyAuth(roAuth)) {
+          return json({ error: "readonly_connection" }, { status: 403 });
+        }
+      }
+    }
 
     const publicRes = await dispatchPublicRoutes(request, url, publicDeps);
     if (publicRes) return publicRes;

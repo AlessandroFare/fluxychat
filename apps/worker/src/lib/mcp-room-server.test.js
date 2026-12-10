@@ -166,6 +166,38 @@ describe("MCP room server (PH-100)", () => {
     expect(scope.error).toBe("token_not_valid_for_room");
   });
 
+  it("scopes member tokens by roomId claim, same room ok", async () => {
+    const scopedAuth = { ...auth, roomId: "room_1" };
+    expect(assertMcpRoomTokenScope(scopedAuth, "room_1")).toEqual({ ok: true });
+    const other = assertMcpRoomTokenScope(scopedAuth, "room_2");
+    expect(other.ok).toBe(false);
+    expect(other.error).toBe("token_not_valid_for_room");
+    expect(other.status).toBe(403);
+
+    const ok = await handleMcpRoomRequest(
+      { method: "tools/list", params: {}, id: 20 },
+      { ...deps, auth: scopedAuth },
+    );
+    expect(ok.result.tools).toHaveLength(MCP_ROOM_TOOLS.length);
+
+    const denied = await handleMcpRoomRequest(
+      { method: "tools/list", params: {}, id: 21 },
+      { ...deps, auth: scopedAuth, roomId: "room_2" },
+    );
+    expect(denied.error.code).toBe(-32003);
+    expect(denied.error.message).toBe("token_not_valid_for_room");
+    expect(denied.httpStatus).toBe(403);
+  });
+
+  it("leaves tokens without a roomId claim unscoped", () => {
+    expect(assertMcpRoomTokenScope(auth, "room_1")).toEqual({ ok: true });
+    expect(assertMcpRoomTokenScope(auth, "room_2")).toEqual({ ok: true });
+    expect(assertMcpRoomTokenScope({ ...auth, roomId: "" }, "room_2")).toEqual({ ok: true });
+    expect(assertMcpRoomTokenScope({ ...auth, roomId: "room_1" }, "room_1")).toEqual({
+      ok: true,
+    });
+  });
+
   it("send_message publishes to the bound room", async () => {
     const { publishMcpRoomMessage } = await import("./mcp-room-message.js");
     const result = await handleMcpRoomRequest(
@@ -184,6 +216,35 @@ describe("MCP room server (PH-100)", () => {
     const payload = JSON.parse(result.result.content[0].text);
     expect(payload.status).toBe("sent");
     expect(result.result.structuredContent).toMatchObject({ status: "sent" });
+  });
+
+  it("send_message with a read-only token is refused before publish, read tools stay open", async () => {
+    const { publishMcpRoomMessage } = await import("./mcp-room-message.js");
+    publishMcpRoomMessage.mockClear();
+    const readonlyDeps = { ...deps, auth: { ...auth, readOnly: true } };
+    const result = await handleMcpRoomRequest(
+      {
+        method: "tools/call",
+        params: { name: "send_message", arguments: { content: "must not persist" } },
+        id: 22,
+      },
+      readonlyDeps,
+    );
+    expect(result.result.isError).toBe(true);
+    expect(JSON.parse(result.result.content[0].text)).toMatchObject({
+      error: "readonly_connection",
+    });
+    expect(publishMcpRoomMessage).not.toHaveBeenCalled();
+
+    const timeline = await handleMcpRoomRequest(
+      {
+        method: "tools/call",
+        params: { name: "read_timeline", arguments: { limit: 10 } },
+        id: 23,
+      },
+      readonlyDeps,
+    );
+    expect(timeline.result.isError).toBeUndefined();
   });
 
   it("elicits missing message content only from capable clients", async () => {

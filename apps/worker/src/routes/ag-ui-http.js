@@ -1,6 +1,7 @@
 import { pickRouteDeps } from "./route-http-deps.js";
 import { canAccessRoom } from "../lib/room-access.js";
 import { isGuestOnlyAuth } from "../lib/guest-auth.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 import { getRoomStubForProject } from "../lib/room-shard.js";
 import { invokeRoomRunAgent } from "../lib/agent-do-session.js";
 import { createD1ApprovalStore } from "../lib/hitl-approval-d1.js";
@@ -757,6 +758,11 @@ export async function dispatchAgUiRoutes(request, url, h) {
   }
 
   if (request.method === "POST" && path === "/ag-ui/run") {
+    // Read-only JWT: refuse before validating/resuming/opening any run —
+    // no SSE stream, no agent DO invoke, no LLM call.
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const body = await request.json().catch(() => null);
     const input = validateRunAgentInput(body);
     if (input.error) return json({ error: input.error }, { status: 400 });

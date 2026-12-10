@@ -1,5 +1,6 @@
 import { pickRouteDeps } from "./route-http-deps.js";
 import {
+  activateAgentVersion,
   commitAgentVersion,
   createAgentAbTest,
   createAgentConfig,
@@ -52,6 +53,11 @@ export async function dispatchAgentPlatformRoutes(request, url, h) {
   }
   if (versionMatch && request.method === "POST") {
     return dispatchVersion(request, h, decodeURIComponent(versionMatch[1]));
+  }
+
+  const activateMatch = path.match(/^\/agents\/platform\/agents\/([^/]+)\/versions\/([^/]+)\/activate$/);
+  if (activateMatch && request.method === "POST") {
+    return dispatchActivate(request, h, decodeURIComponent(activateMatch[1]), decodeURIComponent(activateMatch[2]));
   }
 
   const deployMatch = path.match(/^\/agents\/platform\/agents\/([^/]+)\/deploy$/);
@@ -158,7 +164,17 @@ async function dispatchDeploy(request, h, agentId) {
   if (!auth) return new Response("Unauthorized", { status: 401, headers: corsHeaders });
   const body = await request.json().catch(() => null);
   const result = await deployAgentVersion(env, auth, agentId, body ?? {});
-  if (!result.ok) return json({ error: result.error }, { status: result.error === "not_found" ? 404 : 400, headers: corsHeaders });
+  if (!result.ok) return json({ error: result.error }, { status: result.error === "not_found" || result.error === "version_not_found" ? 404 : 400, headers: corsHeaders });
+  return json(result, { headers: corsHeaders });
+}
+
+async function dispatchActivate(request, h, agentId, version) {
+  const { env, json, corsHeaders } = pickRouteDeps(h, ["env", "json", "corsHeaders"]);
+  const auth = await authContext(request, env, h);
+  if (!auth) return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+  const body = await request.json().catch(() => ({}));
+  const result = await activateAgentVersion(env, auth, agentId, version, body ?? {});
+  if (!result.ok) return json({ error: result.error }, { status: result.error === "not_found" || result.error === "version_not_found" ? 404 : 400, headers: corsHeaders });
   return json(result, { headers: corsHeaders });
 }
 

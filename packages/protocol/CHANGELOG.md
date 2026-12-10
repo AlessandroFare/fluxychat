@@ -1,5 +1,13 @@
 # @fluxy-chat/protocol
 
+## 0.1.8 (2026-12-10)
+
+### Added
+
+- Inbound `approval_requested`: the Room DO frame broadcast when a tool call needs human approval. The name was already on the wire and in the core client union; the registry now lists it.
+
+Publish this **before** the next `@fluxy-chat/sdk` release that consumes it.
+
 ## 0.1.7 (2026-10-10)
 
 ### Added

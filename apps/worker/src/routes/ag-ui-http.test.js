@@ -425,6 +425,30 @@ describe("ag-ui dispatch", () => {
     expect(h.db.prepare.mock.calls.some(([sql]) => String(sql).includes("INSERT INTO agent_runs"))).toBe(true);
   });
 
+  it("POST /ag-ui/run with a read-only JWT is 403 readonly_connection and never invokes", async () => {
+    const onInvoke = vi.fn();
+    const res = await dispatchAgUiRoutes(
+      request("/ag-ui/run", {
+        method: "POST",
+        headers: { authorization: "Bearer t", "content-type": "application/json" },
+        body: runInput(),
+      }),
+      new URL("https://api.example.com/ag-ui/run"),
+      deps({
+        auth: {
+          projectId: "p1",
+          userId: "demo-guest:11111111-2222-3333-4444-555555555555",
+          roles: ["member"],
+          readOnly: true,
+        },
+        onInvoke,
+      }),
+    );
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "readonly_connection" });
+    expect(onInvoke).not.toHaveBeenCalled();
+  });
+
   it("ends the AG-UI stream with RUN_ERROR when the run fails", async () => {
     const sse = sseStream();
     const res = await dispatchAgUiRoutes(

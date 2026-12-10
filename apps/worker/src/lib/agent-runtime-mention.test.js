@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { invokeMentionedAgents } from "./agent-runtime.js";
+import { extractMentions } from "./message-enrichment.js";
+import { mentionHandlesForAgentInvoke } from "./message-mentions.js";
 
 function agentFixture() {
   return {
@@ -238,5 +240,195 @@ describe("invokeMentionedAgents parentId", () => {
     });
     expect(writes.some((w) => w.sql.includes("INSERT INTO agent_runs"))).toBe(true);
     expect(writes[0].sql).toContain("partial_content");
+  });
+});
+
+describe("invokeMentionedAgents mention routing", () => {
+  const assistant = { ...agentFixture(), id: "agent-1", name: "Assistant", handle: "@assistant" };
+  const reviewer = { ...agentFixture(), id: "agent-2", name: "Reviewer", handle: "reviewer" };
+
+  function routingEnv(bots) {
+    const announced = [];
+    let nextRowId = 900;
+    const env = {
+      DB: {
+        prepare: (sql) => ({
+          bind: (...args) => ({
+            all: async () => {
+              if (sql.includes("FROM bots")) {
+                const handles = args.slice(1);
+                return {
+                  results: bots.filter((b) =>
+                    handles.includes(
+                      String(b.handle || "")
+                        .replace(/^@/, "")
+                        .toLowerCase(),
+                    ),
+                  ),
+                };
+              }
+              return { results: [] };
+            },
+            run: async () => ({ meta: { last_row_id: nextRowId++, changes: 1 } }),
+            first: async () => null,
+          }),
+        }),
+      },
+      ROOM: {
+        idFromName: () => "id",
+        get: () => ({
+          fetch: async (_url, init) => {
+            if (init?.body) {
+              try {
+                announced.push(JSON.parse(init.body));
+              } catch {
+                /* ignore */
+              }
+            }
+            return new Response(JSON.stringify({ ok: true, id: 42 }));
+          },
+        }),
+      },
+    };
+    return { env, announced };
+  }
+
+  function stubLlm() {
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        choices: [{ message: { content: "ok" }, finish_reason: "stop" }],
+        usage: { prompt_tokens: 1, completion_tokens: 1 },
+      }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  const typingTrueIds = (announced) =>
+    announced.filter((b) => b.type === "agentTyping" && b.isTyping).map((b) => b.agentId);
+
+  it("routes a mention to the matching agent only, case- and @-insensitively", async () => {
+    const { env, announced } = routingEnv([assistant, reviewer]);
+    const fetchMock = stubLlm();
+    try {
+      // Handles as the room callers derive them from message content.
+      const handles = mentionHandlesForAgentInvoke(extractMentions("@Assistant please look"));
+      expect(handles).toEqual(["Assistant"]);
+
+      await invokeMentionedAgents(
+        { AI_API_KEY: "sk-test", AI_BASE_URL: "https://api.openai.com", ...env },
+        "proj-1",
+        "room-1",
+        "user-1",
+        "@Assistant please look",
+        handles,
+        "trace-1",
+        null,
+      );
+
+      expect(typingTrueIds(announced)).toEqual(["agent-1"]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      const runFrame = announced.find((b) => b.type === "agentRun");
+      expect(runFrame, "completed run is announced").toBeTruthy();
+      expect(runFrame.agentId).toBe("agent-1");
+      expect(runFrame.run?.status).toBe("completed");
+      expect(runFrame.run?.agentId).toBe("agent-1");
+      expect(runFrame.run?.agentHandle).toBe("@assistant");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("stamps explicit agent identity on failed agentRun frames too", async () => {
+    const { env, announced } = routingEnv([assistant, reviewer]);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        text: async () =>
+          JSON.stringify({
+            error: { type: "server_error", message: "Upstream request failed" },
+          }),
+      })),
+    );
+    try {
+      await invokeMentionedAgents(
+        { AI_API_KEY: "sk-test", AI_BASE_URL: "https://api.openai.com", ...env },
+        "proj-1",
+        "room-1",
+        "user-1",
+        "@assistant hello",
+        ["assistant"],
+        "trace-1",
+        null,
+      );
+
+      const runFrame = announced.find((b) => b.type === "agentRun" && b.run?.status === "failed");
+      expect(runFrame, "failed run is announced").toBeTruthy();
+      expect(runFrame.agentId).toBe("agent-1");
+      expect(runFrame.run?.agentId).toBe("agent-1");
+      expect(runFrame.run?.agentHandle).toBe("@assistant");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("invokes each matched agent once for multiple mentions, ignoring duplicates", async () => {
+    const { env, announced } = routingEnv([assistant, reviewer]);
+    const fetchMock = stubLlm();
+    try {
+      await invokeMentionedAgents(
+        { AI_API_KEY: "sk-test", AI_BASE_URL: "https://api.openai.com", ...env },
+        "proj-1",
+        "room-1",
+        "user-1",
+        "@assistant @reviewer @Assistant",
+        ["assistant", "reviewer", "@Assistant"],
+        "trace-1",
+        null,
+      );
+
+      expect(typingTrueIds(announced).sort()).toEqual(["agent-1", "agent-2"]);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does nothing for a handle with no matching bot, and skips unknown handles in a mixed mention", async () => {
+    const { env, announced } = routingEnv([assistant, reviewer]);
+    const fetchMock = stubLlm();
+    try {
+      await invokeMentionedAgents(
+        { AI_API_KEY: "sk-test", AI_BASE_URL: "https://api.openai.com", ...env },
+        "proj-1",
+        "room-1",
+        "user-1",
+        "hello @ghost",
+        ["ghost"],
+        "trace-1",
+        null,
+      );
+      expect(typingTrueIds(announced)).toEqual([]);
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      await invokeMentionedAgents(
+        { AI_API_KEY: "sk-test", AI_BASE_URL: "https://api.openai.com", ...env },
+        "proj-1",
+        "room-1",
+        "user-1",
+        "hello @ghost @assistant",
+        ["ghost", "assistant"],
+        "trace-1",
+        null,
+      );
+      expect(typingTrueIds(announced)).toEqual(["agent-1"]);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

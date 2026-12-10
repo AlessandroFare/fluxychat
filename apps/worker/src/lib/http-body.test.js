@@ -26,6 +26,20 @@ describe("parseAuthTokenBody", () => {
   it("rejects non-string roles", () => {
     expect(parseAuthTokenBody({ userId: "a", roles: "admin" }).ok).toBe(false);
   });
+
+  it("passes through an optional trimmed roomId", () => {
+    const parsed = parseAuthTokenBody({ userId: "a", roomId: " room_1 " });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.roomId).toBe("room_1");
+    expect(parseAuthTokenBody({ userId: "a" }).ok).toBe(true);
+  });
+
+  it("rejects empty or non-string roomId", () => {
+    expect(parseAuthTokenBody({ userId: "a", roomId: "" }).ok).toBe(false);
+    expect(parseAuthTokenBody({ userId: "a", roomId: "   " }).ok).toBe(false);
+    expect(parseAuthTokenBody({ userId: "a", roomId: 1 }).ok).toBe(false);
+  });
 });
 
 describe("parseCreateRoomBody", () => {

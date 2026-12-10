@@ -18,9 +18,11 @@ export function hasSpectatorRole(roles) {
 }
 
 /**
- * Query `readonly=1` / `mode=readonly`, JWT spectator roles, or authz `publish: false`.
+ * Query `readonly=1` / `mode=readonly`, JWT spectator roles, a JWT `ro`
+ * (read-only) claim (`tokenReadonly`), or authz `publish: false`.
  */
-export function isReadonlyWsConnect({ queryReadonly, queryMode, roles, capabilities } = {}) {
+export function isReadonlyWsConnect({ queryReadonly, queryMode, roles, capabilities, tokenReadonly } = {}) {
+  if (tokenReadonly === true) return true;
   if (parseReadonlyConnectParam(queryReadonly)) return true;
   const mode = String(queryMode ?? "").trim().toLowerCase();
   if (mode === "readonly" || mode === "spectator") return true;

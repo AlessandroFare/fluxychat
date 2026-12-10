@@ -605,7 +605,25 @@ export async function invokeMentionedAgents(
     return;
   }
 
-  let mentionAgentRows = agentRows.results || [];
+  // Trust OS-lite kill-switch: a disabled agent is dropped here, before the
+  // handle router and before any LLM call. Other mentioned agents still run.
+  const { checkAgentDisabled } = await import("./agent-kill-switch.js");
+  let mentionAgentRows = [];
+  for (const agentRow of agentRows.results || []) {
+    const killSwitch = await checkAgentDisabled(env, projectId, agentRow.id);
+    if (killSwitch.disabled) {
+      logInfo("agent.invoke_blocked_disabled", { projectId, roomId, agentId: agentRow.id });
+      await announceRoomEvent(env, roomId, {
+        type: "agent_disabled",
+        reason: "agent_disabled",
+        roomId,
+        agentId: agentRow.id,
+      }, projectId);
+      continue;
+    }
+    mentionAgentRows.push(agentRow);
+  }
+  if (!mentionAgentRows.length) return;
   if (mentionAgentRows.length >= 2 && isSystemOneConfigured(env)) {
     const criteria = {};
     for (const row of mentionAgentRows) {
@@ -899,7 +917,29 @@ export async function executeAgentRun(env, { agentRow, projectId, roomId, userMe
       : {};
   const announce = skipRoomAnnounce
     ? async () => {}
-    : (payload) => announceRoomEvent(env, roomId, { ...payload, ...lineagePayload }, projectId);
+    : (payload) =>
+        announceRoomEvent(
+          env,
+          roomId,
+          {
+            ...payload,
+            // Explicit agent identity on every agentRun frame (completed,
+            // failed, interrupted): clients attribute run status from the
+            // frame instead of correlating runIds. Additive fields only.
+            ...(payload.type === "agentRun" && payload.run
+              ? {
+                  agentId: agentRow.id,
+                  run: {
+                    agentId: agentRow.id,
+                    agentHandle: agentRow.handle ?? null,
+                    ...payload.run,
+                  },
+                }
+              : {}),
+            ...lineagePayload,
+          },
+          projectId,
+        );
 
   agentLog.info("agent_lifecycle_onStart", { runId, agentId: agentRow.id, roomId, userId, traceId });
 

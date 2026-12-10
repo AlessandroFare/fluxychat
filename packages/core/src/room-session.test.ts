@@ -311,4 +311,163 @@ describe("room-session message_updated (P12-B UI)", () => {
     stop();
     expect(visibilityListeners.size).toBe(0);
   });
+
+  it("derives agentStatuses from agentTyping, tool, approval and agentRun wire events", async () => {
+    const client = new FluxyChatClient({
+      baseUrl: "http://127.0.0.1:8787",
+      userId: "alice",
+      token: "jwt_abc",
+    });
+    const fake = makeFakeConnection();
+    vi.spyOn(client, "connectRoom").mockReturnValue(fake as unknown as FluxyChatRoomConnection);
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const { store, stop } = createFluxyRoomSession({
+      roomId: "lobby",
+      client,
+      replay: "connect",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const emit = (event: FluxyChatEvent) => {
+      for (const listener of fake.listeners) listener(event);
+    };
+
+    emit({ type: "agentTyping", agentId: "bot_1", isTyping: true });
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("running");
+
+    emit({
+      type: "tool_call",
+      runId: "run_1",
+      agentId: "bot_1",
+      toolCallId: "call_1",
+      name: "search_docs",
+    });
+    expect(store.getState().agentStatuses.bot_1).toMatchObject({
+      status: "running",
+      runId: "run_1",
+      currentTool: "search_docs",
+    });
+
+    emit({
+      type: "approval_requested",
+      runId: "run_1",
+      agentId: "bot_1",
+      approvalRequestId: "appr_1",
+      toolCallId: "call_2",
+      toolName: "refund_order",
+    });
+    expect(store.getState().agentStatuses.bot_1).toMatchObject({
+      status: "waiting_approval",
+      runId: "run_1",
+      currentTool: "refund_order",
+    });
+
+    // approval_decision carries no agentId on the wire; the session resolves it by runId.
+    emit({
+      type: "approval_decision",
+      approvalId: "appr_1",
+      runId: "run_1",
+      toolCallId: "call_2",
+      status: "approved",
+    });
+    expect(store.getState().agentStatuses.bot_1).toMatchObject({
+      status: "running",
+      runId: "run_1",
+    });
+    expect(store.getState().agentStatuses.bot_1?.currentTool).toBeUndefined();
+
+    // agentRun frames carry no agentId either; runId correlation attributes the failure.
+    emit({
+      type: "agentRun",
+      run: {
+        id: "run_1",
+        status: "failed",
+        error: "model_timeout",
+        created_at: "2026-06-05T10:00:01.000Z",
+      },
+    });
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("error");
+    expect(store.getState().agentStatuses.bot_1?.runId).toBeUndefined();
+    expect(store.getState().lastAgentRun?.id).toBe("run_1");
+
+    // agentTyping:false arrives after the failed run and must not erase the error.
+    emit({ type: "agentTyping", agentId: "bot_1", isTyping: false });
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("error");
+
+    // A plain run with no tool frames: the single active (typing) agent takes the completion.
+    emit({ type: "agentTyping", agentId: "bot_2", isTyping: true });
+    emit({
+      type: "agentRun",
+      run: { id: "run_2", status: "completed", created_at: "2026-06-05T10:00:02.000Z" },
+    });
+    expect(store.getState().agentStatuses.bot_2?.status).toBe("idle");
+    emit({ type: "agentTyping", agentId: "bot_2", isTyping: false });
+    expect(store.getState().agentStatuses.bot_2?.status).toBe("idle");
+
+    stop();
+  });
+
+  it("attributes agentRun by explicit agentId without any tool frame (multi-agent)", async () => {
+    const client = new FluxyChatClient({
+      baseUrl: "http://127.0.0.1:8787",
+      userId: "alice",
+      token: "jwt_abc",
+    });
+    const fake = makeFakeConnection();
+    vi.spyOn(client, "connectRoom").mockReturnValue(fake as unknown as FluxyChatRoomConnection);
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const { store, stop } = createFluxyRoomSession({
+      roomId: "lobby",
+      client,
+      replay: "connect",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const emit = (event: FluxyChatEvent) => {
+      for (const listener of fake.listeners) listener(event);
+    };
+
+    // Two agents active at once: the legacy heuristic could not choose.
+    emit({ type: "agentTyping", agentId: "bot_1", isTyping: true });
+    emit({ type: "agentTyping", agentId: "bot_2", isTyping: true });
+
+    // Explicit identity inside the run payload attributes bot_2's failure,
+    // even though no tool frame ever named bot_2's run.
+    emit({
+      type: "agentRun",
+      run: {
+        id: "run_9",
+        status: "failed",
+        agentId: "bot_2",
+        agentHandle: "@reviewer",
+        error: "model_timeout",
+        created_at: "2026-06-05T10:00:03.000Z",
+      },
+    });
+    expect(store.getState().agentStatuses.bot_2?.status).toBe("error");
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("running");
+
+    // Frame-level agentId (Room DO stamp) attributes a run never seen before.
+    emit({
+      type: "agentRun",
+      agentId: "bot_3",
+      run: {
+        id: "run_10",
+        status: "completed",
+        created_at: "2026-06-05T10:00:04.000Z",
+      },
+    });
+    expect(store.getState().agentStatuses.bot_3?.status).toBe("idle");
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("running");
+
+    stop();
+  });
 });

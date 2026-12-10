@@ -44,7 +44,9 @@ export function createAuthMatrixDeps(overrides = {}) {
       const have = new Set((roles || []).map(String));
       return (needed || []).some((r) => have.has(r));
     },
-    isValidId: (s) => typeof s === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(s),
+    // Mirrors worker.js/lib/valid-ids.js (optional `prefix:suffix` segment).
+    isValidId: (s) =>
+      typeof s === "string" && /^(?=.{1,128}$)[a-zA-Z0-9_-]+(:[a-zA-Z0-9_-]+)?$/.test(s),
     isValidHandle: () => true,
     validateMessageContent: (c) =>
       typeof c === "string" && c.length

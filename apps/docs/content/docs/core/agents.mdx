@@ -62,6 +62,46 @@ await client.cancelAgentSchedule(roomId, pending[0].id);
 
 Four concurrent agents (a restaurant floor, a war room) is a product pattern, not a second protocol. Watch quota and rate limits in the operator console.
 
+## Agent status in `useChat`
+
+Every binding exposes `agentStatuses`, a record keyed by agent id:
+
+```tsx
+const { agentStatuses } = useChat({ roomId });
+
+const status = agentStatuses["agt_…"];
+if (status?.status === "waiting_approval") {
+  // status.currentTool names the tool that needs a human decision.
+}
+```
+
+Each value has a `status`, plus `currentTool` and `runId` when a run-scoped event named them, and `since`, the epoch milliseconds when the status last changed:
+
+- `running`: a run is in flight. This comes from `agentTyping`, `tool_call` frames, or a local `invokeAgent` call.
+- `waiting_approval`: a tool call needs a human decision (`approval_requested` frame), or a run stopped on an interrupt and keeps its `runId`.
+- `idle`: the last run finished successfully. `runId` and `currentTool` are cleared.
+- `error`: the last run failed, again with both fields cleared. `error` stays until the next run starts. The `agentTyping: false` frame that follows a failed run does not clear it.
+
+The status is derived on the client from frames that already travel on the room socket (`agentTyping`, `tool_call`, `tool_result`, `tool_error`, `approval_requested`, `approval_decision`, `agentRun`). There is no SDK call to publish a status. An agent with no key in the record has sent no run events in this session.
+
+`agentRun` frames carry the agent id explicitly, on the frame and inside the run payload (with `agentHandle` when the bot has one), and the client attributes the finished run from that identity. Frames from older Workers may not carry it. For those, the client falls back to the `runId` learned from tool and approval frames, then to the one agent that is currently typing or running. A stale finish for an old run never overwrites a newer run of the same agent.
+
+Agent status is not presence. Presence data (`presenceMembers`, `onlineUsers`) tracks live sockets and disappears when they disconnect. `agentStatuses` is a per-session view of runs in the room: it survives across turns, so `idle` and `error` remain visible after a run ends, but it is not stored on the Worker. A fresh session starts with an empty record, REST history does not rebuild it, and the durable record of runs stays in run history (`client.getAgentRuns(agentId)`).
+
+## Mention routing
+
+A room message turns into agent runs in a few steps:
+
+1. The message content is scanned for `@token` text. The tokens `@here`, `@channel`, `@role:…` and `@group:…` notify members and never invoke an agent.
+2. The remaining tokens are handles. The Worker looks them up among the bots of the same project, case-insensitively, whether the stored handle has a leading `@` or not. The matched bot id is the agent that runs.
+3. There is no per-room agent list for mention routing. If a bot with that handle exists in the project, the mention invokes it in any room. If no bot matches, the message posts normally and nothing runs.
+4. Duplicates run once, even when written with different case or a stray `@`. Several distinct matched agents each run once for the same message, one after another, and each reply is parented to the mentioning message.
+5. One exception: when two or more agents match and System One routing is configured on the Worker, a router picks a single agent for that message and records the decision. If the pick fails, every matched agent runs.
+
+Gates can stop a mention before any run starts: an active human handoff, the room monthly token budget, or the hourly per-room invoke cap. Budget stops announce an `agent_budget_exceeded` event in the room. See [Limits and costs](/docs/learn/limits-and-costs) for the cap settings.
+
+Mention routing covers only runs started from message text. Programmatic `invokeAgent` calls, scheduled runs, and nested agent runs started by the `run_agent` tool target an agent id directly and never parse mentions. Finished runs still surface in `agentStatuses` under their own agent id, including nested ones.
+
 ## One turn at a time per room
 
 Every room-bound turn, REST/SDK `invokeAgent`, `@handle` auto-invoke, agent schedules, runs on the same per-room agent instance, FIFO: the next turn starts when the current one finishes, so two turns never stream into one room at the same time. Concurrent callers wait their turn (queue of 8):

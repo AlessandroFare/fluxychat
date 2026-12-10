@@ -15,6 +15,7 @@ vi.mock("../lib/room-access.js", () => ({
 
 import { RoomDurableObject } from "./room-do.js";
 import { canAccessRoom } from "../lib/room-access.js";
+import { verifyJwtAndGetContext } from "../lib/jwt-request.js";
 
 function createEnv() {
   return {
@@ -158,5 +159,93 @@ describe("RoomDurableObject shared derived state writes", () => {
     expect(res.status).toBe(429);
     expect(await res.json()).toMatchObject({ error: "rate_limit_exceeded", retryAfterSeconds: 7 });
     expect(roomDo.derivedState).toEqual({});
+  });
+});
+
+describe("RoomDurableObject read-only JWT (demo ro claim)", () => {
+  beforeEach(() => {
+    vi.mocked(canAccessRoom).mockReset();
+    vi.mocked(canAccessRoom).mockResolvedValue(true);
+  });
+
+  async function connectWithAuth(auth) {
+    vi.mocked(verifyJwtAndGetContext).mockResolvedValue(auth);
+    const roomDo = new RoomDurableObject({ id: { toString: () => "room_1" } }, createEnv());
+    const sent = [];
+    const ws = {
+      accept() {},
+      close: vi.fn(),
+      send: (data) => sent.push(data),
+    };
+    await roomDo.handleWebSocket(ws, wsRequest());
+    return { roomDo, ws, sent };
+  }
+
+  const readonlyError = JSON.stringify({ type: "error", message: "readonly_connection" });
+
+  it("readOnly token connects as spectator and message/edit/reaction/read frames are rejected", async () => {
+    const { roomDo, ws, sent } = await connectWithAuth({
+      userId: "demo-guest:11111111-2222-3333-4444-555555555555",
+      projectId: "proj_b",
+      roles: ["member"],
+      readOnly: true,
+    });
+
+    const subscribed = sent
+      .map((data) => {
+        try {
+          return JSON.parse(data);
+        } catch {
+          return null;
+        }
+      })
+      .find((frame) => frame?.type === "subscription_succeeded");
+    expect(subscribed).toMatchObject({ readonly: true });
+
+    const frames = [
+      { type: "message", content: "hello" },
+      { type: "edit", messageId: 1, content: "edited" },
+      { type: "reaction", messageId: 1, emoji: "👍" },
+      { type: "read", messageId: 1 },
+    ];
+    for (const frame of frames) {
+      const before = sent.length;
+      await roomDo.onMessage(ws, { data: JSON.stringify(frame) });
+      expect(sent.slice(before)).toContain(readonlyError);
+    }
+  });
+
+  it("ro:true alias token is also a spectator socket", async () => {
+    const { roomDo, ws, sent } = await connectWithAuth({
+      userId: "demo-guest:11111111-2222-3333-4444-555555555555",
+      projectId: "proj_b",
+      roles: ["member"],
+      ro: true,
+    });
+    const before = sent.length;
+    await roomDo.onMessage(ws, { data: JSON.stringify({ type: "message", content: "hello" }) });
+    expect(sent.slice(before)).toContain(readonlyError);
+  });
+
+  it("a plain member token is not marked spectator (no readonly rejection)", async () => {
+    const { roomDo, ws, sent } = await connectWithAuth({
+      userId: "u1",
+      projectId: "proj_b",
+      roles: ["member"],
+    });
+    const subscribed = sent
+      .map((data) => {
+        try {
+          return JSON.parse(data);
+        } catch {
+          return null;
+        }
+      })
+      .find((frame) => frame?.type === "subscription_succeeded");
+    expect(subscribed).toMatchObject({ readonly: false });
+
+    const before = sent.length;
+    await roomDo.onMessage(ws, { data: JSON.stringify({ type: "ping" }) });
+    expect(sent.slice(before)).not.toContain(readonlyError);
   });
 });

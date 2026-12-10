@@ -4,7 +4,9 @@ import { warnIfPointerOnClientEvent } from "./client-event-guard";
 import { mergeDebateSteps, type AgentDebateStep } from "./agent-debate";
 import {
   createFluxyRoomStore,
+  reduceAgentStatuses,
   syncRoomConnectionState,
+  type FluxyAgentStatusEvent,
   type FluxyRoomStore,
   type FluxyToolThreadEvent,
 } from "./room-store";
@@ -37,6 +39,7 @@ import {
   mergeStreamingEditIntoMessages,
 } from "./streaming-edit-batcher";
 import type {
+  FluxyChatAgentRun,
   FluxyChatAttachment,
   FluxyChatClient,
   FluxyChatEvent,
@@ -220,6 +223,45 @@ export function startFluxyRoomSession(
       if (s.toolThreadEvents.some((e) => e.key === entry.key)) return s;
       return { toolThreadEvents: [...s.toolThreadEvents, entry] };
     });
+  };
+
+  // runId -> agentId correlation from run-scoped frames (tool/approval carry
+  // both). `agentRun` frames now carry explicit agentId, which wins; this
+  // map, then the single active agent, then the typing/invoked agent are
+  // the fallback for legacy frames without identity (per-room turns are
+  // serialized, so the single-active step is exact in the common case).
+  const runAgentById = new Map<string, string>();
+
+  const applyAgentStatus = (event: FluxyAgentStatusEvent) => {
+    setState((s) => {
+      const agentStatuses = reduceAgentStatuses(s.agentStatuses, event, Date.now());
+      return agentStatuses === s.agentStatuses ? s : { agentStatuses };
+    });
+  };
+
+  const agentIdForRunId = (runId: string): string | undefined => {
+    const byStatus = Object.entries(getState().agentStatuses).find(
+      ([, st]) => st.runId === runId,
+    )?.[0];
+    return byStatus ?? runAgentById.get(runId);
+  };
+
+  const resolveAgentIdForRun = (
+    run: FluxyChatAgentRun,
+    frameAgentId?: string,
+  ): string | undefined => {
+    // Explicit identity on the frame/run wins; the correlation below is
+    // only a fallback for legacy frames that carry neither.
+    const direct = frameAgentId || run.agentId || run.agent_id || undefined;
+    if (direct) return direct;
+    const byRun = run.id ? agentIdForRunId(run.id) : undefined;
+    if (byRun) return byRun;
+    const s = getState();
+    const active = Object.entries(s.agentStatuses)
+      .filter(([, st]) => st.status === "running" || st.status === "waiting_approval")
+      .map(([id]) => id);
+    if (active.length === 1) return active[0];
+    return s.wsTypingAgentId ?? s.invokeTypingAgentId ?? undefined;
   };
 
   let scheduleMarkLatest: () => void = () => {};
@@ -510,7 +552,23 @@ export function startFluxyRoomSession(
         agentTyping: data.isTyping,
         wsTypingAgentId: data.isTyping ? data.agentId : null,
       });
+      if (data.agentId) {
+        applyAgentStatus(
+          data.isTyping
+            ? { kind: "run_started", agentId: data.agentId }
+            : { kind: "typing_stopped", agentId: data.agentId },
+        );
+      }
     } else if (data.type === "tool_call") {
+      if (data.runId && data.agentId) runAgentById.set(data.runId, data.agentId);
+      if (data.agentId && data.runId) {
+        applyAgentStatus({
+          kind: "tool_call",
+          agentId: data.agentId,
+          runId: data.runId,
+          toolName: data.name,
+        });
+      }
       appendToolThreadEvent({
         key: `${data.runId}:${data.toolCallId}:call`,
         kind: "tool_call",
@@ -523,6 +581,16 @@ export function startFluxyRoomSession(
         nestDepth: Number(data.nestDepth) || 0,
       });
     } else if (data.type === "tool_result") {
+      if (data.runId && data.agentId) runAgentById.set(data.runId, data.agentId);
+      if (data.agentId && data.runId) {
+        applyAgentStatus({
+          kind: "tool_finished",
+          agentId: data.agentId,
+          runId: data.runId,
+          toolName: data.name,
+          failed: false,
+        });
+      }
       let preview: string | null = null;
       try {
         preview =
@@ -542,6 +610,16 @@ export function startFluxyRoomSession(
         nestDepth: Number(data.nestDepth) || 0,
       });
     } else if (data.type === "tool_error") {
+      if (data.runId && data.agentId) runAgentById.set(data.runId, data.agentId);
+      if (data.agentId && data.runId) {
+        applyAgentStatus({
+          kind: "tool_finished",
+          agentId: data.agentId,
+          runId: data.runId,
+          toolName: data.name,
+          failed: true,
+        });
+      }
       appendToolThreadEvent({
         key: `${data.runId}:${data.toolCallId}:error`,
         kind: "tool_error",
@@ -553,8 +631,47 @@ export function startFluxyRoomSession(
         parentToolCallId: data.parentToolCallId ?? null,
         nestDepth: Number(data.nestDepth) || 0,
       });
+    } else if (data.type === "approval_requested" || data.type === "approval_request") {
+      const toolName = data.type === "approval_requested" ? (data.toolName ?? data.name) : data.name;
+      if (data.runId && data.agentId) {
+        runAgentById.set(data.runId, data.agentId);
+        applyAgentStatus({
+          kind: "approval_requested",
+          agentId: data.agentId,
+          runId: data.runId,
+          toolName,
+        });
+      }
+    } else if (data.type === "approval_decision") {
+      const resolvedAgentId = data.agentId || agentIdForRunId(data.runId);
+      if (resolvedAgentId && data.runId) {
+        applyAgentStatus({
+          kind: "approval_decided",
+          agentId: resolvedAgentId,
+          runId: data.runId,
+        });
+      }
     } else if (data.type === "agentRun") {
       setState({ lastAgentRun: data.run });
+      const resolvedAgentId = resolveAgentIdForRun(data.run, data.agentId);
+      if (resolvedAgentId) {
+        const status = String(data.run.status ?? "");
+        const outcome =
+          status === "failed"
+            ? "failed"
+            : status === "interrupted"
+              ? "interrupted"
+              : status === "queued"
+                ? "queued"
+                : "completed";
+        applyAgentStatus({
+          kind: "run_finished",
+          agentId: resolvedAgentId,
+          runId: data.run.id || undefined,
+          outcome,
+        });
+      }
+      if (data.run.id) runAgentById.delete(data.run.id);
     } else if (data.type === "agent_step") {
       const step = data.step as AgentDebateStep;
       setState((s) => ({
@@ -1279,7 +1396,15 @@ export function startFluxyRoomSession(
     }
 
     const run = async () => {
-      setState({ agentTyping: true, invokeTypingAgentId: targetAgentId });
+      setState((s) => ({
+        agentTyping: true,
+        invokeTypingAgentId: targetAgentId,
+        agentStatuses: reduceAgentStatuses(
+          s.agentStatuses,
+          { kind: "run_started", agentId: targetAgentId },
+          Date.now(),
+        ),
+      }));
       try {
         const result = await client.invokeAgentRest(targetAgentId, trimmedRoomId, content, {
           replyTo: invokeOptions?.replyTo,
@@ -1308,8 +1433,19 @@ export function startFluxyRoomSession(
           await loadHistory();
         }
         return result;
+      } catch (err) {
+        applyAgentStatus({ kind: "run_finished", agentId: targetAgentId, outcome: "failed" });
+        throw err;
       } finally {
-        setState({ agentTyping: false, invokeTypingAgentId: null });
+        setState((s) => ({
+          agentTyping: false,
+          invokeTypingAgentId: null,
+          agentStatuses: reduceAgentStatuses(
+            s.agentStatuses,
+            { kind: "typing_stopped", agentId: targetAgentId },
+            Date.now(),
+          ),
+        }));
       }
     };
 

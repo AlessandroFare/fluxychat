@@ -23,6 +23,8 @@ const authTokenSchema = z.object({
   userId: z.string({ error: "userId required" }),
   roles: z.array(z.string()).optional(),
   ttlSeconds: z.coerce.number().finite().optional(),
+  // Optional per-room token scope; the route validates format and project ownership.
+  roomId: z.string().trim().min(1, "roomId invalid").optional(),
 });
 
 export function parseAuthTokenBody(body) {

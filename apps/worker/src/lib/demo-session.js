@@ -1,13 +1,53 @@
 /**
  * Mint a short-lived guest JWT for the public demo room.
- * @param {*} env
- * @param {*} deps
  */
 import { resolveDemoAgent } from "./resolve-demo-agent.js";
 import { ensureDemoRoomSeeded } from "./demo-room-seed.js";
 import { ensureDemoSceneExtras } from "./demo-scene-extras.js";
 
-export async function issueDemoSession(env, deps) {
+const DEMO_DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const DEMO_USER_SEGMENT_RE = /^[A-Za-z0-9_-]{1,128}$/;
+
+/**
+ * A deviceId is an opaque client-generated token (uuid from the dashboard).
+ * Anything outside the allowed charset/length is ignored, never reflected
+ * into the JWT subject.
+ * @param {*} value
+ * @returns {string|null}
+ */
+export function sanitizeDemoDeviceId(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return DEMO_DEVICE_ID_RE.test(trimmed) ? trimmed : null;
+}
+
+/**
+ * Per-device guest identity. The demo room stays shared by every visitor,
+ * but identities do not: each device mints `demo-guest:<deviceId>` so two
+ * devices in the same room are distinct presences (and cannot edit each
+ * other's messages) instead of one shared `demo-guest` user. A missing or
+ * invalid deviceId falls back to a fresh server-random device id.
+ * @param {*} env
+ * @param {*} deviceId
+ * @returns {string|null} null only when the configured base user id is invalid
+ */
+export function resolveDemoUserId(env, deviceId) {
+  const base = String(env.DEMO_USER_ID || "demo-guest").trim();
+  if (!DEMO_USER_SEGMENT_RE.test(base)) return null;
+  const sanitized = sanitizeDemoDeviceId(deviceId);
+  if (sanitized && base.length + 1 + sanitized.length <= 128) {
+    return `${base}:${sanitized}`;
+  }
+  const fallback = `${base}:${crypto.randomUUID()}`;
+  return fallback.length <= 128 ? fallback : base;
+}
+
+/**
+ * @param {*} env
+ * @param {*} deps
+ * @param {{ deviceId?: * }} [options]
+ */
+export async function issueDemoSession(env, deps, options = {}) {
   const {
     resolveProjectId,
     isValidId,
@@ -21,10 +61,11 @@ export async function issueDemoSession(env, deps) {
     return { ok: false, status: 404, body: { enabled: false, error: "demo_not_configured" } };
   }
 
-  const demoUserId = (env.DEMO_USER_ID || "demo-guest").trim();
-  if (!isValidId(demoUserId) || !isValidId(roomId)) {
+  const demoUserId = resolveDemoUserId(env, options?.deviceId);
+  if (!demoUserId || !isValidId(roomId)) {
     return { ok: false, status: 500, body: { error: "demo_misconfigured" } };
   }
+  const readOnly = env.DEMO_READ_ONLY === "true";
 
   const keyRequest = new Request("https://internal/demo", {
     headers: { "X-Fluxy-Api-Key": apiKey },
@@ -83,6 +124,10 @@ export async function issueDemoSession(env, deps) {
     sub: demoUserId,
     tid: demoProjectId,
     roles: ["member"],
+    // Server-enforced read-only: verified into auth.readOnly (jwt-auth.js,
+    // isReadOnlyAuth) and gated on WS frames, message REST writes, agent
+    // invoke/AG-UI and HITL decisions. Absent on writable tokens.
+    ...(readOnly ? { ro: true } : {}),
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + ttlSeconds,
   });
@@ -98,7 +143,7 @@ export async function issueDemoSession(env, deps) {
       userId: demoUserId,
       token,
       expiresIn: ttlSeconds,
-      readOnly: env.DEMO_READ_ONLY === "true",
+      readOnly,
       agentId: demoAgent?.id ?? null,
       agentName: agentDisplayName,
       agentHandle: demoAgent?.handle ?? null,

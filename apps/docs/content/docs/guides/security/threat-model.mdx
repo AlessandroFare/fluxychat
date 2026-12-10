@@ -1,0 +1,109 @@
+---
+title: Threat model (E2EE not claimed)
+description: Layer by layer, who can read room content today. Normal rooms, agent rooms, the server-wrapped envelope, and MCP tokens.
+---
+
+# Threat model
+
+This page states how room content can be read today, layer by layer. It exists so you can answer a security questionnaire without guessing.
+
+The short version: FluxyChat does **not** claim client-side E2EE. [Status and limits](/docs/learn/status-and-limits) keeps E2EE at "Not claimed" for the reasons below. The optional room envelope is real encryption at rest with a server-distributed key. It is not the same thing as keys held only by human endpoints. See [room content keys](/docs/guides/security/room-content-keys) for how to turn the envelope on.
+
+## Layer 1: normal rooms
+
+Default rooms have no envelope.
+
+- TLS protects content in transit between clients and the Worker.
+- Content sits in Cloudflare storage (D1 messages, Durable Object state, R2 attachments) under the platform encryption at rest that Cloudflare applies to your account. There is no customer-managed key for this layer.
+- The Worker reads and writes plaintext content to serve the timeline, search, and reconnect replay.
+- An operator who can read the Worker configuration and secrets, or who controls the Cloudflare account, can read stored content. On a self-hosted deployment that operator is you. On hosted, it is whoever operates the hosted Worker.
+- Room members read the timeline over REST and WebSocket, subject to membership and message visibility (`visibility` / `visibleTo`).
+
+Use this layer when readability by the operator is acceptable and access control plus audit logs are your main controls.
+
+## Layer 2: rooms with agents
+
+An agent turn changes who sees the text.
+
+- `invokeAgent` sends readable text for that turn to the model provider you configured. The prompt, the room context the agent is allowed to read, and tool results go to that provider in plaintext to the model. Terms for retention and training belong to the provider you chose, not to FluxyChat. See [AI data use](/docs/learn/ai-data-use).
+- This holds even on models you run yourself: your model endpoint still receives the prompt.
+- Room operators and named approvers also see the turn while it runs. HITL approval cards, maker-checker prompts, and tool call records are part of the room timeline by design, so approvals stay reviewable.
+- If no provider is configured for a turn, no provider receives that turn. The envelope in Layer 3 does not change this layer: do not put secrets in a room and then mention an agent.
+
+## Layer 3: the room envelope (server-wrapped)
+
+The room envelope is opt-in per room (`e2eEnabled`). The SDK encrypts message content with AES-GCM and a random IV per message, using a 32-byte room key. The Worker generates that key, stores it wrapped in D1 (`e2e_key_ciphertext` plus IV on the rooms row), and unwraps it with the Worker secret `WEBHOOK_SECRET_ENCRYPTION_KEY` when a member fetches it through `GET /rooms/:id/e2e-key`. That endpoint requires a member JWT. Guests on a public room cannot fetch the key.
+
+What the envelope protects:
+
+- D1 and R2 blobs for envelope messages are not stored as raw UTF-8. A casual dump read, a stray log line, or a backup copy taken without the wrapping secret does not hand over readable message text.
+- A member who never fetched the key sees opaque payloads in REST and WebSocket traffic.
+
+What the envelope does not protect:
+
+- Anyone who can read the Worker secrets can unwrap the room key and decrypt. On hosted, treat the operator as a reader. On self-host, that reader is you.
+- Any room member can fetch the unwrapped key from the server. Membership is the gate, so a removed member keeps whatever key material they already fetched.
+- Agent turns from Layer 2 run on readable content. The envelope is not a boundary against the model provider you configured.
+- Plaintext rows stay plaintext. `decryptRoomContent` returns non-envelope input unchanged, and disabling the envelope stops new envelopes without re-encrypting history. Old envelope rows stay ciphertext, and the stored wrapped key is cleared on disable, so keep your own record of a fetched key if you need to read old rows later.
+- It is not MLS and not client-side E2EE, because the server distributes and wraps the key. The [ISO 27001 mapping](/docs/guides/enterprise/iso27001-mapping) lists it under A.8.24 as TLS plus server-wrapped envelopes. That row does not upgrade the claim.
+
+Sell this layer as at-rest envelope encryption with a server-distributed key. Nothing more.
+
+## Layer 4: MCP access
+
+External agents can join a room over MCP instead of a browser client.
+
+- `POST /mcp/rooms/:roomId` requires a valid project JWT. Tools include `read_timeline`, `send_message`, `list_participants`, and `subscribe_events`, scoped to the one room in the URL path.
+- There are no granular OAuth scopes today (no separate read-only and write tokens). Access follows normal JWT and membership rules, with a public room or owner/admin bypass where those apply. A token carrying a `roomId` claim, minted server-side with the project API key, can only reach that one room through MCP tools (room endpoints and project tools alike); tokens without the claim follow normal membership rules on every room they can access. See [Room as MCP server](/docs/guides/room-as-mcp-server) for the full auth and scope rules.
+- Anyone holding a token that passes those checks can read and write as that token allows. Mint a dedicated bot or member user per agent, keep TTL short, and revoke by `jti` when the job ends.
+- Tool calls are written to the MCP identity audit log. Entries keep server and tool names plus outcome hashes, not full argument payloads. See [MCP identity and audit](/docs/guides/enterprise/mcp-identity).
+
+## Who can read what
+
+| Actor | Normal room | Room with agents | Envelope room |
+| --- | --- | --- | --- |
+| Room member | Reads the timeline subject to membership and visibility rules | Also sees approval cards and tool records for turns they run or approve | Fetches the unwrapped room key from `GET /rooms/:id/e2e-key` and decrypts in the client |
+| Operator with Worker secrets | Can read stored plaintext in D1 and Durable Object state | Sets the model provider and the keys it runs with | Can unwrap the room key with `WEBHOOK_SECRET_ENCRYPTION_KEY` and decrypt stored envelopes |
+| Configured LLM provider | Receives nothing until a turn runs | Receives prompt, allowed room context, and tool results in plaintext to the model | Same as the agent column for turns that run in that room |
+| Holder of a valid MCP token | Reads and writes within JWT and membership rules through room MCP tools | Same token rules when a tool call triggers or reads agent output | Reads stored content as returned by the API; envelope rows stay ciphertext unless the reader also holds the room key |
+| Access to D1 or backups | Reads message history directly | Same, plus any run or audit records stored there | Reads ciphertext rows. Without the wrapping secret, the rows alone do not give readable text |
+
+On backups and PITR, keep the two stores separate:
+
+- Room Durable Object PITR covers room kernel state (DO SQL tables and DO KV: schedules, cost ledger, PITR catalog), with current and named snapshots under a 30-day Cloudflare window and hourly alarm checkpoints. See [Room SQL PITR](/docs/guides/enterprise/room-sql-pitr).
+- PITR does not restore D1 `messages` history or R2 attachments. D1 remains the tenant system of record for chat history, so a D1-side restore or export replay is a separate step in an incident.
+- Whoever controls the Cloudflare account controls D1 backups, PITR snapshots, and exports. For envelope rooms, a D1 copy that includes the wrapped key row is readable by anyone who also obtains the Worker secret. A D1 copy without that secret is not readable from the ciphertext alone.
+
+## Recommendations by use case
+
+### Operational war-room
+
+Accept operator readability and design for it. Keep the room as the record: approvals on the timeline, maker-checker for binding actions, and a signed export when the incident closes. The envelope is optional here. It keeps raw text out of casual storage reads, but it is not your boundary against the operator or the model provider.
+
+### Confidential documents
+
+Do not use agent rooms for confidential documents, and do not treat the envelope as a client-side confidential room. Client-side confidential rooms are not available today. Keep the documents in a system built for that job and link or export summaries into the room instead of pasting the source text. If you self-host, the operator reader is you, which changes the decision but not the mechanics.
+
+### Regulated work
+
+Work from the written processor terms, not from this page. The hosted DPA is published in the dashboard, and the always-on plus configured-by-you processors are listed in [Subprocessors and data residency](/docs/guides/enterprise/subprocessors-and-data-residency). There is no BAA: checklists are not attestations, and [Status and limits](/docs/learn/status-and-limits) says the same. Region choices for D1 and R2 are made in your own Cloudflare account on self-host, and the EU jurisdiction option covers Durable Objects only, not D1 or R2.
+
+## Roadmap declared
+
+True client-side E2EE is not shipped. Shipping it would be a key management product, not a flag:
+
+- Keys generated and held on member devices only, with no server copy to unwrap.
+- A join and leave story: how a new member receives the room key, and how the key rotates when a member leaves.
+- A recovery story for lost devices, because a server-side key fetch is exactly what this model removes.
+- A decision on search, presence, and replay for content the server cannot read.
+
+Agents would be excluded from confidential rooms by explicit design if this ever ships, because a server-side agent turn needs readable content. There is no date or promise attached to this section. Roadmap notes about Double Ratchet or MLS elsewhere in the docs are not a shipped feature.
+
+## Related
+
+- [Room content keys](/docs/guides/security/room-content-keys)
+- [AI data use](/docs/learn/ai-data-use)
+- [Room as MCP server](/docs/guides/room-as-mcp-server)
+- [Subprocessors and data residency](/docs/guides/enterprise/subprocessors-and-data-residency)
+- [Room SQL PITR](/docs/guides/enterprise/room-sql-pitr)
+- [Status and limits](/docs/learn/status-and-limits)

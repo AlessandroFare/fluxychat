@@ -13,7 +13,9 @@ import { resolveAgentPolicy } from "@fluxy-chat/config";
 import { maybeAutoCaptureFailedAgentRun } from "../lib/agent-eval.js";
 import { finalizeAgentChatMessage, toFiniteMessageId } from "../lib/agent-runtime.js";
 import { checkRoomAgentBudget, checkRoomHourlyInvokeBudget } from "../lib/agent-budget.js";
+import { checkAgentDisabled, getAgentKillSwitch, setAgentDisabled } from "../lib/agent-kill-switch.js";
 import { internalDoHeaders } from "../lib/room-shard.js";
+import { isReadOnlyAuth } from "../lib/jwt-auth.js";
 
 export async function dispatchAgentsRoutes(request, url, h) {
   const {
@@ -91,6 +93,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
         headers: corsHeaders,
       });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
+    }
     // Audit F-44: agents carry prompts/config/tool URLs — admin-only writes.
     if (!hasAnyRole(auth.roles, ["owner", "admin"])) {
       return json({ error: "forbidden" }, { status: 403, headers: corsHeaders });
@@ -131,6 +136,11 @@ export async function dispatchAgentsRoutes(request, url, h) {
     });
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    }
+    // Copilot turns/schedules mutate (turns invoke the agent DO/LLM):
+    // refuse mutating methods for read-only tokens; GET state/list stay open.
+    if (request.method !== "GET" && isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
     const agentId = copilotMatch[1];
     const action = copilotMatch[2] || "state";
@@ -208,6 +218,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
+    }
     // Audit F-44: admin-only agent creation.
     if (!hasAnyRole(auth.roles, ["owner", "admin"])) {
       return json({ error: "forbidden" }, { status: 403, headers: corsHeaders });
@@ -243,6 +256,60 @@ export async function dispatchAgentsRoutes(request, url, h) {
     return json({ agent: result });
   }
 
+  // Trust OS-lite kill-switch: GET reads the flag (any project member),
+  // PUT sets it (owner/admin, same rule as other agent writes).
+  const killSwitchMatch = url.pathname.match(/^\/agents\/([^/]+)\/kill-switch$/);
+  if (killSwitchMatch && (request.method === "GET" || request.method === "PUT")) {
+    const auth = await verifyJwtAndGetContext(request, env).catch((err) => {
+      if (err instanceof Response) throw err;
+      logError("auth.jwt_verify_failed", err, requestLogCtx);
+      return null;
+    });
+    if (!auth) {
+      return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    }
+    const agentId = decodeURIComponent(killSwitchMatch[1]);
+
+    if (request.method === "GET") {
+      const ks = await getAgentKillSwitch(env, auth.projectId, agentId);
+      if (!ks) return json({ error: "agent not found" }, { status: 404 });
+      return json({ ok: true, ...ks });
+    }
+
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
+    }
+    if (!hasAnyRole(auth.roles, ["owner", "admin"])) {
+      return json({ error: "forbidden" }, { status: 403, headers: corsHeaders });
+    }
+    const body = await request.json().catch(() => null);
+    if (typeof body?.disabled !== "boolean") {
+      return json({ error: "disabled must be a boolean" }, { status: 400 });
+    }
+    const existing = await getAgentKillSwitch(env, auth.projectId, agentId);
+    if (!existing) return json({ error: "agent not found" }, { status: 404 });
+    let saved;
+    try {
+      saved = await setAgentDisabled(env, auth.projectId, agentId, body.disabled);
+    } catch (err) {
+      logError("agent.kill_switch_failed", err, requestLogCtx);
+      return json({ error: "kill_switch_unavailable" }, { status: 503, headers: corsHeaders });
+    }
+    if (saved.updated === 0) return json({ error: "agent not found" }, { status: 404 });
+    ctx.waitUntil(
+      writeAuditEvent(env, {
+        projectId: auth.projectId,
+        action: "agent.kill_switch",
+        actorUserId: auth.userId,
+        targetType: "agent",
+        targetId: agentId,
+        traceId,
+        metadata: { disabled: saved.disabled },
+      }).catch(() => {}),
+    );
+    return json({ ok: true, agentId, disabled: saved.disabled });
+  }
+
   if (
     url.pathname.startsWith("/agents/") &&
     !url.pathname.endsWith("/invoke") &&
@@ -261,6 +328,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
     const body = await request.json().catch(() => null);
     if (!agentId || !body) {
       return json({ error: "agent id and body required" }, { status: 400 });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403, headers: corsHeaders });
     }
     // Audit F-44: admin-only agent updates.
     if (!hasAnyRole(auth.roles, ["owner", "admin"])) {
@@ -331,6 +401,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
     }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     if (!hasAnyRole(auth.roles, ["owner", "admin"])) {
       return json({ error: "forbidden" }, { status: 403 });
     }
@@ -366,6 +439,11 @@ export async function dispatchAgentsRoutes(request, url, h) {
       return null;
     });
     if (!auth) return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    // Steering injects caller content into a running agent run — an
+    // invoke-adjacent write, refused for read-only tokens like /invoke.
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const roomId = decodeURIComponent(steerMatch[1]);
     const body = await request.json().catch(() => ({}));
     const out = await injectRoomAgentSteer(env, {
@@ -393,6 +471,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
       return null;
     });
     if (!auth) return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
+    }
     const roomId = decodeURIComponent(stopMatch[1]);
     const out = await requestRoomAgentStop(env, {
       projectId: auth.projectId,
@@ -422,6 +503,11 @@ export async function dispatchAgentsRoutes(request, url, h) {
     });
     if (!auth) {
       return new Response("Unauthorized", { status: 401, headers: corsHeaders });
+    }
+    // Read-only JWT: refuse before body parsing, quota, kill-switch, the
+    // agent DO and any LLM call (a demo `ro` guest must not spend tokens).
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
     const parts = url.pathname.split("/");
     const agentId = parts[2];
@@ -474,6 +560,22 @@ export async function dispatchAgentsRoutes(request, url, h) {
         maybeAutoCaptureFailedAgentRun(env, { projectId: auth.projectId, runId }).catch(() => {}),
       );
       return json({ error: "agent not found" }, { status: 404 });
+    }
+
+    // Trust OS-lite kill-switch: a disabled agent is refused before quota,
+    // rate limit, the agent DO and any LLM call.
+    const killSwitch = await checkAgentDisabled(env, auth.projectId, agentId);
+    if (killSwitch.disabled) {
+      logInfo("agent.invoke_blocked_disabled", {
+        ...requestLogCtx,
+        projectId: auth.projectId,
+        agentId,
+        roomId: body.roomId,
+      });
+      return json(
+        { error: "agent_disabled", reason: "agent_disabled", agentId },
+        { status: 403 },
+      );
     }
 
     const agentPolicy = resolveAgentPolicy(getFluxyConfig(), agentId);
@@ -840,6 +942,9 @@ export async function dispatchAgentsRoutes(request, url, h) {
         status: 401,
         headers: corsHeaders,
       });
+    }
+    if (isReadOnlyAuth(auth)) {
+      return json({ error: "readonly_connection" }, { status: 403 });
     }
     const { projectId: authProjectId } = auth;
     const parts = url.pathname.split("/");

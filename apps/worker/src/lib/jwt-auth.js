@@ -217,11 +217,25 @@ export async function verifyJwtAndGetContext(request, env, opts = {}) {
   return authContextFromPayload(payloadJson, userId, projectId, roles);
 }
 
+/**
+ * True for a verified auth context (or raw JWT payload) carrying the
+ * read-only claim. `ro` is the minted spelling (demo-session.js);
+ * `readOnly` is accepted as an alias so either form enforces identically.
+ * Routes gate writes with this + `{ error: "readonly_connection" }` 403.
+ * @param {*} auth
+ * @returns {boolean}
+ */
+export function isReadOnlyAuth(auth) {
+  return auth?.readOnly === true || auth?.ro === true;
+}
+
 function authContextFromPayload(payloadJson, userId, projectId, roles) {
+  const readOnly = isReadOnlyAuth(payloadJson);
   return {
     userId,
     projectId,
     roles,
+    ...(readOnly ? { readOnly: true } : {}),
     ...(payloadJson.roomId ? { roomId: payloadJson.roomId } : {}),
     ...(payloadJson.shareSafe === true ? { shareSafe: true } : {}),
   };

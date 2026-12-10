@@ -766,12 +766,17 @@ export async function dispatchPublicRoutes(request, url, h) {
     }
 
     let turnstileToken;
+    let deviceId;
     if (request.method === "POST") {
       const body = await request.json().catch(() => null);
       turnstileToken =
         body && typeof body.turnstileToken === "string"
           ? body.turnstileToken
           : undefined;
+      deviceId =
+        body && typeof body.deviceId === "string" ? body.deviceId : undefined;
+    } else {
+      deviceId = url.searchParams.get("deviceId") ?? undefined;
     }
 
     const guard = await guardDemoSessionRequest(env, request, { turnstileToken });
@@ -786,11 +791,15 @@ export async function dispatchPublicRoutes(request, url, h) {
       });
     }
 
-    const issued = await issueDemoSession(env, {
-      resolveProjectId,
-      isValidId,
-      signJwtHs256,
-    });
+    const issued = await issueDemoSession(
+      env,
+      {
+        resolveProjectId,
+        isValidId,
+        signJwtHs256,
+      },
+      { deviceId },
+    );
     if (!issued.ok) {
       return json(issued.body, { status: issued.status });
     }
@@ -1041,6 +1050,26 @@ export async function dispatchPublicRoutes(request, url, h) {
         { status: 400 }
       );
     }
+    // Optional per-room scope. This handler already requires a secret (fc_)
+    // API key above, so publishable/guest callers can never reach this branch.
+    let mintedRoomId = null;
+    if (parsed.roomId !== undefined) {
+      if (!isValidId(parsed.roomId)) {
+        return json(
+          { error: "roomId invalid: must be 1-128 chars, alphanumeric with _ -" },
+          { status: 400 },
+        );
+      }
+      const roomRow = await env.DB.prepare(
+        "SELECT id FROM rooms WHERE id = ? AND project_id = ?"
+      )
+        .bind(parsed.roomId, resolvedProjectId)
+        .first();
+      if (!roomRow?.id) {
+        return json({ error: "room_not_found" }, { status: 404 });
+      }
+      mintedRoomId = parsed.roomId;
+    }
     // Audit fix M-5: cap to non-elevated roles on the public token-mint path,
     // UNLESS the caller is the platform operator (trusted server-side bootstrap key).
     const capForTenant = isPlatformOperatorProject(resolvedProjectId, env) ? false : true;
@@ -1059,6 +1088,7 @@ export async function dispatchPublicRoutes(request, url, h) {
       sub: parsed.userId,
       tid: resolvedProjectId,
       roles,
+      ...(mintedRoomId ? { roomId: mintedRoomId } : {}),
       jti: crypto.randomUUID(),
       iat: Math.floor(Date.now() / 1000),
       exp: Math.floor(Date.now() / 1000) + ttlSeconds,
@@ -1066,7 +1096,12 @@ export async function dispatchPublicRoutes(request, url, h) {
     const base = {
       token,
       expiresIn: ttlSeconds,
-      claims: { sub: parsed.userId, tid: resolvedProjectId, roles },
+      claims: {
+        sub: parsed.userId,
+        tid: resolvedProjectId,
+        roles,
+        ...(mintedRoomId ? { roomId: mintedRoomId } : {}),
+      },
     };
     if (!isSignin) {
       return json(base);    }

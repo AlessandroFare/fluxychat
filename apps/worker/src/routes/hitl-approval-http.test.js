@@ -80,10 +80,10 @@ function createDb(row) {
   };
 }
 
-function deps(db, { userId = "user_bob", roles = ["admin"] } = {}) {
+function deps(db, { userId = "user_bob", roles = ["admin"], authExtra = {} } = {}) {
   return createAuthMatrixDeps({
     db,
-    verifyJwt: async () => ({ userId, projectId: "p1", roles }),
+    verifyJwt: async () => ({ userId, projectId: "p1", roles, ...authExtra }),
   });
 }
 
@@ -135,6 +135,58 @@ describe("hitl approval decision routes", () => {
     expect((await res.json()).error).toBe("already_approved");
     expect(db.row.decided_by).toBe("user_bob");
     expect(db.calls.some((c) => c.sql.includes("decision_note = ?"))).toBe(true);
+  });
+
+  it("403s readonly_connection for a read-only current approver, without writing", async () => {
+    const db = createDb(makeApproval());
+    const res = await post(deps(db, { authExtra: { readOnly: true } }), { decision: "approve" });
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("readonly_connection");
+    expect(db.row.status).toBe("pending");
+    expect(db.row.decided_by).toBeNull();
+    expect(db.calls.some((c) => c.sql.includes("decision_note = ?"))).toBe(false);
+  });
+
+  it("403s readonly_connection on POST /approvals/require without creating a request", async () => {
+    const db = createDb(makeApproval());
+    const url = "http://127.0.0.1:8787/approvals/require";
+    const res = await dispatchHitlApprovalRoutes(
+      new Request(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ toolName: "refund_order" }),
+      }),
+      new URL(url),
+      deps(db, { authExtra: { readOnly: true } }),
+    );
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("readonly_connection");
+    expect(db.row.status).toBe("pending");
+  });
+
+  it("403s readonly_connection on slack-user-map PUT and DELETE", async () => {
+    const db = createDb(makeApproval());
+    const putRes = await dispatchHitlApprovalRoutes(
+      new Request("http://127.0.0.1:8787/api/hitl/slack-user-map", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slackUserId: "U123", fluxyUserId: "user_bob" }),
+      }),
+      new URL("http://127.0.0.1:8787/api/hitl/slack-user-map"),
+      deps(db, { authExtra: { readOnly: true } }),
+    );
+    expect(putRes.status).toBe(403);
+    expect((await putRes.json()).error).toBe("readonly_connection");
+
+    const delRes = await dispatchHitlApprovalRoutes(
+      new Request("http://127.0.0.1:8787/api/hitl/slack-user-map?slackUserId=U123", {
+        method: "DELETE",
+      }),
+      new URL("http://127.0.0.1:8787/api/hitl/slack-user-map?slackUserId=U123"),
+      deps(db, { authExtra: { ro: true } }),
+    );
+    expect(delRes.status).toBe(403);
+    expect((await delRes.json()).error).toBe("readonly_connection");
   });
 
   it("403s when the caller is not the current approver", async () => {

@@ -89,6 +89,7 @@ export function useChat(options: UseChatOptions) {
       snapshot.value.messages.filter((m) => m.deliveryStatus === "failed"),
     ),
     roomReactions: computed(() => snapshot.value.roomReactions),
+    agentStatuses: computed(() => snapshot.value.agentStatuses),
     sendMessage: (...args: Parameters<FluxyRoomStoreState["sendMessage"]>) =>
       snapshot.value.sendMessage(...args),
     setTyping: (...args: Parameters<FluxyRoomStoreState["setTyping"]>) =>

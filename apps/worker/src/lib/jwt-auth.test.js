@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   base64urlEncode,
+  isReadOnlyAuth,
   verifyJwtAndGetContext,
 } from "./jwt-auth.js";
 
@@ -42,6 +43,17 @@ function mockEnvWithSecret(secretOrNull) {
     },
   };
 }
+
+describe("isReadOnlyAuth", () => {
+  it("true for ro/readOnly claims, false otherwise (null-safe)", () => {
+    expect(isReadOnlyAuth({ ro: true })).toBe(true);
+    expect(isReadOnlyAuth({ readOnly: true })).toBe(true);
+    expect(isReadOnlyAuth({ roles: ["member"] })).toBe(false);
+    expect(isReadOnlyAuth({ ro: false, readOnly: false })).toBe(false);
+    expect(isReadOnlyAuth(null)).toBe(false);
+    expect(isReadOnlyAuth(undefined)).toBe(false);
+  });
+});
 
 describe("verifyJwtAndGetContext", () => {
   it("rejects malformed project id without treating as enumeration success", async () => {
@@ -125,6 +137,30 @@ describe("verifyJwtAndGetContext", () => {
       projectId: "proj_known",
       roles: ["owner"],
     });
+  });
+
+  it("surfaces the demo ro claim as readOnly and accepts a namespaced demo-guest sub", async () => {
+    const token = await signHs256Jwt(
+      {
+        sub: "demo-guest:11111111-2222-3333-4444-555555555555",
+        tid: "proj_known",
+        roles: ["member"],
+        ro: true,
+        jti: "jti_ro",
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      },
+      "real-secret"
+    );
+    const request = new Request("https://fluxy.local/ws/room/r1", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    const auth = await verifyJwtAndGetContext(
+      request,
+      mockEnvWithSecret("real-secret")
+    );
+    expect(auth.userId).toBe("demo-guest:11111111-2222-3333-4444-555555555555");
+    expect(auth.readOnly).toBe(true);
   });
 
   it("caches the project secrets row per isolate for a short TTL", async () => {

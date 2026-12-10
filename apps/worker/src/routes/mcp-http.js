@@ -1,6 +1,6 @@
 import { pickRouteDeps } from "./route-http-deps.js";
 import { handleMcpRequest } from "../lib/mcp-server.js";
-import { handleMcpRoomRequest } from "../lib/mcp-room-server.js";
+import { assertMcpRoomTokenScope, handleMcpRoomRequest } from "../lib/mcp-room-server.js";
 import { canAccessRoom } from "../lib/room-access.js";
 import { mergeCorsHeadersOntoResponse } from "../lib/http-cors.js";
 import { getRoomStubForProject } from "../lib/room-shard.js";
@@ -158,6 +158,17 @@ export async function dispatchMcpRoutes(request, url, h) {
     const roomId = decodeURIComponent(roomEventsMatch[1]);
     if (!isValidId(roomId)) {
       return json({ error: "invalid room id" }, { status: 400, headers: corsHeaders });
+    }
+    const scope = assertMcpRoomTokenScope(auth, roomId);
+    if (!scope.ok) {
+      return json(
+        {
+          jsonrpc: "2.0",
+          error: { code: -32003, message: scope.error },
+          id: null,
+        },
+        { status: scope.status || 403, headers: corsHeaders },
+      );
     }
     const acceptHeader = request.headers.get("Accept") || "";
     if (!acceptHeader.includes("text/event-stream") && !acceptHeader.includes("*/*")) {

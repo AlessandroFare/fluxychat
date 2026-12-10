@@ -45,9 +45,28 @@ export async function ensureDemoSceneExtras(env, { projectId, roomId, agentId, g
   try {
     const { createD1ApprovalStore } = await import("./hitl-approval-d1.js");
     const store = createD1ApprovalStore(env);
+    // Per-guest scene: the pending refund is keyed to this device's guest
+    // sub (its current approver), not room-wide. The same device re-minting
+    // while its refund is still pending creates nothing; a different device
+    // gets its own pending refund; once this device's refund is decided or
+    // expired, the next mint replenishes it. Requester stays the agent, so
+    // maker-checker lets the guest approver decide it.
+    // Race: two concurrent mints for the same device can both pass the
+    // check below; migration 0267's partial unique index
+    // (project, room, approver, tool WHERE pending) makes the losing
+    // INSERT throw, which the catch below swallows — one pending remains.
+    const approverId = guestUserId || "demo-guest";
     const pending = await store.getPendingForRoom(projectId, roomId);
-    const hasRefund = Array.isArray(pending) && pending.some((row) => row.toolName === "refund_order");
-    if (!hasRefund) {
+    const hasMine =
+      Array.isArray(pending) &&
+      pending.some(
+        (row) =>
+          row.toolName === "refund_order" &&
+          (row.currentApproverId === approverId ||
+            (Array.isArray(row.approvalChainSnapshot?.steps) &&
+              row.approvalChainSnapshot.steps.some((step) => step.approverId === approverId))),
+      );
+    if (!hasMine) {
       await store.create({
         projectId,
         roomId,
@@ -56,7 +75,7 @@ export async function ensureDemoSceneExtras(env, { projectId, roomId, agentId, g
         userId: agentId || "fluxybot",
         agentId: agentId || null,
         approvalChainSnapshot: {
-          steps: [{ approverId: guestUserId || "demo-guest" }],
+          steps: [{ approverId }],
           defaultTimeoutSeconds: 3600,
         },
       });

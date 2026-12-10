@@ -23,6 +23,7 @@ const SDK_INBOUND_EVENT_TYPES = [
   "tool_call",
   "tool_result",
   "tool_error",
+  "approval_requested",
   "agentRun",
   "presence",
   "cache_snapshot",

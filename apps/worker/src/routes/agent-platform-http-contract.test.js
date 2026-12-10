@@ -8,14 +8,30 @@ const memberJwt = async () => ({
   roles: ["member"],
 });
 
-function platformDb() {
+function platformDb(calls = []) {
   return {
     prepare(sql) {
       const text = String(sql);
       return {
-        bind() {
+        bind(...params) {
+          calls.push({ sql: text, params });
           return {
             first: async () => {
+              if (text.includes("FROM agent_platform_versions") && params[2] !== undefined) {
+                return params[2] === "v1"
+                  ? {
+                      id: "ver_1",
+                      agent_id: "agent_abc",
+                      version: "v1",
+                      commit_hash: "deadbeef",
+                      message: "first",
+                      author: "u1",
+                      config_json: JSON.stringify({ model: "m1", tone: "brief" }),
+                      parent_version: null,
+                      created_at: "2026-10-10T00:00:00.000Z",
+                    }
+                  : null;
+              }
               if (text.includes("FROM agent_platform_ab_tests")) {
                 return {
                   id: "ab_1",
@@ -118,8 +134,8 @@ function platformDb() {
   };
 }
 
-function deps() {
-  const db = platformDb();
+function deps(calls) {
+  const db = platformDb(calls ?? []);
   return createAuthMatrixDeps({
     db,
     verifyJwt: memberJwt,
@@ -180,6 +196,48 @@ describe("agent platform HTTP", () => {
     const body = await res.json();
     expect(body.tests[0].id).toBe("ab_1");
     expect(body.tests[0].results).toHaveLength(2);
+  });
+
+  it("POST versions/:version/activate restores the committed config and records a deploy", async () => {
+    const calls = [];
+    const req = unauthorizedRequest("/agents/platform/agents/agent_abc/versions/v1/activate", {
+      method: "POST",
+      body: {},
+    });
+    const res = await dispatchAgentPlatformRoutes(req, new URL(req.url), deps(calls));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.version.version).toBe("v1");
+    expect(body.version.commitHash).toBe("deadbeef");
+    expect(body.deploy.stage).toBe("production");
+    expect(body.deploy.status).toBe("active");
+    expect(body.agent.config).toEqual({ model: "m1", tone: "brief" });
+
+    const configUpdate = calls.find((c) => c.sql.includes("UPDATE agent_platform_configs SET config_json"));
+    expect(configUpdate.params[0]).toBe(JSON.stringify({ model: "m1", tone: "brief" }));
+    expect(configUpdate.params[1]).toBe("production");
+    const deployInsert = calls.find((c) => c.sql.includes("INSERT INTO agent_platform_deploys"));
+    expect(deployInsert.params[3]).toBe("production");
+    expect(deployInsert.params[4]).toBe("v1");
+  });
+
+  it("POST versions/:version/activate on an unknown version is 404 version_not_found", async () => {
+    const req = unauthorizedRequest("/agents/platform/agents/agent_abc/versions/v9/activate", {
+      method: "POST",
+      body: {},
+    });
+    const res = await dispatchAgentPlatformRoutes(req, new URL(req.url), deps());
+    expect(res.status).toBe(404);
+    expect((await res.json()).error).toBe("version_not_found");
+  });
+
+  it("POST versions/:version/activate without JWT is 401", async () => {
+    const req = unauthorizedRequest("/agents/platform/agents/agent_abc/versions/v1/activate", {
+      method: "POST",
+      body: {},
+    });
+    const res = await dispatchAgentPlatformRoutes(req, new URL(req.url), createAuthMatrixDeps());
+    expect(res.status).toBe(401);
   });
 
   it("POST /agents/platform/ab-tests/:id/run bumps a variant", async () => {
