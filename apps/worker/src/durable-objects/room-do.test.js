@@ -1685,3 +1685,43 @@ describe("RoomDurableObject confidential send gate", () => {
     expect(errorFrames(sender)).toHaveLength(0);
   });
 });
+
+describe("RoomDurableObject project blocklist enforcement", () => {
+  function blocklistEnv(listedUserId) {
+    return {
+      DB: {
+        prepare(sql) {
+          return {
+            bind() {
+              return {
+                run: async () => ({ meta: { last_row_id: 99 } }),
+                first: async () => null,
+                all: async () =>
+                  sql.includes("project_blocklists")
+                    ? { results: [{ entries_json: JSON.stringify([listedUserId]) }] }
+                    : { results: [] },
+              };
+            },
+          };
+        },
+      },
+    };
+  }
+
+  it("checkModeration reports banned for a blocklisted user (send paths read this)", async () => {
+    const { roomDo } = createRoomDo(blocklistEnv("user_blocked"));
+    roomDo.moderationCache.clear();
+    expect(await roomDo.checkModeration(roomId, "user_blocked")).toMatchObject({
+      banned: true,
+    });
+  });
+
+  it("checkModeration leaves non-listed users unchanged", async () => {
+    const { roomDo } = createRoomDo(blocklistEnv("user_blocked"));
+    roomDo.moderationCache.clear();
+    expect(await roomDo.checkModeration(roomId, "user_ok")).toMatchObject({
+      banned: false,
+      muted: false,
+    });
+  });
+});

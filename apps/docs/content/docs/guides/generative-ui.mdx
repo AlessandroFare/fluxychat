@@ -72,9 +72,19 @@ class FluxyAgent extends HttpAgent {
     this.roomId = roomId;
     this.targetAgentId = targetAgentId;
   }
+  // The CopilotKit runtime clones the agent per request, and @ag-ui/client
+  // clone() copies only its own known fields: subclass fields would be lost
+  // and run() below would inject undefined routing values. Restore them here.
+  override clone(): FluxyAgent {
+    const copy = super.clone() as FluxyAgent;
+    copy.roomId = this.roomId;
+    copy.targetAgentId = this.targetAgentId;
+    return copy;
+  }
   run(input: Parameters<HttpAgent["run"]>[0]) {
     return super.run({
       ...input,
+      threadId: this.roomId,
       forwardedProps: { ...input.forwardedProps, roomId: this.roomId, agentId: this.targetAgentId },
     });
   }

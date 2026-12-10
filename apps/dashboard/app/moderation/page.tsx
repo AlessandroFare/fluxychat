@@ -51,6 +51,20 @@ interface ReviewHistoryItem extends QueueEvent {
   reviewNotes?: string;
 }
 
+interface ProjectBlocklist {
+  id: string;
+  name: string;
+  entries: string[];
+  entryCount: number;
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+function parseBlocklistEntriesText(text: string): string[] {
+  return text.split(/[\s,;]+/).filter(Boolean);
+}
+
 function formatDurationWords(totalSeconds: number): string {
   if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return `${totalSeconds} seconds`;
   if (totalSeconds < 60) return `${totalSeconds} seconds`;
@@ -85,6 +99,14 @@ export default function ModerationPage() {
   const [pendingBulk, setPendingBulk] = useState<{ action: string; overrideAction?: string; label: string } | null>(null);
   const [pendingEscalation, setPendingEscalation] = useState<"mute" | "ban" | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
+  const [blocklists, setBlocklists] = useState<ProjectBlocklist[]>([]);
+  const [blName, setBlName] = useState("");
+  const [blEntriesText, setBlEntriesText] = useState("");
+  const [blImportText, setBlImportText] = useState("");
+  const [editingBlId, setEditingBlId] = useState<string | null>(null);
+  const [blEditText, setBlEditText] = useState("");
+  const [pendingBlDelete, setPendingBlDelete] = useState<ProjectBlocklist | null>(null);
+  const [blBusy, setBlBusy] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!token) {
@@ -170,6 +192,134 @@ export default function ModerationPage() {
       setNotice(`${kind === "mute" ? "Muted" : "Banned"} @${muteUserId.trim()}.`);
     } catch (err: unknown) {
       setError(messageFromUnknown(err, `${kind} failed`));
+    }
+  }
+
+  const loadBlocklists = useCallback(async () => {
+    const jwt = adminJwt.trim();
+    if (!jwt) return;
+    try {
+      const json = await fetchWorkerJson<{ blocklists?: ProjectBlocklist[] }>(`${WORKER_URL}/admin/project-blocklists`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      setBlocklists(json.blocklists ?? []);
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to load project blocklists"));
+    }
+  }, [adminJwt]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader fetches async; state updates arrive from the worker response
+    if (adminJwt.trim()) void loadBlocklists();
+  }, [adminJwt, loadBlocklists]);
+
+  async function createBlocklist() {
+    const jwt = adminJwt.trim();
+    if (!jwt || !blName.trim()) return;
+    setBlBusy(true);
+    try {
+      setError(null);
+      await fetchWorkerJson(`${WORKER_URL}/admin/project-blocklists`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ name: blName.trim(), entries: parseBlocklistEntriesText(blEntriesText) }),
+      });
+      setBlName("");
+      setBlEntriesText("");
+      setNotice(`Created blocklist "${blName.trim()}".`);
+      await loadBlocklists();
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to create blocklist"));
+    } finally {
+      setBlBusy(false);
+    }
+  }
+
+  async function updateBlocklist(bl: ProjectBlocklist, patch: { entries?: string[]; isActive?: boolean }) {
+    const jwt = adminJwt.trim();
+    if (!jwt) return;
+    setBlBusy(true);
+    try {
+      setError(null);
+      await fetchWorkerJson(`${WORKER_URL}/admin/project-blocklists/${bl.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify(patch),
+      });
+      setNotice(`Updated blocklist "${bl.name}".`);
+      await loadBlocklists();
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to update blocklist"));
+    } finally {
+      setBlBusy(false);
+    }
+  }
+
+  async function deleteBlocklist(bl: ProjectBlocklist) {
+    const jwt = adminJwt.trim();
+    if (!jwt) return;
+    setBlBusy(true);
+    try {
+      setError(null);
+      await fetchWorkerJson(`${WORKER_URL}/admin/project-blocklists/${bl.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      setNotice(`Deleted blocklist "${bl.name}".`);
+      await loadBlocklists();
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to delete blocklist"));
+    } finally {
+      setBlBusy(false);
+    }
+  }
+
+  async function exportBlocklist(bl: ProjectBlocklist) {
+    const jwt = adminJwt.trim();
+    if (!jwt) return;
+    try {
+      setError(null);
+      const payload = await fetchWorkerJson<unknown>(`${WORKER_URL}/admin/project-blocklists/${bl.id}/export`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${bl.name.replace(/[^\w.-]+/g, "-")}.json`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice(`Exported blocklist "${bl.name}".`);
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to export blocklist"));
+    }
+  }
+
+  async function importBlocklist() {
+    const jwt = adminJwt.trim();
+    if (!jwt) return;
+    let payload: unknown;
+    try {
+      payload = JSON.parse(blImportText);
+    } catch {
+      setError("Import text is not valid JSON. Paste a fluxychat-blocklist/v1 export.");
+      return;
+    }
+    setBlBusy(true);
+    try {
+      setError(null);
+      const result = await fetchWorkerJson<{ created?: boolean }>(`${WORKER_URL}/admin/project-blocklists/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+        body: JSON.stringify(payload),
+      });
+      setBlImportText("");
+      setNotice(result.created ? "Imported blocklist as a new list." : "Import updated the existing list with the same name.");
+      await loadBlocklists();
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to import blocklist"));
+    } finally {
+      setBlBusy(false);
     }
   }
 
@@ -350,6 +500,113 @@ export default function ModerationPage() {
         </p>
       </Section>
 
+      <Section
+        title="Project blocklists"
+        className="mt-8"
+        description="Human-curated, shareable lists for this project. While a list is active, listed users cannot join its rooms or send messages. Inactive or empty lists change nothing, existing messages stay untouched, and removal is manual by an admin (no automatic unban)."
+      >
+        {!adminJwt.trim() ? (
+          <p className="text-sm text-muted-foreground">Select an admin session from Projects or Onboarding to manage blocklists.</p>
+        ) : blocklists.length === 0 ? (
+          <EmptyState
+            compact
+            icon={Shield}
+            title="No project blocklists"
+            description="Create a named list of user IDs, or import a fluxychat-blocklist/v1 JSON export below."
+          />
+        ) : (
+          <div className="space-y-3">
+            {blocklists.map((bl) => (
+              <div key={bl.id} className="rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium text-sm">{bl.name}</span>
+                  <Badge variant={bl.isActive ? "secondary" : "outline"}>{bl.isActive ? "Active" : "Inactive"}</Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {bl.entryCount} entr{bl.entryCount === 1 ? "y" : "ies"}
+                  </span>
+                </div>
+                {bl.entries.length > 0 ? (
+                  <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{bl.entries.join(", ")}</p>
+                ) : null}
+                {editingBlId === bl.id ? (
+                  <div className="mt-3 space-y-2">
+                    <Textarea
+                      value={blEditText}
+                      onChange={(e) => setBlEditText(e.target.value)}
+                      placeholder="One user ID per line (or comma separated)"
+                      className="min-h-[80px]"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" disabled={blBusy} onClick={() => void updateBlocklist(bl, { entries: parseBlocklistEntriesText(blEditText) })}>
+                        Save entries
+                      </Button>
+                      <Button size="sm" variant="neutral" onClick={() => setEditingBlId(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" disabled={blBusy} onClick={() => void updateBlocklist(bl, { isActive: !bl.isActive })}>
+                    {bl.isActive ? "Deactivate" : "Activate"}
+                  </Button>
+                  <Button size="sm" variant="neutral" onClick={() => void exportBlocklist(bl)}>
+                    Export JSON
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="neutral"
+                    onClick={() => {
+                      setEditingBlId(editingBlId === bl.id ? null : bl.id);
+                      setBlEditText(bl.entries.join("\n"));
+                    }}
+                  >
+                    Edit entries
+                  </Button>
+                  <Button size="sm" variant="destructive" disabled={blBusy} onClick={() => setPendingBlDelete(bl)}>
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-6 grid gap-3">
+          <p className="text-sm font-medium">Create blocklist</p>
+          <Input value={blName} onChange={(e) => setBlName(e.target.value)} placeholder="List name" />
+          <Textarea
+            value={blEntriesText}
+            onChange={(e) => setBlEntriesText(e.target.value)}
+            placeholder="User IDs, one per line (or comma separated)"
+            className="min-h-[80px]"
+          />
+          <div>
+            <Button disabled={!adminJwt.trim() || !blName.trim() || blBusy} onClick={() => void createBlocklist()}>
+              Create blocklist
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-6 grid gap-3">
+          <p className="text-sm font-medium">Import blocklist</p>
+          <Textarea
+            value={blImportText}
+            onChange={(e) => setBlImportText(e.target.value)}
+            placeholder="Paste a fluxychat-blocklist/v1 JSON export"
+            className="min-h-[100px] font-mono text-xs"
+          />
+          <div>
+            <Button variant="outline" disabled={!adminJwt.trim() || !blImportText.trim() || blBusy} onClick={() => void importBlocklist()}>
+              Import blocklist
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Importing a file with a name that already exists updates that list in place. URL subscriptions are not supported; import and export are manual.
+          </p>
+        </div>
+      </Section>
+
       <Section title="Review history" className="mt-8" description="Recent moderator actions logged server-side.">
         {history.length === 0 ? (
           <p className="text-sm text-muted-foreground">No reviewed items yet.</p>
@@ -410,6 +667,16 @@ export default function ModerationPage() {
         confirmLabel={pendingEscalation === "ban" ? "Ban user" : "Mute user"}
         variant={pendingEscalation === "ban" ? "destructive" : "default"}
         onConfirm={() => { if (pendingEscalation) void escalateMuteBan(pendingEscalation); }}
+      />
+
+      <ConfirmDialog
+        open={pendingBlDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingBlDelete(null); }}
+        title={pendingBlDelete ? `Delete blocklist ${pendingBlDelete.name}?` : "Delete blocklist?"}
+        description="Users on this list will no longer be blocked by it. This cannot be undone."
+        confirmLabel="Delete blocklist"
+        variant="destructive"
+        onConfirm={() => { if (pendingBlDelete) void deleteBlocklist(pendingBlDelete); }}
       />
     </ConsoleShell>
   );

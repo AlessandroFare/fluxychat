@@ -83,6 +83,11 @@
       "import": "./dist/confidential-crypto.js",
       "default": "./dist/confidential-crypto.js"
     },
+    "./confidential-subtle-fallback": {
+      "types": "./dist/confidential-subtle-fallback.d.ts",
+      "import": "./dist/confidential-subtle-fallback.js",
+      "default": "./dist/confidential-subtle-fallback.js"
+    },
     "./confidential-room": {
       "types": "./dist/confidential-room.d.ts",
       "import": "./dist/confidential-room.js",
@@ -409,6 +414,9 @@
   },
   "dependencies": {
     "@fluxy-chat/protocol": "workspace:*",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.0",
+    "@noble/hashes": "^2.5.0",
     "yjs": "^13.6.31",
     "zustand": "^5.0.14"
   }

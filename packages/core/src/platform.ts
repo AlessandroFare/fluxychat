@@ -27,6 +27,12 @@ export interface FluxyPlatformCrypto {
   randomValues?(array: Uint8Array): Uint8Array;
   /** AES-GCM for room E2E content. Hermes has none without a native polyfill. */
   subtle?: SubtleCrypto;
+  /**
+   * Opt-in declaration: when no `subtle` is available, confidential-crypto may
+   * use its pure-JS noble fallback (not constant-time; JS-heap key material).
+   * Absent/false keeps the spike fail-closed. See confidential-subtle-fallback.
+   */
+  enablePureJsFallback?: boolean;
 }
 
 /** All capabilities are optional; the default uses globals with feature detection. */

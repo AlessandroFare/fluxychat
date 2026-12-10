@@ -43,6 +43,52 @@ Bulk approve/reject for HITL workflows. All actions are written to the audit log
 
 Moderation routes are under `/admin/moderation/*` and room-scoped moderation actions on message endpoints. See worker `post-message-automations.js` for enqueue logic.
 
+## Project blocklists
+
+Project admins can curate named, shareable blocklists of user IDs from the Moderation page in the dashboard. A blocklist is a human decision: membership changes only when an admin creates, imports, edits, or deletes a list. There is no automatic moderation claim and no automatic unban.
+
+While a list is **active**, a listed user cannot join the project's rooms (the WebSocket join is refused) and cannot send messages or start streams there (rejected with the same typed ban state used for room bans). What a blocklist does not do:
+
+- Inactive or empty lists change nothing.
+- Messages already sent stay in place; history is untouched.
+- Per-room mute/ban actions and user-to-user blocks keep working as before.
+
+### Export and import format
+
+Export returns a downloadable JSON document:
+
+```json
+{
+  "format": "fluxychat-blocklist/v1",
+  "name": "Spam ring",
+  "exportedAt": "2026-01-01T00:00:00.000Z",
+  "entries": ["user_1", "user_2"]
+}
+```
+
+Import accepts exactly this format and validates it strictly: the format string must match, every entry must be a valid user ID, duplicates are removed, and a list holds at most 5000 entries. Import is idempotent by name: importing a file whose name already exists in the project updates that list in place instead of creating a duplicate.
+
+### API
+
+| Route | Purpose |
+|-------|---------|
+| `GET /admin/project-blocklists` | List the project's blocklists |
+| `POST /admin/project-blocklists` | Create a list (`name`, `entries`) |
+| `PUT /admin/project-blocklists/:id` | Update name, entries, or active state |
+| `DELETE /admin/project-blocklists/:id` | Delete a list |
+| `GET /admin/project-blocklists/:id/export` | Download the list as `fluxychat-blocklist/v1` JSON |
+| `POST /admin/project-blocklists/import` | Import a `fluxychat-blocklist/v1` document |
+
+All routes require an admin JWT and are scoped to the caller's project.
+
+### Appeals and removal
+
+Removal from a list is manual: a project admin edits the entries or deletes the list. There is no auto-unban and no AI-driven removal. A blocked user who believes the listing is wrong should contact the project admins through the project's usual support channel and ask for a human review.
+
+### Not supported yet
+
+URL subscriptions are not supported in this version. Import and export are manual file transfers only, because fetching a remote URL on a schedule is a separate SSRF surface that needs its own review.
+
 ## Related
 
 - [Tool approvals](/docs/guides/tool-approvals): agent-side moderation tools

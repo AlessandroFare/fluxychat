@@ -1,4 +1,8 @@
 import { resolvePlatform, type FluxyPlatform } from "./platform";
+import { createPureJsSubtle } from "./confidential-subtle-fallback";
+
+export { createPureJsSubtle } from "./confidential-subtle-fallback";
+export type { PureJsSubtleOptions } from "./confidential-subtle-fallback";
 
 /**
  * SPIKE (2026-12-10): confidential-room E2EE primitives, isolated from every
@@ -11,6 +15,15 @@ import { resolvePlatform, type FluxyPlatform } from "./platform";
  * An explicitly-present `subtle: undefined` means "missing" even when a global
  * subtle exists — that is the seam Hermes/native adapters use to fail closed.
  * Default: `globalThis.crypto.subtle`.
+ *
+ * Pure-JS fallback (opt-in only): when NO subtle is available and the caller
+ * set `enablePureJsFallback: true` (here or on `platform.crypto`), the noble
+ * fallback in confidential-subtle-fallback.ts is used. Without that explicit
+ * flag the semantics are unchanged: missing subtle = `missing_subtle`,
+ * fail-closed. The fallback still runs JS/BigInt arithmetic (not
+ * constant-time, key material in the JS heap) — declared, not silent. When a
+ * real subtle IS available it always wins; to force the fallback pass
+ * `subtle: createPureJsSubtle()` or `subtle: undefined` + the flag.
  */
 
 export const CONFIDENTIAL_CRYPTO_VERSION = 1;
@@ -51,9 +64,15 @@ export class ConfidentialCryptoError extends Error {
 }
 
 export interface ConfidentialCryptoOptions {
-  /** Explicit subtle override; present-but-undefined fails closed. */
+  /** Explicit subtle override; present-but-undefined fails closed (unless pure-JS fallback is opted in). */
   subtle?: SubtleCrypto;
   platform?: FluxyPlatform;
+  /**
+   * Opt-in only: use the pure-JS noble subtle fallback when no WebCrypto
+   * subtle is available. Default false = spike stays fail-closed
+   * (`missing_subtle`). Also honored as `platform.crypto.enablePureJsFallback`.
+   */
+  enablePureJsFallback?: boolean;
 }
 
 /** A public key as a CryptoKey or base64url SPKI. */
@@ -70,9 +89,31 @@ function ab(bytes: Uint8Array): ArrayBuffer {
   return out;
 }
 
+function wantsPureJsFallback(options?: ConfidentialCryptoOptions): boolean {
+  return (
+    options?.enablePureJsFallback === true ||
+    options?.platform?.crypto?.enablePureJsFallback === true
+  );
+}
+
+/** Pure-JS subtle, wired to the platform RNG when the adapter provides one (Hermes). */
+function pureJsSubtle(options?: ConfidentialCryptoOptions): SubtleCrypto {
+  const randomValues = resolvePlatform(options?.platform ?? {}).crypto?.randomValues;
+  return randomValues
+    ? createPureJsSubtle({
+        randomBytes: (count) => {
+          const out = new Uint8Array(count);
+          randomValues(out);
+          return out;
+        },
+      })
+    : createPureJsSubtle();
+}
+
 function resolveSubtle(options?: ConfidentialCryptoOptions): SubtleCrypto {
   if (options && Object.prototype.hasOwnProperty.call(options, "subtle")) {
     if (!options.subtle) {
+      if (wantsPureJsFallback(options)) return pureJsSubtle(options);
       fail(
         "missing_subtle",
         "crypto.subtle is not available (explicitly injected as undefined); provide FluxyPlatform.crypto.subtle or options.subtle",
@@ -84,9 +125,10 @@ function resolveSubtle(options?: ConfidentialCryptoOptions): SubtleCrypto {
     ? resolvePlatform(options.platform).crypto?.subtle
     : (globalThis as { crypto?: Crypto }).crypto?.subtle;
   if (!subtle) {
+    if (wantsPureJsFallback(options)) return pureJsSubtle(options);
     fail(
       "missing_subtle",
-      "crypto.subtle is not available on this platform; provide FluxyPlatform.crypto.subtle (Hermes needs a native/pure adapter)",
+      "crypto.subtle is not available on this platform; provide FluxyPlatform.crypto.subtle (Hermes needs a native/pure adapter), or opt in with enablePureJsFallback",
     );
   }
   return subtle;

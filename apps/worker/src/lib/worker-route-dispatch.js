@@ -46,6 +46,7 @@ import { dispatchInsightsRoutes } from "../routes/insights-http.js";
 import { dispatchBusinessObjectRoutes } from "../routes/business-objects-http.js";
 import { dispatchAuctionRoutes } from "../routes/auction-http.js";
 import { dispatchIpWhitelistRoutes } from "../routes/ip-whitelist-http.js";
+import { dispatchProjectBlocklistsRoutes } from "../routes/project-blocklists-http.js";
 import { dispatchCustomRetentionRoutes } from "../routes/custom-retention-http.js";
 import { dispatchAuditExportRoutes } from "../routes/audit-export-http.js";
 import { dispatchAuditChainRoutes } from "../routes/audit-chain-http.js";
@@ -264,6 +265,7 @@ export const WORKER_ROUTE_DISPATCHERS_BEFORE_PRIVACY = [
   dispatchBusinessObjectRoutes,
   dispatchAuctionRoutes,
   dispatchIpWhitelistRoutes,
+  dispatchProjectBlocklistsRoutes,
   dispatchCustomRetentionRoutes,
   dispatchAuditExportRoutes,
   dispatchAuditChainRoutes,
@@ -426,6 +428,7 @@ export const WORKER_ROUTE_PREFIX_INDEX = {
     dispatchCommandRoutes,
     dispatchTenantUsageRoutes,
     dispatchIpWhitelistRoutes,
+  dispatchProjectBlocklistsRoutes,
     dispatchCustomRetentionRoutes,
     dispatchAuditExportRoutes,
     dispatchAuditChainRoutes,
@@ -833,7 +836,7 @@ export const WORKER_ROUTE_DISPATCHER_COUNT =
   WORKER_ROUTE_DISPATCHERS_AFTER_PRIVACY.length;
 
 export const WORKER_ROUTE_LAZY_COUNT = 59;
-export const WORKER_ROUTE_EAGER_COUNT = 114;
+export const WORKER_ROUTE_EAGER_COUNT = 115;
 
 /**
  * @param {Array<(request: Request, url: URL, deps: Record<string, unknown>) => Promise<Response|null>>} ordered

@@ -5,10 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import { Copy, Info, Loader2, Lock, Pin, Shield, Users, X } from "lucide-react";
 import {
   ConfidentialRoomClient,
+  ConfidentialRoomError,
   FluxyChatClient,
   exportSeedBackupCode,
   loadOrCreateConfidentialSeed,
+  parsePairingPayload,
 } from "@fluxy-chat/sdk";
+import { ConfirmDialog } from "@/app/components/confirm-dialog";
 import { Badge } from "~/components/ui/badge";
 import { formatDateTime } from "@/lib/format-datetime";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -42,6 +45,11 @@ export function RoomInfoPanel({
   const [backupCode, setBackupCode] = useState<string | null>(null);
   const [pairingBusy, setPairingBusy] = useState(false);
   const [pairingPayload, setPairingPayload] = useState<string | null>(null);
+  const [pairingInput, setPairingInput] = useState("");
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [waitingForWrap, setWaitingForWrap] = useState(false);
+  const [rotateBusy, setRotateBusy] = useState(false);
+  const [rotateConfirmOpen, setRotateConfirmOpen] = useState(false);
   const [confidentialNotice, setConfidentialNotice] = useState<string | null>(null);
   const [confidentialError, setConfidentialError] = useState<string | null>(null);
 
@@ -49,6 +57,8 @@ export function RoomInfoPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset per-room confidential assistance when the room changes
     setBackupCode(null);
     setPairingPayload(null);
+    setPairingInput("");
+    setWaitingForWrap(false);
     setConfidentialNotice(null);
     setConfidentialError(null);
   }, [roomId]);
@@ -95,14 +105,18 @@ export function RoomInfoPanel({
     }
   };
 
+  const makeConfidentialClient = () => {
+    const userId = readJwtSub(token) ?? "dashboard-user";
+    const http = new FluxyChatClient({ baseUrl: getPublicWorkerUrl(), userId, token });
+    return new ConfidentialRoomClient({ http, roomId });
+  };
+
   const onAddThisDevice = async () => {
     setPairingBusy(true);
     setConfidentialError(null);
     setConfidentialNotice(null);
     try {
-      const userId = readJwtSub(token) ?? "dashboard-user";
-      const http = new FluxyChatClient({ baseUrl: getPublicWorkerUrl(), userId, token });
-      const client = new ConfidentialRoomClient({ http, roomId });
+      const client = makeConfidentialClient();
       const payload = await client.createPairingPayload();
       const text = JSON.stringify(payload);
       setPairingPayload(text);
@@ -111,6 +125,78 @@ export function RoomInfoPanel({
       setConfidentialError(messageFromUnknown(err, "Failed to create the pairing payload"));
     } finally {
       setPairingBusy(false);
+    }
+  };
+
+  const onUsePairingCode = async () => {
+    const text = pairingInput.trim();
+    if (!text) {
+      setConfidentialError("Paste a pairing code first, then try again.");
+      return;
+    }
+    setJoinBusy(true);
+    setConfidentialError(null);
+    setConfidentialNotice(null);
+    setWaitingForWrap(false);
+    try {
+      const peer = parsePairingPayload(text);
+      const raw = JSON.parse(text) as Record<string, unknown>;
+      const payloadRoomId = String(raw.roomId ?? raw.room_id ?? "");
+      if (payloadRoomId !== roomId) {
+        throw new Error(
+          payloadRoomId
+            ? `This pairing code belongs to room ${payloadRoomId}, not the room you have open.`
+            : "This pairing code does not name a room. Paste the full code from the other device.",
+        );
+      }
+      const client = makeConfidentialClient();
+      const identity = await client.identity();
+      const isThisDevice =
+        peer.signPublicKeySpki === identity.signPublicKeySpki &&
+        peer.wrapPublicKeySpki === identity.wrapPublicKeySpki;
+      if (!isThisDevice) {
+        // Code for a new device pasted on a member device: approve it here.
+        await client.wrapCurrentSecretForDevice(peer);
+        setConfidentialNotice(
+          `Done. The current room key is now wrapped for device ${peer.deviceId}. That device can join this room.`,
+        );
+        return;
+      }
+      await client.registerDevice();
+      await client.joinExisting();
+      setConfidentialNotice(
+        "This device is paired and this room is active here. If history still looks locked, close and reopen the room.",
+      );
+    } catch (err) {
+      if (err instanceof ConfidentialRoomError && err.code === "missing_wrap") {
+        setWaitingForWrap(true);
+      }
+      setConfidentialError(messageFromUnknown(err, "Failed to use this pairing code"));
+    } finally {
+      setJoinBusy(false);
+    }
+  };
+
+  const onRotateEpoch = async () => {
+    setRotateBusy(true);
+    setConfidentialError(null);
+    setConfidentialNotice(null);
+    try {
+      const client = makeConfidentialClient();
+      // A client made for one panel action holds no secret yet. Joining once
+      // in this same client unwraps the current epoch so rotation can run.
+      await client.joinExisting();
+      if (!client.roomSecret()) {
+        throw new Error("This device does not hold the current room secret, so the epoch cannot be rotated here.");
+      }
+      const { epoch } = await client.rotateEpoch();
+      setConfidentialNotice(
+        `Encryption rotated to epoch ${epoch}. Members who were offline need to rejoin or be paired again to read new messages.`,
+      );
+    } catch (err) {
+      setConfidentialError(messageFromUnknown(err, "Failed to rotate the encryption epoch"));
+    } finally {
+      setRotateBusy(false);
     }
   };
 
@@ -296,6 +382,67 @@ export function RoomInfoPanel({
                         {pairingPayload}
                       </code>
                     ) : null}
+                    <p className="font-semibold text-foreground">Join with pairing code</p>
+                    <p className="text-muted-foreground">
+                      Paste a pairing code here. If the code was made for this device, this device
+                      registers itself and tries to join. If this device is already a member and
+                      the code is for a new device, this device wraps the current room key for
+                      that device instead. Check the device id with its owner out of band before
+                      approving it.
+                    </p>
+                    <textarea
+                      className="min-h-[64px] w-full resize-y rounded-md border border-border bg-background p-2 font-mono placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-ring/30"
+                      placeholder="Paste pairing code JSON here"
+                      value={pairingInput}
+                      onChange={(e) => setPairingInput(e.target.value)}
+                      rows={4}
+                      spellCheck={false}
+                      aria-label="Pairing code"
+                    />
+                    <button
+                      type="button"
+                      disabled={joinBusy}
+                      onClick={() => void onUsePairingCode()}
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-muted disabled:opacity-60"
+                    >
+                      {joinBusy ? <Loader2 className="size-3 animate-spin" /> : <Lock className="size-3" />}
+                      Use pairing code
+                    </button>
+                    {waitingForWrap ? (
+                      <div className="space-y-1">
+                        <p>
+                          Waiting for a member to approve this device. Ask a member who is already
+                          in this room to wrap the current room key for this device, then try again.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={joinBusy}
+                          onClick={() => void onUsePairingCode()}
+                          className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-muted disabled:opacity-60"
+                        >
+                          {joinBusy ? <Loader2 className="size-3 animate-spin" /> : null}
+                          Try again
+                        </button>
+                      </div>
+                    ) : null}
+                    <p className="text-muted-foreground">
+                      Rotating the epoch replaces the current room key with a new one and wraps it
+                      for every registered device. Members who are offline will need to rejoin or
+                      be paired again to read new messages.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={rotateBusy}
+                      onClick={() => setRotateConfirmOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 hover:bg-muted disabled:opacity-60"
+                    >
+                      {rotateBusy ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Shield className="size-3" />
+                      )}
+                      Rotate encryption epoch
+                    </button>
                   </>
                 ) : null}
                 {confidentialNotice ? <p>{confidentialNotice}</p> : null}
@@ -317,6 +464,15 @@ export function RoomInfoPanel({
           </div>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={rotateConfirmOpen}
+        onOpenChange={setRotateConfirmOpen}
+        title="Rotate encryption epoch?"
+        description="This replaces the current room key with a new one and wraps it for every registered device. Members who are offline will need to rejoin or be paired again to read new messages. Messages sent under the old key stay as they are."
+        confirmLabel="Rotate epoch"
+        variant="destructive"
+        onConfirm={() => void onRotateEpoch()}
+      />
     </aside>
   );
 }

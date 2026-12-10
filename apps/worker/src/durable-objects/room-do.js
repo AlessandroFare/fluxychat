@@ -30,6 +30,7 @@ import {
   readonlyConnectionError,
 } from "../lib/ws-readonly.js";
 import { logInfo, logError } from "../lib/worker-log.js";
+import { isUserProjectBlocklisted } from "../lib/project-blocklists.js";
 import { isExplicitDevEnv } from "../lib/runtime-env.js";
 import { applyReactionPlan, planReactionMutation } from "../lib/reaction-summary-fold.js";
 import { withRuntimeConfig } from "../lib/with-runtime-config.js";
@@ -1099,6 +1100,12 @@ export class RoomDurableObject {
     const authz = await runFluxyRoomAuthz(roomId, auth, { env: this.env });
     if (authz.action === "block") {
       webSocket.close(1008, String(authz.reason).slice(0, 120));
+      return;
+    }
+    // Shareable project blocklists: a listed user cannot enter the project's
+    // rooms at all (send-side enforcement lives in checkModeration).
+    if (await isUserProjectBlocklisted(this.env, auth.projectId, auth.userId).catch(() => false)) {
+      webSocket.close(1008, "project_blocklisted");
       return;
     }
     try {
@@ -4156,9 +4163,15 @@ export class RoomDurableObject {
       .bind(roomId, userId, new Date().toISOString())
       .first();
 
+    // Project blocklists fold into the same typed ban state: a listed user
+    // cannot send (WS message and stream paths both read this state).
+    const blocklisted =
+      row?.action !== "ban" && this.projectId
+        ? await isUserProjectBlocklisted(this.env, this.projectId, userId).catch(() => false)
+        : false;
     const state = {
       muted: row?.action === "mute",
-      banned: row?.action === "ban",
+      banned: row?.action === "ban" || blocklisted,
     };
     this.moderationCache.set(cacheKey, {
       state,
