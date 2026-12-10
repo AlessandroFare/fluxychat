@@ -3383,6 +3383,217 @@
   }
 }
 
+/* Compare page only (Fase 4A): Fase 3 type tokens, hairline tables with
+   stacked rows on mobile, and one primary final action. Scoped so the
+   shared .page* classes stay untouched elsewhere. */
+.comparePage .pageEyebrow {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+.comparePage .pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.comparePage .pageLede {
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.comparePage .pageMeta {
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.comparePage :global(h2) {
+  font-size: var(--type-h2);
+  line-height: 1.11;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.comparePage :global(p) a:not([data-slot="button"]),
+.comparePage :global(li) a:not([data-slot="button"]) {
+  color: var(--brand-text);
+}
+
+.comparePage :global(p) a:not([data-slot="button"]):hover,
+.comparePage :global(li) a:not([data-slot="button"]):hover {
+  color: var(--ink);
+}
+
+.compareTextLink {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  padding-inline: 6px;
+  color: var(--brand-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.compareTextLink:hover {
+  color: var(--ink);
+}
+
+/* Tabular figures only in the price column: applied table-wide they also
+   widen commas and periods inside prose cells, and to decimal bundle
+   sizes they break the number apart ("0 . 3 kB"). */
+.compareNums2 td:nth-child(2) {
+  font-variant-numeric: tabular-nums;
+}
+
+.comparePage table th {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  font-weight: 600;
+}
+
+.comparePage tbody tr:hover td {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.compareNums2 th:nth-child(2),
+.compareNums2 td:nth-child(2) {
+  text-align: right;
+}
+
+.compareNums23 th:nth-child(2),
+.compareNums23 td:nth-child(2),
+.compareNums23 th:nth-child(3),
+.compareNums23 td:nth-child(3) {
+  text-align: right;
+}
+
+.compareTableWrap {
+  border-top: 1px solid var(--rule);
+}
+
+.compareNote {
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.compareCost > div {
+  padding: 0;
+  background: transparent;
+}
+
+.compareFinalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 16px;
+}
+
+.compareFinalLinks a {
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.compareFinalLinks a:hover {
+  color: var(--ink);
+}
+
+/* Standalone controls on this page keep a 44px target at every pointer
+   (the coarse media query alone does not trigger in emulated mobile
+   viewports, verified from the after screenshots). Inline links in
+   running text stay exceptions. */
+.comparePage [data-slot="button"] {
+  min-height: 44px;
+}
+
+.compareFinalLinks a,
+.compareCardLinks a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .compareTableWrap {
+    overflow: visible;
+  }
+
+  .comparePage table {
+    min-width: 0;
+  }
+
+  .comparePage thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .comparePage tbody,
+  .comparePage tbody tr,
+  .comparePage tbody td {
+    display: block;
+  }
+
+  .comparePage tbody tr {
+    padding-block: 12px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .comparePage tbody tr:last-child {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .comparePage tbody td {
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 10px;
+    padding: 3px 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .comparePage tbody td::before {
+    content: attr(data-label);
+    font-family: var(--fx-mono), ui-monospace, monospace;
+    font-size: var(--type-label);
+    line-height: 1.33;
+    color: var(--ink-2);
+    overflow-wrap: break-word;
+  }
+
+  .comparePage tbody td:first-child {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .comparePage tbody td:first-child::before {
+    content: none;
+  }
+
+  .compareNums2 th:nth-child(2),
+  .compareNums2 td:nth-child(2),
+  .compareNums23 th:nth-child(2),
+  .compareNums23 td:nth-child(2),
+  .compareNums23 th:nth-child(3),
+  .compareNums23 td:nth-child(3) {
+    text-align: left;
+  }
+}
+
 /* Old marketing pages are rendered inside .page while they are migrated; keep
    the same type scale and hairlines instead of their Tailwind card defaults. */
 .page :global(h1:not(.cl-headerTitle)) {

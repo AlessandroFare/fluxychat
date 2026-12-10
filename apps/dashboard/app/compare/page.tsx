@@ -46,7 +46,7 @@ function CompareTable({
   rows: readonly { cells: readonly string[] }[];
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border">
+    <div className={`overflow-x-auto ${styles.compareTableWrap}`}>
       <table className="w-full min-w-[640px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-border bg-muted/50">
@@ -68,6 +68,7 @@ function CompareTable({
             >
               {row.cells.map((cell, cellIndex) => (
                 <td
+                  data-label={headers[cellIndex]}
                   key={`${row.cells[0]}-${cellIndex}`}
                   className={
                     cellIndex === 0
@@ -90,7 +91,7 @@ function CompareTable({
 
 export default function ComparePage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.comparePage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Compare / build vs buy</span>
@@ -98,17 +99,17 @@ export default function ComparePage() {
           <p className={styles.pageLede}>
         Put a room in the product and you are done shopping for a stack. Chat, presence, Yjs, and an agent on the same Durable Object. Guest widget on a public room takes minutes. Member JWT when you ship. MIT on your Cloudflare account when procurement asks who owns the data.
         Spec lives at{" "}
-        <a href="https://docs.fluxychat.com" className="text-brand underline underline-offset-2">
+        <a href="https://docs.fluxychat.com" className="underline underline-offset-2">
           docs.fluxychat.com
         </a>
         . Ably and Pusher are transport. Liveblocks is the document. Stream is consumer chat. Voice media is LiveKit. IoT is HTTP ingest.{" "}
-        <Link href={MARKETING_GUIDE_PATHS.pusherAlternativeSaas} className="text-brand underline underline-offset-2">
+        <Link href={MARKETING_GUIDE_PATHS.pusherAlternativeSaas} className="underline underline-offset-2">
           Pusher alternative guide
         </Link>
           </p>
           <div className={styles.pageActions}>
             <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>Open the playground</Link>
-            <a href="https://docs.fluxychat.com" className={`${styles.btn} ${styles.btnGhost}`}>Read the docs</a>
+            <a href="https://docs.fluxychat.com" className={styles.compareTextLink}>Read the docs</a>
           </div>
         </div>
         <div className={styles.pageMeta}>
@@ -134,8 +135,8 @@ export default function ComparePage() {
             <h3 className="font-heading text-base font-semibold">
               {mau.toLocaleString("en-US")} MAU chatting
             </h3>
-            <div className="mt-3 overflow-x-auto rounded-2xl border border-border">
-              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <div className={`mt-3 overflow-x-auto ${styles.compareTableWrap}`}>
+              <table className={`w-full min-w-[640px] border-collapse text-left text-sm ${styles.compareNums2}`}>
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
                     <th className="px-4 py-3 font-semibold">Vendor</th>
@@ -146,11 +147,11 @@ export default function ComparePage() {
                 <tbody>
                   {parityCostsForMau(mau).map((row) => (
                     <tr key={row.vendor} className="border-b border-border last:border-0">
-                      <td className="px-4 py-3 font-medium">{row.vendor}</td>
-                      <td className="px-4 py-3 font-medium">
+                      <td data-label="Vendor" className="px-4 py-3 font-medium">{row.vendor}</td>
+                      <td data-label="Est. $/mo" className="px-4 py-3 font-medium">
                         {row.monthlyUsd === null ? "Custom" : `$${row.monthlyUsd.toLocaleString("en-US")}`}
                       </td>
-                      <td className="px-4 py-3 text-muted-foreground">{row.basis}</td>
+                      <td data-label="Basis" className="px-4 py-3 text-muted-foreground">{row.basis}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -161,15 +162,15 @@ export default function ComparePage() {
       </div>
       <p className="mt-4 max-w-3xl text-sm text-muted-foreground">
         Per-vendor detail:{" "}
-        <Link href="/compare/pusher" className="text-brand underline underline-offset-2">Pusher</Link>,{" "}
-        <Link href="/compare/stream" className="text-brand underline underline-offset-2">Stream</Link>,{" "}
-        <Link href="/compare/ably" className="text-brand underline underline-offset-2">Ably</Link>,{" "}
-        <Link href="/compare/liveblocks" className="text-brand underline underline-offset-2">Liveblocks</Link>,{" "}
-        <Link href="/compare/partykit" className="text-brand underline underline-offset-2">PartyKit after the shutdown</Link>,{" "}
-        <Link href="/compare/centrifugo" className="text-brand underline underline-offset-2">Centrifugo</Link>.
+        <Link href="/compare/pusher" className="underline underline-offset-2">Pusher</Link>,{" "}
+        <Link href="/compare/stream" className="underline underline-offset-2">Stream</Link>,{" "}
+        <Link href="/compare/ably" className="underline underline-offset-2">Ably</Link>,{" "}
+        <Link href="/compare/liveblocks" className="underline underline-offset-2">Liveblocks</Link>,{" "}
+        <Link href="/compare/partykit" className="underline underline-offset-2">PartyKit after the shutdown</Link>,{" "}
+        <Link href="/compare/centrifugo" className="underline underline-offset-2">Centrifugo</Link>.
         Estimates, not quotes. Your message mix decides the real bill. Teams that want hosted
         rooms with a written agreement instead of a beta label:{" "}
-        <Link href="/pilot" className="text-brand underline underline-offset-2">the hosted pilot program</Link>.
+        <Link href="/pilot" className="underline underline-offset-2">the hosted pilot program</Link>.
       </p>
 
       <h2 className="mt-10 font-heading text-xl font-semibold tracking-tight">
@@ -177,7 +178,7 @@ export default function ComparePage() {
       </h2>
       <p className="mt-2 max-w-2xl text-muted-foreground">{PUSHER_ALTERNATIVE_ANSWER.body}</p>
 
-      <div className="mt-6 rounded-xl border border-primary/20 bg-primary/5 px-4 py-4 text-sm">
+      <div className={`mt-6 ${styles.compareNote}`}>
         <p className="font-medium">{PUSHER_BILL_SHOCK.title}</p>
         <p className="mt-1 text-muted-foreground">{PUSHER_BILL_SHOCK.intro}</p>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted-foreground">
@@ -187,7 +188,7 @@ export default function ComparePage() {
         </ul>
       </div>
 
-      <div className="mt-4 rounded-xl border border-border bg-muted/30 px-4 py-4 text-sm">
+      <div className={`mt-4 ${styles.compareNote}`}>
         <p className="font-medium">{SELF_HOST_POSITIONING.title}</p>
         <p className="mt-1 text-muted-foreground">{SELF_HOST_POSITIONING.intro}</p>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted-foreground">
@@ -197,7 +198,7 @@ export default function ComparePage() {
         </ul>
       </div>
 
-      <div className="mt-4 rounded-xl border border-border bg-muted/30 px-4 py-4 text-sm">
+      <div className={`mt-4 ${styles.compareNote}`}>
         <p className="font-medium">{PRODUCT_CHAT_VS_SUPPORT.title}</p>
         <p className="mt-1 text-muted-foreground">{PRODUCT_CHAT_VS_SUPPORT.intro}</p>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-muted-foreground">
@@ -208,14 +209,14 @@ export default function ComparePage() {
         <p className="mt-3">
           <Link
             href={MARKETING_GUIDE_PATHS.inAppChatVsSupportDesk}
-            className="font-medium text-brand underline underline-offset-2"
+            className="font-medium underline underline-offset-2"
           >
             Product chat vs support desk guide
           </Link>
         </p>
       </div>
 
-      <div className="mt-6 rounded-xl border border-primary/20 bg-primary/5 px-4 py-4 text-sm">
+      <div className={`mt-6 ${styles.compareNote}`}>
         <p className="font-medium">Walkthrough on Dev.to</p>
         <p className="mt-1 text-muted-foreground">
           Architecture, RoomDurableObject, SDK reconnect, and self-host steps {" "}
@@ -223,7 +224,7 @@ export default function ComparePage() {
             href={DEVTO_SOCKET_FLEET_ARTICLE.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="font-medium text-brand underline underline-offset-2"
+            className="font-medium underline underline-offset-2"
           >
             {DEVTO_SOCKET_FLEET_ARTICLE.title}
           </a>
@@ -231,7 +232,7 @@ export default function ComparePage() {
         </p>
       </div>
 
-      <div className="mt-6 rounded-xl border border-border bg-muted/30 px-4 py-4 text-sm">
+      <div className={`mt-6 ${styles.compareNote}`}>
         <p className="font-medium">One platform, not a patchwork of SKUs</p>
         <p className="mt-1 text-muted-foreground">
           Pusher and Ably excel at pub/sub channels. Stream bundles chat and feeds with separate video products.
@@ -240,13 +241,13 @@ export default function ComparePage() {
         </p>
       </div>
 
-      <div className="mt-4 rounded-xl border border-border bg-muted/30 px-4 py-4 text-sm">
+      <div className={`mt-4 ${styles.compareNote}`}>
         <p className="font-medium">Chat layer, not full BaaS</p>
         <p className="mt-1 text-muted-foreground">
           If you need auth, RBAC, uploads, and AI in one mega-starter, a full Cloudflare
           framework may fit. If the product is tenant-scoped in-app messaging with history
           and operator tools, FluxyChat is the slice.{" "}
-          <Link href="/why#not" className="text-brand underline underline-offset-2">
+          <Link href="/why#not" className="underline underline-offset-2">
             What we are not
           </Link>
         </p>
@@ -269,11 +270,11 @@ export default function ComparePage() {
         Side-by-side with proprietary hosted chat SDKs, Stream, Ably, and Pusher.
         Rows are factual. Check each vendor&apos;s current docs before you buy.
         List prices vs Sendbird Chat:{" "}
-        <Link href={HOSTED_PATHS.compareSendbird} className="text-brand underline underline-offset-2">
+        <Link href={HOSTED_PATHS.compareSendbird} className="underline underline-offset-2">
           /compare/sendbird
         </Link>
         . CometChat Chat + agent credits:{" "}
-        <Link href={HOSTED_PATHS.compareCometchat} className="text-brand underline underline-offset-2">
+        <Link href={HOSTED_PATHS.compareCometchat} className="underline underline-offset-2">
           /compare/cometchat
         </Link>
         .
@@ -301,13 +302,13 @@ export default function ComparePage() {
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
         Gzip sizes from CI (<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">pnpm run check:bundle-size</code>).
         App bundles tree-shake imports, so chat-only paths stay small. See the{" "}
-        <Link href={docsSiteHref("guides/feature-parity-checklist")} className="text-brand underline underline-offset-2">
+        <Link href={docsSiteHref("guides/feature-parity-checklist")} className="underline underline-offset-2">
           feature parity checklist
         </Link>
         .
       </p>
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-border">
-        <table className="w-full min-w-[480px] border-collapse text-left text-sm">
+      <div className={`mt-4 overflow-x-auto ${styles.compareTableWrap}`}>
+        <table className={`w-full min-w-[480px] border-collapse text-left text-sm ${styles.compareNums23}`}>
           <thead>
             <tr className="border-b border-border bg-muted/50">
               <th className="px-4 py-3 font-medium">Package</th>
@@ -319,10 +320,10 @@ export default function ComparePage() {
           <tbody>
             {SDK_BUNDLE_BENCHMARKS.map((row) => (
               <tr key={row.package} className="border-b border-border last:border-0">
-                <td className="px-4 py-3 font-mono text-xs">{row.package}</td>
-                <td className="px-4 py-3">{row.gzipKb} kB</td>
-                <td className="px-4 py-3">{row.budgetKb != null ? `${row.budgetKb} kB` : "None"}</td>
-                <td className="px-4 py-3 text-muted-foreground">{row.note}</td>
+                <td data-label="Package" className="px-4 py-3 font-mono text-xs">{row.package}</td>
+                <td data-label="Gzip" className="px-4 py-3">{row.gzipKb} kB</td>
+                <td data-label="Budget" className="px-4 py-3">{row.budgetKb != null ? `${row.budgetKb} kB` : "No budget"}</td>
+                <td data-label="Note" className="px-4 py-3 text-muted-foreground">{row.note}</td>
               </tr>
             ))}
           </tbody>
@@ -334,7 +335,7 @@ export default function ComparePage() {
       </h2>
       <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
         Each product and vertical on the docs site shows a production, beta, or preview badge. Check the{" "}
-        <Link href="https://docs.fluxychat.com/docs/platform" className="text-brand underline underline-offset-2">
+        <Link href="https://docs.fluxychat.com/docs/platform" className="underline underline-offset-2">
           platform overview
         </Link>{" "}
         before you plan a launch around stream, voice, collab, or mobile SDKs.
@@ -347,7 +348,7 @@ export default function ComparePage() {
         {ABLY_ON_VERCEL.intro}{" "}
         <Link
           href={MARKETING_GUIDE_PATHS.nextjsVercelRealtimeChat}
-          className="text-brand underline underline-offset-2"
+          className="underline underline-offset-2"
         >
           Next.js on Vercel guide
         </Link>
@@ -365,7 +366,7 @@ export default function ComparePage() {
         {PUSHER_ON_VERCEL.intro}{" "}
         <Link
           href={MARKETING_GUIDE_PATHS.vercelRealtimeWithoutPusher}
-          className="text-brand underline underline-offset-2"
+          className="underline underline-offset-2"
         >
           Full Vercel guide
         </Link>
@@ -383,12 +384,12 @@ export default function ComparePage() {
         GitHub examples are excellent teachers; production SaaS usually needs the rows below.{" "}
         <Link
           href={MARKETING_GUIDE_PATHS.reconnectDurableObjectsHibernation}
-          className="text-brand underline underline-offset-2"
+          className="underline underline-offset-2"
         >
           Reconnect and hibernation guide
         </Link>
       </p>
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-border">
+      <div className={`mt-4 overflow-x-auto ${styles.compareTableWrap}`}>
         <table className="w-full min-w-[560px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
@@ -405,16 +406,16 @@ export default function ComparePage() {
                 key={row.concern}
                 className="border-b border-border last:border-0"
               >
-                <td className="px-4 py-3 font-medium">{row.concern}</td>
-                <td className="px-4 py-3 text-muted-foreground">{row.diy}</td>
-                <td className="px-4 py-3 font-medium">{row.fluxy}</td>
+                <td data-label="Concern" className="px-4 py-3 font-medium">{row.concern}</td>
+                <td data-label="DIY DO repo" className="px-4 py-3 text-muted-foreground">{row.diy}</td>
+                <td data-label="FluxyChat" className="px-4 py-3 font-medium">{row.fluxy}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="mt-8 rounded-xl border border-border bg-muted/30 px-4 py-4 text-sm">
+      <div className={`mt-8 ${styles.compareNote}`}>
         <p className="font-medium">PartyKit vs FluxyChat (SaaS chat)</p>
         <p className="mt-1 text-muted-foreground">
           PartyKit wins collab parties and generic edge realtime. FluxyChat wins when you ship
@@ -431,7 +432,7 @@ export default function ComparePage() {
         apps; the Paid tier scales with usage; self-hosting is just your own
         Cloudflare bill.
       </p>
-      <div className="mt-6">
+      <div className={`mt-6 ${styles.compareCost}`}>
         <CloudflareCostTable variant="light" />
       </div>
 
@@ -442,7 +443,7 @@ export default function ComparePage() {
         Common mental models from Reddit and CF threads: when to use something else vs
         FluxyChat.
       </p>
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-border">
+      <div className={`mt-4 overflow-x-auto ${styles.compareTableWrap}`}>
         <table className="w-full min-w-[560px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-border bg-muted/50">
@@ -464,14 +465,14 @@ export default function ComparePage() {
                 key={row.name}
                 className="border-b border-border last:border-0"
               >
-                <td className="px-4 py-3 font-medium">{row.name}</td>
-                <td className="px-4 py-3 text-muted-foreground">
+                <td data-label="Approach" className="px-4 py-3 font-medium">{row.name}</td>
+                <td data-label="Best for" className="px-4 py-3 text-muted-foreground">
                   {row.bestFor}
                 </td>
-                <td className="px-4 py-3 text-muted-foreground">
+                <td data-label="Tradeoff" className="px-4 py-3 text-muted-foreground">
                   {row.tradeoff}
                 </td>
-                <td className="px-4 py-3 font-medium">{row.fluxyAngle}</td>
+                <td data-label="FluxyChat angle" className="px-4 py-3 font-medium">{row.fluxyAngle}</td>
               </tr>
             ))}
           </tbody>
@@ -485,7 +486,7 @@ export default function ComparePage() {
         {BUYING_FAQ.map((item) => (
           <div
             key={item.q}
-            className="rounded-xl border border-border p-4"
+            className={styles.compareNote}
           >
             <dt className="font-semibold">{item.q}</dt>
             <dd className="mt-2 text-sm text-muted-foreground">{item.a}</dd>
@@ -494,7 +495,7 @@ export default function ComparePage() {
       </dl>
       <p className="mt-4 text-sm text-muted-foreground">
         Cost guardrails, operator console, and DO capacity:{" "}
-        <Link href="/why#cost" className="text-brand underline underline-offset-2">
+        <Link href="/why#cost" className="underline underline-offset-2">
           /why: cost & architecture
         </Link>
       </p>
@@ -508,14 +509,14 @@ export default function ComparePage() {
       </p>
       <ul className="mt-4 grid gap-2 sm:grid-cols-2">
         {HACKATHON_ROOM_OS_LINKS.map((item) => (
-          <li key={item.id} className="rounded-xl border border-border p-4 text-sm">
+          <li key={item.id} className={styles.compareNote}>
             <span className="text-xs font-medium text-muted-foreground">{item.id}</span>
             <p className="mt-1 font-semibold">{item.label}</p>
-            <p className="mt-2 flex flex-wrap gap-3 text-xs">
-              <a href={item.href} className="text-brand underline underline-offset-2" target="_blank" rel="noopener noreferrer">
+            <p className={`mt-2 flex flex-wrap gap-3 text-xs ${styles.compareCardLinks}`}>
+              <a href={item.href} className="underline underline-offset-2" target="_blank" rel="noopener noreferrer">
                 Docs
               </a>
-              <Link href={item.console} className="text-brand underline underline-offset-2">
+              <Link href={item.console} className="underline underline-offset-2">
                 Console
               </Link>
             </p>
@@ -526,7 +527,7 @@ export default function ComparePage() {
       <h2 className="mt-16 font-heading text-2xl font-bold">Decision flow</h2>
       <ol className="mt-6 space-y-6">
         {DECISION_FLOW.map((item, index) => (
-          <li key={item.question} className="rounded-xl border border-border p-4">
+          <li key={item.question} className={styles.compareNote}>
             <p className="text-sm font-medium text-muted-foreground">
               Step {index + 1}
             </p>
@@ -539,24 +540,18 @@ export default function ComparePage() {
         ))}
       </ol>
 
-      <div className="mt-12 flex flex-wrap gap-3">
+      <div className="mt-12">
         <Button asChild>
           <Link href={HOSTED_PATHS.getStarted}>Get started</Link>
         </Button>
-        <Button asChild variant="outline">
+        <p className={styles.compareFinalLinks}>
           <Link href="/demo">Open Playground</Link>
-        </Button>
-        <Button asChild variant="outline">
           <Link href="/why">Why FluxyChat</Link>
-        </Button>
-        <Button asChild variant="outline">
           <Link href="/guides">All guides</Link>
-        </Button>
-        <Button asChild variant="outline">
           <a href={DEVTO_SOCKET_FLEET_ARTICLE.href} target="_blank" rel="noopener noreferrer">
             Dev.to article
           </a>
-        </Button>
+        </p>
       </div>
     </MarketingShell>
   );
