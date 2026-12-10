@@ -3949,6 +3949,133 @@ main.featuresPage h1.pageTitle {
   }
 }
 
+/* Why page only (Fase 4A): Fase 3 type tokens and an editorial reading rhythm
+   for the first-person prose. Scoped so the shared .page* classes stay
+   untouched elsewhere; the legacy h1 rule needs the (0,2,2) selector below. */
+.whyPage .pageHero {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.whyPage .pageEyebrow {
+  font-size: var(--type-label);
+  line-height: 1.33;
+  letter-spacing: 0.12em;
+}
+
+main.whyPage h1.pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+}
+
+.whyPage .pageLede {
+  max-width: 68ch;
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.whyPage .pageMeta {
+  justify-self: start;
+  width: 100%;
+  margin-top: 26px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  font-size: var(--type-label);
+  line-height: 1.33;
+}
+
+.whyPage .pageH2 {
+  font-size: var(--type-h2);
+  line-height: 1.11;
+}
+
+.whyPage .pageSection {
+  padding-block: calc(var(--section-y) / 2);
+}
+
+.whyPage .pageBody {
+  max-width: 68ch;
+  font-size: var(--type-body);
+}
+
+.whyPage .pageBody p,
+.whyPage .pageBody li {
+  line-height: 1.625;
+}
+
+.whyPage .pageBody a {
+  color: var(--brand-text);
+}
+
+.whyPage .pageBody code {
+  font-size: max(0.82em, 12px);
+}
+
+/* Opening paragraph of the founder story, existing text only: ink at lead
+   size so the first-person voice leads the scan without new copy. */
+.whyPage section[id="exists"] .pageBody p:first-of-type {
+  color: var(--ink);
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}
+
+.whyPage .pageBody ul {
+  gap: 0;
+  margin-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.whyPage .pageBody ul li {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.whyPage .pageBody > ul:first-child {
+  margin-top: 0;
+}
+
+.whyPage .pageFaq summary {
+  min-height: 44px;
+}
+
+.whyPage .pageFaq summary:hover {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+}
+
+.whyPage .pageFaq summary:focus-visible,
+.whyPage a:focus-visible,
+.whyPage .btnPrimary:focus-visible {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+
+.whyFinalActions {
+  align-items: center;
+}
+
+.whyFinalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  align-items: center;
+}
+
+.whyFinalLinks a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 6px;
+  color: var(--brand-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand-text) 40%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+.whyFinalLinks a:hover {
+  color: var(--ink);
+}
+
 /* Old marketing pages are rendered inside .page while they are migrated; keep
    the same type scale and hairlines instead of their Tailwind card defaults. */
 .page :global(h1:not(.cl-headerTitle)) {

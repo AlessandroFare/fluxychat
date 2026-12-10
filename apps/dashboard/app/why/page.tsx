@@ -11,7 +11,7 @@ export const metadata: Metadata = PAGE_METADATA.why;
 
 export default function WhyPage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.whyPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Why FluxyChat</span>
@@ -83,29 +83,29 @@ export default function WhyPage() {
           <p className={styles.pageH2}>{WHY_CTA.title}</p>
           <p>{WHY_CTA.body}</p>
         </div>
-        <div className={styles.pageActions}>
+        <div className={`${styles.pageActions} ${styles.whyFinalActions}`}>
           <Link href={HOSTED_PATHS.getStarted} className={`${styles.btn} ${styles.btnPrimary}`}>
             {HOSTED_COPY.startFree}
           </Link>
           <a href={docsSiteHref("getting-started/quickstart")} className={`${styles.btn} ${styles.btnGhost}`}>
             {HOSTED_COPY.viewDocs}
           </a>
-          <a
-            href={DEVTO_SOCKET_FLEET_ARTICLE.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${styles.btn} ${styles.btnGhost}`}
-          >
-            Dev.to guide
-          </a>
-          <a
-            href="https://github.com/AlessandroFare/fluxychat"
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${styles.btn} ${styles.btnGhost}`}
-          >
-            GitHub
-          </a>
+          <div className={styles.whyFinalLinks}>
+            <a
+              href={DEVTO_SOCKET_FLEET_ARTICLE.href}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Dev.to guide
+            </a>
+            <a
+              href="https://github.com/AlessandroFare/fluxychat"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </a>
+          </div>
         </div>
       </div>
     </MarketingShell>
