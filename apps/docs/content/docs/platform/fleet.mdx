@@ -1,6 +1,6 @@
 ---
 title: Fleet
-description: HTTP GPS ingest, geofences, trips and delivery dispatch on D1 — not MQTT.
+description: "HTTP GPS ingest, geofences, trips and delivery dispatch on D1: not MQTT."
 ---
 
 # Fleet module
@@ -13,7 +13,7 @@ Vehicles POST GPS over HTTP to the Worker (`/fleet/*`, D1-backed). The room WebS
 npx @fluxy-chat/create-fluxy-chat@latest my-fleet --example fleet-panel
 ```
 
-Register a vehicle with a member JWT. The Worker returns `apiKey` (`fleet_…`) once — store it on the tracker.
+Register a vehicle with a member JWT. The Worker returns `apiKey` (`fleet_…`) once, store it on the tracker.
 
 ```bash
 curl -X POST "$WORKER/fleet/vehicles" \
@@ -80,7 +80,7 @@ useChat({
 | History | `GET /fleet/gps/history?vehicleId=&from=&to=&limit=` · `GET /fleet/gps/locations` (alias; `from`/`to` unix ms, unix seconds or ISO date, default last hour) |
 | Vehicles | `GET/POST /fleet/vehicles`, `PATCH /fleet/vehicles/{id}` |
 | Trips | `GET/POST /fleet/trips`, `PATCH /fleet/trips/{id}` (`pending → active → completed\|cancelled`; distances via haversine) |
-| Geofences | `GET/POST /fleet/geofences`, `PATCH/DELETE /fleet/geofences/{id}` — enter/exit transitions are latched per vehicle and stored |
+| Geofences | `GET/POST /fleet/geofences`, `PATCH/DELETE /fleet/geofences/{id}`: enter/exit transitions are latched per vehicle and stored |
 | Events | `GET /fleet/geofence-events?vehicleId=&geofenceId=&limit=` |
 | Delivery | `POST /fleet/delivery/nearest`, `POST /fleet/delivery/match` |
 
@@ -92,15 +92,15 @@ useChat({
 
 | Piece | Status |
 | --- | --- |
-| GPS ingest, positions, history, vehicles, trips, geofences, events | **Beta** — Worker + D1, route and SDK tests |
-| Delivery nearest/match (ETA heuristic) | **Beta (heuristic)** — distance over ~30 km/h |
-| Route copilot / delivery window / pricing | **Preview (heuristic)** — hour-of-day traffic table and randomised weather, past-trip averages, live demand ratio. **Not** live traffic, maps or ML |
+| GPS ingest, positions, history, vehicles, trips, geofences, events | **Beta**: Worker + D1, route and SDK tests |
+| Delivery nearest/match (ETA heuristic) | **Beta (heuristic)**: distance over ~30 km/h |
+| Route copilot / delivery window / pricing | **Preview (heuristic)**: hour-of-day traffic table and randomised weather, past-trip averages, live demand ratio. **Not** live traffic, maps or ML |
 | `fleet-panel` scaffold | Working example |
 
 ## What you bring
 
-- **Trackers or a simulator**: any device that can POST JSON works; OwnTracks is supported out of the box. If your fleet speaks **MQTT**, run an MQTT→HTTP bridge — the Worker owns auth, quota, storage and fan-out, not the device session.
+- **Trackers or a simulator**: any device that can POST JSON works; OwnTracks is supported out of the box. If your fleet speaks **MQTT**, run an MQTT→HTTP bridge: the Worker owns auth, quota, storage and fan-out, not the device session.
 - **Maps, geocoding and routing** providers for your UI and real ETAs: the copilot/window/pricing endpoints are deliberately heuristic and demo-grade.
 - A member JWT for management calls; vehicle keys come from `POST /fleet/vehicles`.
 
-Related: [API reference](/docs/api-reference) — `/fleet/*` is in the OpenAPI spec; dashboard `/fleet`; [IoT](/docs/platform/iot) shares the device-key model; [JWT auth](/docs/guides/auth-jwt).
+Related: [API reference](/docs/api-reference), `/fleet/*` is in the OpenAPI spec; dashboard `/fleet`; [IoT](/docs/platform/iot) shares the device-key model; [JWT auth](/docs/guides/auth-jwt).

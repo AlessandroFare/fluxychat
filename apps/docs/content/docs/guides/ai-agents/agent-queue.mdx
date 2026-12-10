@@ -56,7 +56,7 @@ curl -X POST "$WORKER_URL/agent-queue" \
   -d '{ "roomId": "support-room", "note": "VIP customer", "priority": 5, "slaMinutes": 30 }'
 ```
 
-Body: `roomId` (required, must be a room you can access), `note` (max 500 chars), `priority` (-10 to 10, default 0), `slaMinutes`. Returns `201` with the task object. A second active item for the same room fails with `409 { "error": "room_already_queued" }` — one open item per room. Items are also created automatically on handoff and, when `AGENT_QUEUE_AUTO_INBOUND=true`, on inbound telco messages.
+Body: `roomId` (required, must be a room you can access), `note` (max 500 chars), `priority` (-10 to 10, default 0), `slaMinutes`. Returns `201` with the task object. A second active item for the same room fails with `409 { "error": "room_already_queued" }`: one open item per room. Items are also created automatically on handoff and, when `AGENT_QUEUE_AUTO_INBOUND=true`, on inbound telco messages.
 
 ## Claim, release, resolve
 

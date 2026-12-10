@@ -17,7 +17,7 @@ Use this runbook for build-first compliance: product controls and exports in Flu
 
 ## Weekly SOC 2 cadence (30 minutes)
 
-1. Open dashboard [**SOC 2**](/soc2) → **Refresh** — confirm control and policy counts are non-zero after seed/migration.
+1. Open dashboard [**SOC 2**](/soc2) → **Refresh**, confirm control and policy counts are non-zero after seed/migration.
 2. **Export self-assessment JSON** ([readiness checklist](/docs/guides/enterprise/soc2-readiness-checklist)) and store with evidence.
 3. **Export evidence JSON** and store in your evidence bucket (dated filename).
 4. **Export audit log** stream for the last 7 days.
@@ -46,7 +46,7 @@ See [DLP and audit export](/docs/guides/enterprise/dlp-audit-export) for scan an
 
 These steps track BAAs in a register you maintain. FluxyChat signs no BAA from this workflow.
 
-1. Download the **BAA template** from dashboard **Settings → HIPAA** (markdown — **not legal advice**).
+1. Download the **BAA template** from dashboard **Settings → HIPAA** (markdown, **not legal advice**).
 2. Legal review and countersign with your customer.
 3. Create a BAA record: `POST /api/hipaa/baa` with `entityName`, `entityType`, contacts.
 4. When signed, `PATCH /api/hipaa/baa/{id}` with `status: "active"` and `signedBy`.
@@ -76,4 +76,4 @@ Bundle for the firm:
 - HIPAA **legal** BAA review (use your counsel)
 - Third-party MCP marketplace security audits
 
-When revenue allows, engage an audit firm and map this evidence pack to their control library — the product APIs above are designed to feed that process.
+When revenue allows, engage an audit firm and map this evidence pack to their control library: the product APIs above are designed to feed that process.

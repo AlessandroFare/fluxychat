@@ -110,11 +110,11 @@ class SlackAdapter extends BaseAdapter {
 ## Security Notes
 
 - **Master key:** Store `OAUTH_ENCRYPTION_KEY` in Cloudflare Worker secrets (`wrangler secret put`). Never commit it to source.
-- **Key rotation:** To rotate, decrypt all tokens with the old key and re-encrypt with the new key. There's no built-in migration tool — handle this in a maintenance script.
+- **Key rotation:** To rotate, decrypt all tokens with the old key and re-encrypt with the new key. There's no built-in migration tool: handle this in a maintenance script.
 - **IV uniqueness:** Each encryption call generates a cryptographically random IV. Never reuse an IV with the same key.
 - **Authentication tag:** The GCM tag ensures ciphertext integrity. If the encrypted data is tampered with, decryption will throw.
 
 ## See Also
 
-- [Adapter Errors](/docs/guides/adapter-errors) — `AuthenticationError` for invalid/expired tokens
-- [Adapter Pattern](/docs/guides/adapter-pattern) — How adapters are structured
+- [Adapter Errors](/docs/guides/adapter-errors): `AuthenticationError` for invalid/expired tokens
+- [Adapter Pattern](/docs/guides/adapter-pattern): How adapters are structured

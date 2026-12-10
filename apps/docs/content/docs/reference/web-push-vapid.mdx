@@ -1,9 +1,9 @@
 ---
-title: "Web Push (VAPID) — browser notifications"
+title: "Web Push (VAPID): browser notifications"
 description: "FluxyChat ships a self-hosted Web Push implementation that is wire-compatible with Pusher Beams for browser notifications. You don't need to sign up for a t"
 ---
 
-FluxyChat ships a self-hosted Web Push implementation that is **wire-compatible with Pusher Beams** for browser notifications. You don't need to sign up for a third-party push service — VAPID + the Web Push protocol (RFC 8292 / RFC 8188 / RFC 8291) are implemented in the worker.
+FluxyChat ships a self-hosted Web Push implementation that is **wire-compatible with Pusher Beams** for browser notifications. You don't need to sign up for a third-party push service: VAPID + the Web Push protocol (RFC 8292 / RFC 8188 / RFC 8291) are implemented in the worker.
 
 ## Why self-host
 
@@ -16,10 +16,10 @@ FluxyChat ships a self-hosted Web Push implementation that is **wire-compatible 
 
 The implementation is **< 250 LOC** of pure WebCrypto and matches what Pusher Beams exposes:
 
-- `GET /push/web/vapid-public-key` — fetch the project's VAPID public key
-- `POST /push/web/subscribe` — register a `PushSubscription`
-- `DELETE /push/web/subscribe/:idOrEndpoint` — unregister
-- `GET /push/web/subscriptions` — list (with masked endpoint, failure count, last-sent)
+- `GET /push/web/vapid-public-key`: fetch the project's VAPID public key
+- `POST /push/web/subscribe`: register a `PushSubscription`
+- `DELETE /push/web/subscribe/:idOrEndpoint`: unregister
+- `GET /push/web/subscriptions`: list (with masked endpoint, failure count, last-sent)
 
 ## Protocol overview
 
@@ -159,7 +159,7 @@ await fetch(`${WORKER_URL}/push/web/subscribe`, {
 
 ## Server-side hookup
 
-The push loop is **already wired** into the post-message automations: when a message is sent to a room, every member with a registered web push subscription gets a notification (subject to failure-count gating). The VAPID key pair is auto-generated on first use — no manual seeding required.
+The push loop is **already wired** into the post-message automations: when a message is sent to a room, every member with a registered web push subscription gets a notification (subject to failure-count gating). The VAPID key pair is auto-generated on first use: no manual seeding required.
 
 To inspect/manage subscriptions:
 
@@ -194,7 +194,7 @@ Subscriptions with `failure_count >= 10` are skipped until a manual unsubscribe/
 
 ## Migrations
 
-- `0047_web_push_vapid.sql` — adds `project_vapid_keys` and `web_push_subscriptions` tables. Apply via:
+- `0047_web_push_vapid.sql`: adds `project_vapid_keys` and `web_push_subscriptions` tables. Apply via:
   ```bash
   cd apps/worker
   wrangler d1 migrations apply fluxychat-db --remote
@@ -206,15 +206,15 @@ Subscriptions with `failure_count >= 10` are skipped until a manual unsubscribe/
 |---------|--------|-------|
 | Chrome / Edge / Opera | ✅ | Full support |
 | Firefox | ✅ | Full support, no quota difference |
-| Safari 16+ macOS | ✅ | macOS only — Web Push is **not** supported in iOS Safari before 16.4 |
+| Safari 16+ macOS | ✅ | macOS only: Web Push is **not** supported in iOS Safari before 16.4 |
 | iOS Safari 16.4+ | ✅ PWA only | User must install to home screen |
 
 For iOS Safari < 16.4, fall back to FCM (`POST /push/devices` with `platform: "fcm"`).
 
 ## Security notes
 
-- The VAPID public key endpoint is **unauthenticated** by design — the public key is not secret; the JWT it signs is authenticated by the browser's push service.
-- Subscription endpoints are bound to the JWT user — one user cannot see another user's subscriptions via the API.
+- The VAPID public key endpoint is **unauthenticated** by design: the public key is not secret; the JWT it signs is authenticated by the browser's push service.
+- Subscription endpoints are bound to the JWT user: one user cannot see another user's subscriptions via the API.
 - The subject (`mailto:` or `https://`) is **required** by RFC 8292; push services may refuse requests with a missing or invalid subject.
 - VAPID JWT TTL defaults to 12 hours (per RFC 8292 recommendation) and is regenerated on every push.
 

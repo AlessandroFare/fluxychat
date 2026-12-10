@@ -108,7 +108,7 @@ export function AltHeroPreview({ sceneId, scene }: AltHeroPreviewProps) {
 
 function ChatHeroPreview({ scene }: { scene: HeroPreviewScene }) {
   const [typing, setTyping] = useState("");
-  const full = "Hey team — deploy v2.4 looks good from here 🚀";
+  const full = "Hey team. Deploy v2.4 looks good from here 🚀";
   const [msgs, setMsgs] = useState<Array<{ who: string; text: string; self?: boolean }>>([
     { who: "Maya", text: "Staging passed. Ready when you are." },
   ]);
@@ -126,7 +126,7 @@ function ChatHeroPreview({ scene }: { scene: HeroPreviewScene }) {
       window.setTimeout(() => {
         setMsgs((m) => [
           ...m,
-          { who: "fluxybot", text: "Nice — I opened a thread summary card for the release notes." },
+          { who: "fluxybot", text: "Nice. I opened a thread summary card for the release notes." },
         ]);
       }, 700);
     }, full.length * 45 + 400);

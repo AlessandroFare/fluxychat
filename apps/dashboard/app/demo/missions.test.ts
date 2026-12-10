@@ -86,7 +86,7 @@ describe("reduceMissionProgress", () => {
   it("replay evidence uses the real restored count and duration", () => {
     expect(
       evidenceForEvent({ type: "replay_restored", replayed: 7, durationSec: 1.84 }),
-    ).toBe("Reconnected — 7 messages restored in 1.8s");
+    ).toBe("Reconnected: 7 messages restored in 1.8s");
   });
 
   it("returns null next mission when all six are done", () => {

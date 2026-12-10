@@ -41,7 +41,7 @@ function StepBubble({ step }: { step: AgentDebateStep }) {
       {step.status === "running" && !step.content ? (
         <p className="text-xs text-muted-foreground">Thinking…</p>
       ) : (
-        <p className="whitespace-pre-wrap text-foreground">{step.content || "—"}</p>
+        <p className="whitespace-pre-wrap text-foreground">{step.content || "None"}</p>
       )}
     </li>
   );

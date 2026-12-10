@@ -118,7 +118,7 @@ export function OpsMcpConnectionsCard({ token }: { token: string }) {
                         ? `Connected${connection.scopes ? ` · ${connection.scopes}` : ""}${
                             connection.status !== "active" ? ` · ${connection.status}` : ""
                           }`
-                        : "Not connected — calls from your runs are denied until you connect"}
+                        : "Not connected. Calls from your runs are denied until you connect"}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

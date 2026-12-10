@@ -230,7 +230,7 @@ export function LandingRoomAtlas() {
       <div className={styles.sectionHead} data-fx-rise>
         <span className={styles.label}>Optional modules</span>
         <h2 className={styles.h2}>
-          <SplitText text="Live events, games, devices, fleet — same room." />
+          <SplitText text="Live events, games, devices, fleet: one room." />
         </h2>
         <p className={styles.sectionLead}>
           Broadcast with chat overlay, server-authoritative game ticks, device shadows over HTTP

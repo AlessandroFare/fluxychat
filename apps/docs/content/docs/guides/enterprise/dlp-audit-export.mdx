@@ -16,7 +16,7 @@ FluxyChat ships built-in data loss prevention (DLP) for chat content plus admin 
 5. **Export SOC 2 evidence** JSON from the same page.
 6. **Generate ops evidence pack** to record what the governed agents actually did (runs, approvals, incidents).
 
-## SDK — local PHI/PCI detection
+## SDK: local PHI/PCI detection
 
 Use `createDlpDetector()` in middleware or before sending agent prompts:
 
@@ -33,7 +33,7 @@ console.log(result.redacted);   // redacted text when action is redact
 
 Default patterns include US SSN (PHI), credit card (PCI), email, and phone.
 
-## Worker — scan before persist
+## Worker: scan before persist
 
 Admin JWT required.
 
@@ -92,9 +92,9 @@ Scheduled exports: `POST /admin/audit-export/schedules` with `frequency`, `forma
 
 Dashboard **SOC 2** page calls:
 
-- `GET /api/soc2/dashboard` — control, risk, and incident counts
-- `GET /api/soc2/evidence` — downloadable evidence bundle
-- `POST /api/soc2/reports/evidence` — build an **operations evidence pack** (markdown) from live data: incidents and MTTR, governed agent runs, approvals, and the tool and policy controls in force. The document is stored as an `soc2_reports` row (`reportType: audit`) and returned in the response; the SOC 2 page exposes it as **Generate ops evidence pack**.
+- `GET /api/soc2/dashboard`: control, risk, and incident counts
+- `GET /api/soc2/evidence`: downloadable evidence bundle
+- `POST /api/soc2/reports/evidence`: build an **operations evidence pack** (markdown) from live data: incidents and MTTR, governed agent runs, approvals, and the tool and policy controls in force. The document is stored as an `soc2_reports` row (`reportType: audit`) and returned in the response; the SOC 2 page exposes it as **Generate ops evidence pack**.
 
 ```bash
 curl -X POST "$WORKER_URL/api/soc2/reports/evidence" \
@@ -113,9 +113,9 @@ Combine with audit export and DLP scan history (`GET /admin/dlp-integrations/sca
 
 These endpoints record PHI access and detections in your project. Recording them does not satisfy HIPAA safeguards, and there is no FluxyChat BAA behind them (see the note at the top of this page):
 
-- `POST /api/hipaa/phi/access` — access audit trail
-- `POST /api/hipaa/phi/detections` — detection events
-- `GET /api/hipaa/phi/detections` — review queue
+- `POST /api/hipaa/phi/access`: access audit trail
+- `POST /api/hipaa/phi/detections`: detection events
+- `GET /api/hipaa/phi/detections`: review queue
 
 See [SAML signature verification](/docs/security/saml-signature-verification) for signature verification when SSO is enabled alongside compliance exports.
 

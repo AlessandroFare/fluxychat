@@ -70,7 +70,7 @@ export function RoomSentimentPanel({ client, roomId, days = 7 }: RoomSentimentPa
         <p className="text-xs text-red-600">{error}</p>
       ) : !data || data.aggregate.total === 0 ? (
         <p className="text-xs text-muted-foreground">
-          No reactions in the last {days} days — mood appears once members react to messages.
+          No reactions in the last {days} days. Mood appears once members react to messages.
         </p>
       ) : (
         <div className="space-y-3">

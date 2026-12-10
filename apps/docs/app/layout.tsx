@@ -14,7 +14,7 @@ export const metadata = createMetadata({
     template: "%s | FluxyChat Docs",
     default: "FluxyChat Docs",
   },
-  description: "Documentation for FluxyChat — realtime platform on Cloudflare.",
+  description: "Documentation for FluxyChat, a realtime platform on Cloudflare.",
   metadataBase: baseUrl,
 });
 

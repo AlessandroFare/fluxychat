@@ -60,7 +60,7 @@ export function GameShowcasePanel({ session }: { session: ShowcaseSession }) {
       setStatus(
         error instanceof Error
           ? `Simulated match · ${error.message.split(":")[0]}`
-          : "Simulated arena — enable /games on Worker for live state",
+          : "Simulated arena. Enable /games on the Worker for live state",
       );
       setMatchId("demo-match");
       setTick((t) => t + 1);

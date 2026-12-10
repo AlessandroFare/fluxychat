@@ -211,7 +211,7 @@ export default function SettingsPage() {
       <div className="mt-8">
         <SettingsCard
           title="Danger zone"
-          description="Irreversible actions live on the pages that own them — there is no project deletion here."
+          description="Irreversible actions live on the pages that own them. There is no project deletion here."
           danger
         >
           <p className="text-sm text-muted-foreground">
@@ -240,7 +240,7 @@ export default function SettingsPage() {
       <h2 className="mt-10 text-sm font-semibold">Composable UI Kit</h2>
       <p className="text-xs text-muted-foreground mb-4">Configure ChannelList, ThreadView, MessageList, and Composer defaults.</p>
       <Banner variant="info" className="mb-4">
-        Preview only — these controls change the demo on this page and are <strong>not saved</strong>. Reloading resets them.
+        Preview only: these controls change the demo on this page and are <strong>not saved</strong>. Reloading resets them.
       </Banner>
       <UiKitConfigurator />
 
@@ -248,7 +248,7 @@ export default function SettingsPage() {
       <h2 className="mt-10 text-sm font-semibold">Translation Preferences</h2>
       <p className="text-xs text-muted-foreground mb-4">Set source/target language, auto-detect, and glossary terms for real-time translation.</p>
       <Banner variant="info" className="mb-4">
-        Preview only — these preferences are <strong>not saved</strong>. For persistent room translation use{" "}
+        Preview only: these preferences are <strong>not saved</strong>. For persistent room translation use{" "}
         <Link href="/settings/translation" className="font-medium underline-offset-2 hover:underline">
           Translation settings
         </Link>

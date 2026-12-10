@@ -1,4 +1,4 @@
-# FluxyChat Unity SDK — **unpublished stub**
+# FluxyChat Unity SDK: **unpublished stub**
 
 > Not a supported product surface. Do not list this in marketing as a shipping SDK.
 > Gold path: `@fluxy-chat/sdk` (TypeScript).

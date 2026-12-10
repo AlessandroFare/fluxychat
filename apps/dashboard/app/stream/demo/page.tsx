@@ -605,7 +605,7 @@ function AnglesPanel({
           <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
             <Video className="size-12 opacity-30" />
             <span className="text-sm">{active?.label || "No camera selected"}</span>
-            <code className="text-[10px] opacity-50">{active?.streamUrl || "—"}</code>
+            <code className="text-[10px] opacity-50">{active?.streamUrl || "None"}</code>
           </div>
           {active && (
             <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-semibold text-white">
@@ -1184,7 +1184,7 @@ function CommercePanel({
                 Buy now →
               </button>
               <p className="text-[10px] text-white/40">
-                Shown at {active.shownAt ? new Date(active.shownAt).toLocaleTimeString() : "—"}
+                Shown at {active.shownAt ? new Date(active.shownAt).toLocaleTimeString() : "None"}
               </p>
             </div>
           ) : (

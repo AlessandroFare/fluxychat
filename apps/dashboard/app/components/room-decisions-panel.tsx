@@ -91,11 +91,11 @@ export function RoomDecisionsPanel({ roomId, memberJwt }: { roomId: string; memb
                   {row.noul != null ? ` noul=${Number(row.noul).toFixed(2)}` : ""}
                 </td>
                 <td className="py-1 pr-2">
-                  {row.model || "—"}
+                  {row.model || "None"}
                   {row.cascadedFrom ? ` via ${row.cascadedFrom}` : ""}
                 </td>
                 <td className="py-1 pr-2">{row.mode}</td>
-                <td className="py-1 pr-2">{row.humanOutcome || "—"}</td>
+                <td className="py-1 pr-2">{row.humanOutcome || "None"}</td>
               </tr>
             ))}
           </tbody>

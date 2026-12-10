@@ -7,7 +7,7 @@ import { DsaReportForm } from "./dsa-report-form";
 import styles from "../landing/landing-c.module.css";
 
 export const metadata: Metadata = buildPageMetadata({
-  title: "Report illegal content — FluxyChat",
+  title: "Report illegal content | FluxyChat",
   description:
     "Notice-and-action form for hosted FluxyChat share pages. Hosting duties under the EU DSA. Not legal advice.",
   path: "/report",

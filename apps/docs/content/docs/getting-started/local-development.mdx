@@ -1,6 +1,6 @@
 ---
 title: "Local Development Guide"
-description: "Everything you need to run FluxyChat locally — from fresh clone to sending your first message, testing agents, and debugging the dashboard onboarding flow."
+description: "Everything you need to run FluxyChat locally: from fresh clone to sending your first message, testing agents, and debugging the dashboard onboarding flow."
 ---
 ## Prerequisites
 
@@ -9,8 +9,8 @@ description: "Everything you need to run FluxyChat locally — from fresh clone 
 | **Node.js** | 22.x | Required for all apps and scripts (see `.nvmrc`) |
 | **pnpm** | 10.x | Monorepo package manager (`corepack enable && pnpm install -g pnpm`) |
 | **Git** | 2.x | |
-| **Cloudflare account** (optional) | — | Only needed for remote D1/R2 binding or deployment |
-| **Clerk account** (optional) | — | Only needed if you want auth UI; dashboard works without it |
+| **Cloudflare account** (optional) | - | Only needed for remote D1/R2 binding or deployment |
+| **Clerk account** (optional) | - | Only needed if you want auth UI; dashboard works without it |
 
 > **Without a Cloudflare account**, `wrangler dev` creates local D1/KV/R2 bindings automatically via Miniflare. You only need real bindings for production deployment.
 
@@ -26,7 +26,7 @@ pnpm install
 
 ## 2. Environment Setup
 
-Run the automated setup script — it copies template files without overwriting existing ones:
+Run the automated setup script: it copies template files without overwriting existing ones:
 
 ```bash
 pnpm run dev:setup
@@ -44,11 +44,11 @@ For basic local dev, you only need these entries:
 # Required for project provisioning
 ALLOW_DEV_PROVISION=true
 
-# Optional — enable hosted multi-tenant mode
+# Optional: enable hosted multi-tenant mode
 HOSTED_MULTI_TENANT=true
 FLUXY_PLATFORM_PROJECT_ID=<your-uuid-or-omit>
 
-# Optional — AI/LLM provider keys (uncomment what you use)
+# Optional: AI/LLM provider keys (uncomment what you use)
 # AI_API_KEY=sk-...
 # ANTHROPIC_API_KEY=sk-ant-...
 # OPENROUTER_API_KEY=sk-or-...
@@ -56,12 +56,12 @@ FLUXY_PLATFORM_PROJECT_ID=<your-uuid-or-omit>
 # DEEPSEEK_API_KEY=sk-...
 # OLLAMA_BASE_URL=http://localhost:11434   # for local models
 
-# Optional — feature flags
+# Optional: feature flags
 FEATURE_VOICE_MESSAGES=true
 FEATURE_REPLY_SUGGESTIONS=true
 ```
 
-The full template (`apps/worker/.dev.vars.example`) documents 100+ variables covering Stripe, rate limits, SMS OTP, push notifications, quotas, and more. Most default to sensible values — only set what you need.
+The full template (`apps/worker/.dev.vars.example`) documents 100+ variables covering Stripe, rate limits, SMS OTP, push notifications, quotas, and more. Most default to sensible values, only set what you need.
 
 ### Dashboard: `apps/dashboard/.env.local`
 
@@ -69,16 +69,16 @@ The full template (`apps/worker/.dev.vars.example`) documents 100+ variables cov
 # Point dashboard at your local worker
 NEXT_PUBLIC_FLUXYCHAT_WORKER_URL=http://127.0.0.1\:8787
 
-# Optional — Clerk auth (omit for manual quickstart mode)
+# Optional: Clerk auth (omit for manual quickstart mode)
 # NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 # CLERK_SECRET_KEY=sk_test_...
 # NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/onboarding
 
-# Optional — console gate (skip for local dev)
+# Optional: console gate (skip for local dev)
 # CONSOLE_GATE_SECRET=your-secret-here
 ```
 
-> **Without Clerk**: The dashboard runs in manual mode — you'll use the `/onboarding` flow to enter a Worker URL and API key directly. The `UserButton` and sign-in/sign-up buttons are hidden.
+> **Without Clerk**: The dashboard runs in manual mode, you'll use the `/onboarding` flow to enter a Worker URL and API key directly. The `UserButton` and sign-in/sign-up buttons are hidden.
 
 ### AI Agent: `apps/ai-agent/.dev.vars`
 
@@ -96,7 +96,7 @@ JWT_SECRET=local-dev-secret
 pnpm run check:env
 ```
 
-This runs `scripts/check-env-readiness.mjs` — a pre-flight checklist that catches missing or inconsistent values.
+This runs `scripts/check-env-readiness.mjs`: a pre-flight checklist that catches missing or inconsistent values.
 
 ---
 
@@ -134,7 +134,7 @@ Turbo handles this automatically for `pnpm build`, but if you build manually:
 @fluxy-chat/protocol → @fluxy-chat/core → @fluxy-chat/sdk → @fluxy-chat/react → @fluxy-chat/ui → @fluxy-chat/agent → apps/dashboard
 ```
 
-The dashboard's `build` script in `package.json` chains these for you. Build `@fluxy-chat/core` before `@fluxy-chat/sdk`: the SDK depends on the core package, and `@fluxy-chat/core` 0.1.0 and `@fluxy-chat/sdk` 0.8.0 are published on npm — see [@fluxy-chat/core](/docs/core).
+The dashboard's `build` script in `package.json` chains these for you. Build `@fluxy-chat/core` before `@fluxy-chat/sdk`: the SDK depends on the core package, and `@fluxy-chat/core` 0.1.0 and `@fluxy-chat/sdk` 0.8.0 are published on npm, see [@fluxy-chat/core](/docs/core).
 
 ---
 
@@ -357,7 +357,7 @@ To auto-create FluxyChat projects when users sign up:
 | Dashboard "No active project" | JWT not in session | Go through `/onboarding` or set JWT in `localStorage` |
 | WebSocket connection refused | Worker not running | Ensure `pnpm dev` or `cd apps/worker && pnpm dev` is running |
 | Clerk sign-in loop | Missing redirect URLs | Set `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL=/onboarding` |
-| `UserButton` invisible | Clerk not configured | Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` — or use manual quickstart mode |
+| `UserButton` invisible | Clerk not configured | Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, or use manual quickstart mode |
 | Agent invoke timeout | No LLM API key in `.dev.vars` | Add `AI_API_KEY` or provider-specific key to `apps/worker/.dev.vars` |
 | Build error: `@fluxy-chat/sdk` not found | Packages not built | Run `pnpm build` from repo root (Turbo handles order) |
 | Voice messages not working | Feature flag off | Set `FEATURE_VOICE_MESSAGES=true` in `apps/worker/.dev.vars` |
@@ -370,7 +370,7 @@ For more troubleshooting, see [Troubleshooting](/docs/reference/troubleshooting)
 
 ```mermaid
 flowchart TB
-  subgraph dashboard["apps/dashboard — Next.js :3000"]
+  subgraph dashboard["apps/dashboard: Next.js :3000"]
     landing["/landing"]
     onboarding["/onboarding"]
     console["/rooms · /agents · /admin"]
@@ -378,7 +378,7 @@ flowchart TB
     onboarding --> console
   end
 
-  subgraph worker["apps/worker — Cloudflare Worker :8787"]
+  subgraph worker["apps/worker: Cloudflare Worker :8787"]
     rest["REST API"]
     ws["WebSocket"]
     do["Durable Objects\n(Room, User, RateLimit)"]
@@ -388,7 +388,7 @@ flowchart TB
     do --> d1
   end
 
-  subgraph agent["apps/ai-agent — Worker :8788"]
+  subgraph agent["apps/ai-agent: Worker :8788"]
     llm["Mention webhooks → LLM → replies"]
   end
 

@@ -99,7 +99,7 @@ export function FleetShowcasePanel({ session }: { session: ShowcaseSession }) {
             ? "Live GPS tracks from room"
             : fleetOverlay
               ? `Vehicle ${fleetOverlay.trackId} via fleet.gps_update`
-              : "Sample fleet overlay — ingest GPS with roomId or share location"}
+              : "Sample fleet overlay. Ingest GPS with roomId or share location"}
         </div>
       </div>
     </div>

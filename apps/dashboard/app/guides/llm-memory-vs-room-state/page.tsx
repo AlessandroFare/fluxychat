@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "LLM memory vs room state",
   description:
-    "Separate model memory from app conversation state — Durable Objects, D1 history, and tool-call visibility for AI chat products.",
+    "Separate model memory from app conversation state. Includes Durable Objects, D1 history, and tool-call visibility for AI chat products.",
   path: MARKETING_GUIDE_PATHS.llmMemoryVsRoomState,
 });
 

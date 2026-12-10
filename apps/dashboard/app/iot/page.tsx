@@ -112,7 +112,7 @@ export default function IotPage() {
         roomId: roomId.trim() || undefined,
       });
       setSelectedId(result.device.id);
-      setNotice(`Device ${result.device.id} registered. Copy the API key now — it is shown once: ${result.apiKey}`);
+      setNotice(`Device ${result.device.id} registered. Copy the API key now. It is shown once: ${result.apiKey}`);
       await loadDevices();
     } catch (err) {
       setError(messageFromUnknown(err, "Register failed"));
@@ -260,7 +260,7 @@ export default function IotPage() {
               ) : (
                 <Panel className="space-y-4">
                   <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                    <span>Health {health?.health ?? "—"}</span>
+                    <span>Health {health?.health ?? "None"}</span>
                     {health?.alerts?.length ? <Badge variant="outline">{health.alerts.join(", ")}</Badge> : null}
                   </div>
                   <div className="grid gap-2 sm:grid-cols-3">

@@ -21,9 +21,9 @@ if (result) {
 
 ## How It Works
 
-1. If the adapter provides `postEphemeral()` — sends natively (e.g., Slack `chat.postEphemeral`)
-2. If not, and `fallbackToDM` isn't `false` — opens a DM via `adapter.openDM()` and posts there
-3. If neither is available — returns `null`
+1. If the adapter provides `postEphemeral()`: sends natively (e.g., Slack `chat.postEphemeral`)
+2. If not, and `fallbackToDM` isn't `false`: opens a DM via `adapter.openDM()` and posts there
+3. If neither is available: returns `null`
 
 ## Options
 

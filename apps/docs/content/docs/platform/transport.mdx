@@ -11,7 +11,7 @@ Realtime delivery uses a **WebSocket-first** stack with automatic fallback in th
 GET /ws/room/:roomId?token=<JWT>
 ```
 
-Room state lives in a **Durable Object** — reconnections resume membership and recent history without losing the room kernel.
+Room state lives in a **Durable Object**: reconnections resume membership and recent history without losing the room kernel.
 
 ```ts
 import { FluxyChatClient } from "@fluxy-chat/sdk";
@@ -55,4 +55,4 @@ Connected clients still receive the event over WebSocket.
 
 ## Firewall note
 
-If corporate proxies block WebSockets, the SDK still delivers via SSE/polling — surface `connectionState.transport` in your UI.
+If corporate proxies block WebSockets, the SDK still delivers via SSE/polling: surface `connectionState.transport` in your UI.

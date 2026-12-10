@@ -34,7 +34,7 @@ Uses the `remend` library to scan backward from the end of the buffer for unclos
 
 ### Monotonic Output
 
-Wrapped tables are left open during streaming and closed only on `finish()`. This keeps output monotonic — downstream consumers can safely append deltas without worrying about mid-stream table closure.
+Wrapped tables are left open during streaming and closed only on `finish()`. This keeps output monotonic: downstream consumers can safely append deltas without worrying about mid-stream table closure.
 
 ## Usage
 
@@ -49,7 +49,7 @@ for await (const chunk of aiStream) {
   document.getElementById("output").innerHTML = renderer.getHtml();
 }
 
-// Finalize — closes any open tables, fences, markers
+// Finalize: closes any open tables, fences, markers
 renderer.finish();
 const finalHtml = renderer.getHtml();
 ```
@@ -74,5 +74,5 @@ The renderer is used inside `adapter-web.js` when streaming AI agent responses. 
 
 ## See Also
 
-- [Adapter Pattern Guide](/docs/guides/adapter-pattern) — Platform adapters and format conversion
-- [Card Builder Guide](/docs/guides/card-builder) — Rich interactive message elements
+- [Adapter Pattern Guide](/docs/guides/adapter-pattern): Platform adapters and format conversion
+- [Card Builder Guide](/docs/guides/card-builder): Rich interactive message elements

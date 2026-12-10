@@ -22,7 +22,7 @@ export function DemoEventInspector() {
       </p>
       {events.length === 0 ? (
         <p className="rounded-md border border-border p-3 text-[11px] text-muted-foreground">
-          No wire events yet. Send a message, ask the agent, or disconnect and replay — activity
+          No wire events yet. Send a message, ask the agent, or disconnect and replay. Activity
           shows up here in plain words.
         </p>
       ) : (

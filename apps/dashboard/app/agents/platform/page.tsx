@@ -213,7 +213,7 @@ function AgentsPanel({
         <EmptyState
           compact
           title="No worker agents yet"
-          description="Create one with the No-Code Builder — it lands here after the D1 write."
+          description="Create one with the No-Code Builder. It lands here after the D1 write."
         />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -437,7 +437,7 @@ function VersioningPanel({
                 <code className="text-[10px] text-muted-foreground">{v.commitHash.slice(0, 8)}</code>
                 {i === 0 && <span className="rounded bg-green-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-green-600">LATEST</span>}
               </div>
-              <div className="text-xs text-muted-foreground">{v.message || "—"}</div>
+              <div className="text-xs text-muted-foreground">{v.message || "None"}</div>
               <div className="text-[10px] text-muted-foreground">by {v.author} · {new Date(v.createdAt).toLocaleString()}</div>
             </div>
           </div>

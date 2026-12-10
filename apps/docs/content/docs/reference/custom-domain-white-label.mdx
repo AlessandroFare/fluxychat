@@ -57,7 +57,7 @@ await client.updateCustomDomain(id, { status: "active" });
 
 ## Security
 
-- Hostname must be a valid DNS name (no `www.` prefix — use `chat.` subdomains).
+- Hostname must be a valid DNS name (no `www.` prefix, use `chat.` subdomains).
 - Guest sessions on a custom host only work for rooms in that project.
 - Cross-tenant JWTs are rejected on white-label hosts.
 
@@ -80,9 +80,9 @@ White-label the chat shell on your marketing site and embed iframe:
   </head>
 ```
 
-2. Configure embed theme in dashboard **Embed widget** — saves `primaryColor` and launcher position; the generated snippet includes `data-primary-color` and `data-position`.
+2. Configure embed theme in dashboard **Embed widget**: saves `primaryColor` and launcher position; the generated snippet includes `data-primary-color` and `data-position`.
 
-3. On custom domains, `GET /public/host-config` returns optional `brand` JSON — use it to set `data-theme` dynamically:
+3. On custom domains, `GET /public/host-config` returns optional `brand` JSON, use it to set `data-theme` dynamically:
 
 ```ts
 const host = await client.getPublicHostConfig();

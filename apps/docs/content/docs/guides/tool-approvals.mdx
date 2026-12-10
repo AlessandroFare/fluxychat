@@ -99,7 +99,7 @@ The generic function receives:
 Manual approval requires two calls when using `runAgentLoop`:
 
 1. Configure `toolApproval` + `onApprovalRequired` callback
-2. The callback receives an `ApprovalRequest` — return `true` to approve or `false` to deny
+2. The callback receives an `ApprovalRequest`: return `true` to approve or `false` to deny
 
 ```ts
 const result = await runAgentLoop({
@@ -164,10 +164,10 @@ The signature binds the approval to the exact tool name, tool call ID, and input
 
 `resolveToolApproval` follows this order:
 
-1. **Generic function** (if `toolApproval` is a function) — evaluated first
-2. **Per-tool function** (if `toolApproval[toolName]` is a function) — evaluated with typed input
-3. **Per-tool status** (string or object status) — direct match
-4. **needsApproval legacy** (`tool.needsApproval`) — fallback for backward compatibility
+1. **Generic function** (if `toolApproval` is a function): evaluated first
+2. **Per-tool function** (if `toolApproval[toolName]` is a function): evaluated with typed input
+3. **Per-tool status** (string or object status): direct match
+4. **needsApproval legacy** (`tool.needsApproval`): fallback for backward compatibility
 
 User-defined settings always take precedence over tool-defined settings.
 

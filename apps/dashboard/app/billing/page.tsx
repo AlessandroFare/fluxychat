@@ -316,7 +316,7 @@ export default function BillingPage() {
                   {maxPct >= 80 && (
                     <div className="mb-4 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-foreground">
                       {maxPct}% of a monthly quota is used. Over-plan calls return{" "}
-                      <code>402 quota_exceeded</code> — upgrade before your users feel it.
+                      <code>402 quota_exceeded</code>. Upgrade before your users feel it.
                     </div>
                   )}
                   {metrics.map((metric) => {
@@ -361,7 +361,7 @@ export default function BillingPage() {
               </p>
               <p>
                 <strong className="text-foreground">Hibernation is the lever.</strong> Rooms
-                hibernate when idle, so duration stops accumulating — Cloudflare&apos;s worked
+                hibernate when idle, so duration stops accumulating. Cloudflare&apos;s worked
                 chat example runs ~7× cheaper hibernated. The classic bill-shock is an alarm
                 loop rescheduling itself forever.{" "}
                 <a className="underline underline-offset-2" href="/guides/durable-objects-bill-shock">
@@ -370,7 +370,7 @@ export default function BillingPage() {
               </p>
               <p>
                 At 90%+ of any quota above, the bar turns red and the Worker rejects over-plan
-                usage — upgrade before your users feel it.
+                usage. Upgrade before your users feel it.
               </p>
             </div>
           </Section>

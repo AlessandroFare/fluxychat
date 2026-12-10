@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "In-app chat vs support desk",
   description:
-    "FluxyChat is room infrastructure for chat inside your SaaS — not Intercom or Zendesk. SDK, agent timeline, optional self-host on Cloudflare.",
+    "FluxyChat is room infrastructure for chat inside your SaaS, not Intercom or Zendesk. SDK, agent timeline, optional self-host on Cloudflare.",
   path: MARKETING_GUIDE_PATHS.inAppChatVsSupportDesk,
 });
 

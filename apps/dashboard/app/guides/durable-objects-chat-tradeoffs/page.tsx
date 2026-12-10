@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Durable Objects tradeoffs for chat",
   description:
-    "Single-threaded DOs per room, D1 for history, Workers vs DO — honest architecture FAQ for Cloudflare realtime chat.",
+    "Single-threaded DOs per room, D1 for history, Workers vs DO: an honest architecture FAQ for Cloudflare realtime chat.",
   path: MARKETING_GUIDE_PATHS.durableObjectsChatTradeoffs,
 });
 

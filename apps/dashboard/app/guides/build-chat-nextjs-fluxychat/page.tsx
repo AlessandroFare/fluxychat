@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Build chat with Next.js and FluxyChat",
   description:
-    "Step-by-step Next.js + Cloudflare Workers chat: JWT Route Handler, useChat, reconnect, loadMore — like Nuxt CF tutorials but for your stack.",
+    "Step-by-step Next.js + Cloudflare Workers chat: JWT Route Handler, useChat, reconnect, loadMore, in the style of Nuxt CF tutorials but for your stack.",
   path: MARKETING_GUIDE_PATHS.buildChatNextjsFluxychat,
 });
 

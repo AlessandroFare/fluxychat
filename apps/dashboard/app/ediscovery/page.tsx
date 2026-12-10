@@ -313,7 +313,7 @@ export default function EdiscoveryPage() {
               <ul className="space-y-1 text-xs text-muted-foreground">
                 {evidence.map((e) => (
                   <li key={e.id}>
-                    {e.itemType} {e.itemId} · room {e.roomId ?? "—"} · {formatDateTime(e.collectedAt)}
+                    {e.itemType} {e.itemId} · room {e.roomId ?? "None"} · {formatDateTime(e.collectedAt)}
                   </li>
                 ))}
               </ul>

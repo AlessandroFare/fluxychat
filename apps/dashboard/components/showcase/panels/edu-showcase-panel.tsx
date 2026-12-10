@@ -32,7 +32,7 @@ export function EduShowcasePanel({ session }: { session: ShowcaseSession }) {
         question: "What should we cover in the live session?",
         options: ["Polls & quizzes", "Breakout rooms", "Stage go-live"],
       });
-      setNotice("Poll created — watch for poll.* server events.");
+      setNotice("Poll created. Watch for poll.* server events.");
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Failed to create poll");
     } finally {
@@ -68,7 +68,7 @@ export function EduShowcasePanel({ session }: { session: ShowcaseSession }) {
           Recent server events
         </p>
         {serverEvents.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No edu/poll events yet — create a poll or open /edu.</p>
+          <p className="text-xs text-muted-foreground">No edu/poll events yet. Create a poll or open /edu.</p>
         ) : (
           <ul className="space-y-1 font-mono text-xs text-foreground">
             {serverEvents.map((name) => (

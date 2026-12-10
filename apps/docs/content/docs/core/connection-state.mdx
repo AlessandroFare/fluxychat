@@ -16,7 +16,7 @@ description: Lifecycle, reconnect backoff, transport fallback, degraded-http.
 | `failed` | Auth or max attempts; the client stops until you attach again |
 | `degraded-http` | Socket down, HTTP publish still works (`canPublishViaHttp`) |
 | `degraded` | Unhealthy, not the HTTP fallback path |
-| `blocked` | Terminal refusal (auth or membership) — the client stops until you mint a new token or re-attach |
+| `blocked` | Terminal refusal (auth or membership): the client stops until you mint a new token or re-attach |
 | `idle` | Not started yet |
 | `disconnected` | Not connected (manual disconnect or fatal error) |
 

@@ -52,7 +52,7 @@ curl -X POST "$WORKER_URL/admin/voice-ai/metrics" \
 curl "$WORKER_URL/admin/voice-ai/stats" -H "Authorization: Bearer $ADMIN_JWT"
 ```
 
-## SDK — useVoice hook
+## SDK: useVoice hook
 
 ```typescript
 import { useVoice } from "@fluxy-chat/react";
@@ -67,7 +67,7 @@ await voice.start();
 await voice.processText("What's the weather?");
 ```
 
-Production keys (OpenAI/Gemini) are required for live STT/TTS — the dashboard runs pipeline simulation and metrics without billing.
+Production keys (OpenAI/Gemini) are required for live STT/TTS: the dashboard runs pipeline simulation and metrics without billing.
 
 ## Latency SLO & fallback
 
@@ -75,7 +75,7 @@ Production keys (OpenAI/Gemini) are required for live STT/TTS — the dashboard 
 |------|------------|------|
 | `realtime` | 300ms | OpenAI Realtime WS (default when mic available) |
 | `chunked` | ~500ms | REST STT/TTS segments when WS unavailable |
-| `text_only` | N/A | Dashboard demo / no mic — LLM+TTS text path |
+| `text_only` | N/A | Dashboard demo / no mic: LLM+TTS text path |
 
 The SDK auto-falls back: `realtime → chunked → text_only`. Set `autoFallback: false` to surface errors instead.
 

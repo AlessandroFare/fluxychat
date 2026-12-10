@@ -82,7 +82,7 @@ describe("MissionPanel", () => {
 
   it("read-only scene disables backend actions but keeps missions", () => {
     renderPanel(true);
-    expect(screen.getByText(/SCENA — read-only session/)).toBeInTheDocument();
+    expect(screen.getByText(/SCENA: read-only session/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Disconnect, then replay/ })).toBeDisabled();
     expect(screen.getByText(/Say hello to the room/)).toBeInTheDocument();
   });

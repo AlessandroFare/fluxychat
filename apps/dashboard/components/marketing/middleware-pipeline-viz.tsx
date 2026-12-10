@@ -167,7 +167,7 @@ export function MiddlewarePipelineViz({ className }: { className?: string }) {
       </div>
 
       <p className="mt-3 font-mono text-[10px] leading-relaxed text-zinc-300 sm:text-xs">
-        <span className="text-zinc-400">{"//"}</span> hooks run on your Worker before delivery — policy stays on the edge.
+        <span className="text-zinc-400">{"//"}</span> hooks run on your Worker before delivery. Policy stays on the edge.
       </p>
     </div>
   );

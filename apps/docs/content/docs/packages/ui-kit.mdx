@@ -43,7 +43,7 @@ Pass `token` instead of `guest` when you already have a member JWT. The widget f
 | `guest` | `boolean` | Call `joinPublicRoomAsGuest` (public room, no JWT) |
 | `publishableKey` | `string` | Browser `pk_` key. Required with `guest` on hosted public rooms |
 | `displayName` | `string` | Guest display name |
-| `client` | `FluxyChatClient` | Pre-built client — share one instance with inbox |
+| `client` | `FluxyChatClient` | Pre-built client: share one instance with inbox |
 | `userId` | `string` | Default `"user-1"` when constructing client internally |
 | `theme` | `FluxyThemeId` | `default`, `dark`, `minimal`, or `brand` |
 | `height` | `number \| string` | Widget height (default `480`) |
@@ -62,7 +62,7 @@ import { FluxyInboxPanel } from "@fluxy-chat/ui-kit";
 />
 ```
 
-Lists rooms/conversations and calls `onSelectItem` when the user picks one — pair with `FluxyChatWidget` and a shared `FluxyChatClient` for a full inbox + thread UX.
+Lists rooms/conversations and calls `onSelectItem` when the user picks one, pair with `FluxyChatWidget` and a shared `FluxyChatClient` for a full inbox + thread UX.
 
 ## assistant-ui (optional)
 
@@ -84,7 +84,7 @@ return <Thread runtime={runtime} />;
 
 ## Scaffold with CLI
 
-Fastest path — minimal Vite app with the widget only:
+Fastest path: minimal Vite app with the widget only:
 
 ```bash
 npx @fluxy-chat/create-fluxy-chat@latest my-chat --minimal
@@ -102,6 +102,6 @@ See [create-fluxy-chat](/docs/packages/create-fluxy-chat) for flags and template
 
 ## Related
 
-- [Quickstart](/docs/getting-started/quickstart) — first message end-to-end
-- [Core SDK](/docs/core) — `FluxyChatClient`, rooms, agents
-- [@fluxy-chat/react](/docs/packages/react) — `useChat`, connection state
+- [Quickstart](/docs/getting-started/quickstart): first message end-to-end
+- [Core SDK](/docs/core): `FluxyChatClient`, rooms, agents
+- [@fluxy-chat/react](/docs/packages/react): `useChat`, connection state

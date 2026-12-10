@@ -397,7 +397,7 @@ function NPCTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null }) {
         )}
       </div>
       <div>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Talk to {npcs[selected]?.name || "—"}</h3>
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Talk to {npcs[selected]?.name || "someone"}</h3>
         <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
           {rateLimitSec ? (
             <div className="mb-3 rounded-lg bg-amber-500/10 p-2 text-sm text-amber-700">

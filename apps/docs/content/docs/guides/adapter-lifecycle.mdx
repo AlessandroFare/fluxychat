@@ -51,7 +51,7 @@ Posts an ephemeral message visible only to a specific user. Falls back to DM whe
 await slackAdapter.postEphemeral(threadId, "Only you can see this", "U123");
 // Returns: { id: "msg-123", usedFallback: false }
 
-// Discord doesn't support ephemeral in the same way — falls back to DM
+// Discord doesn't support ephemeral in the same way, falls back to DM
 await discordAdapter.postEphemeral(threadId, "Private note", "123456789");
 // Returns: { id: "dm-msg-456", usedFallback: true }
 ```
@@ -179,6 +179,6 @@ webAdapter.mentionUser("alice");         // "@alice"
 
 ## See Also
 
-- [Unified Chat API](/docs/guides/unified-chat-api) — `chat.thread()`, `chat.openDM()`, `chat.shutdown()`
-- [Adapter Errors](/docs/guides/adapter-errors) — Error handling for adapter operations
-- [Adapter Pattern](/docs/guides/adapter-pattern) — Core adapter interface
+- [Unified Chat API](/docs/guides/unified-chat-api): `chat.thread()`, `chat.openDM()`, `chat.shutdown()`
+- [Adapter Errors](/docs/guides/adapter-errors): Error handling for adapter operations
+- [Adapter Pattern](/docs/guides/adapter-pattern): Core adapter interface

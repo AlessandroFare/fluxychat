@@ -96,7 +96,7 @@ export default function BroadcastPage() {
         const data = await res.json().catch(() => ({}));
         setActionError(
           data.error === "cloudflare_stream_not_configured"
-            ? "Cloudflare Stream is not configured on this Worker — add the Stream secrets or use your own ingest."
+            ? "Cloudflare Stream is not configured on this Worker. Add the Stream secrets or use your own ingest."
             : data.error || `HTTP ${res.status}`,
         );
       }
@@ -215,7 +215,7 @@ export default function BroadcastPage() {
             </div>
             {cameraOn && (
               <p className="mt-2 text-[11px] text-muted-foreground">
-                Local preview only — this camera is not published. Send your feed via OBS (RTMPS) or WHIP using the ingest details.
+                Local preview only: this camera is not published. Send your feed via OBS (RTMPS) or WHIP using the ingest details.
               </p>
             )}
             {isLive && (

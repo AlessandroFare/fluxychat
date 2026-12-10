@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Durable Objects hibernation and chat costs",
   description:
-    "WebSocket hibernation, idle connections, and room-per-DO billing hygiene for Cloudflare chat — avoid runaway DO duration charges.",
+    "WebSocket hibernation, idle connections, and room-per-DO billing hygiene for Cloudflare chat, and avoid runaway DO duration charges.",
   path: MARKETING_GUIDE_PATHS.durableObjectsHibernationCost,
 });
 

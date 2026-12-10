@@ -185,7 +185,7 @@ export function AskAiSidebar() {
               <p className="max-w-xs text-sm text-fd-muted-foreground">
                 {configured === false
                   ? "Ask AI is not configured yet. Browse the guides meanwhile."
-                  : "Ask anything about FluxyChat — SDK, Worker API, agents, or deployment."}
+                  : "Ask anything about FluxyChat: SDK, Worker API, agents, or deployment."}
               </p>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (

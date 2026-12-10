@@ -48,7 +48,7 @@ const stream = createResumableAgentStream({
   worker: {
     baseUrl: process.env.FLUXY_WORKER_URL!,
     token: adminJwt,
-    streamId: runId, // optional — defaults to sessionId
+    streamId: runId, // optional: defaults to sessionId
   },
 });
 ```

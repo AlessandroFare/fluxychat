@@ -126,7 +126,7 @@ export default function ComparePage() {
         {PARITY_SCENARIO.messagesPerMauMonth} persisted messages per MAU per month, Pusher counted at
         fan-out ×{PARITY_SCENARIO.pusherFanoutPerMessage} (publish + deliveries), Liveblocks at{" "}
         {PARITY_SCENARIO.liveblocksCollabMinutesPerMauMonth} collaboration minutes per MAU. FluxyChat
-        bills persisted messages, not MAU or deliveries — cursors are free.
+        bills persisted messages, not MAU or deliveries. Cursors are free.
       </p>
       <div className="mt-6 space-y-8">
         {PARITY_SCENARIOS.map((mau) => (
@@ -167,7 +167,7 @@ export default function ComparePage() {
         <Link href="/compare/liveblocks" className="text-brand underline underline-offset-2">Liveblocks</Link>,{" "}
         <Link href="/compare/partykit" className="text-brand underline underline-offset-2">PartyKit after the shutdown</Link>,{" "}
         <Link href="/compare/centrifugo" className="text-brand underline underline-offset-2">Centrifugo</Link>.
-        Estimates, not quotes — your message mix decides the real bill. Teams that want hosted
+        Estimates, not quotes. Your message mix decides the real bill. Teams that want hosted
         rooms with a written agreement instead of a beta label:{" "}
         <Link href="/pilot" className="text-brand underline underline-offset-2">the hosted pilot program</Link>.
       </p>
@@ -321,7 +321,7 @@ export default function ComparePage() {
               <tr key={row.package} className="border-b border-border last:border-0">
                 <td className="px-4 py-3 font-mono text-xs">{row.package}</td>
                 <td className="px-4 py-3">{row.gzipKb} kB</td>
-                <td className="px-4 py-3">{row.budgetKb != null ? `${row.budgetKb} kB` : "—"}</td>
+                <td className="px-4 py-3">{row.budgetKb != null ? `${row.budgetKb} kB` : "None"}</td>
                 <td className="px-4 py-3 text-muted-foreground">{row.note}</td>
               </tr>
             ))}

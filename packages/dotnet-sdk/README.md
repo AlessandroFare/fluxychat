@@ -1,4 +1,4 @@
-# FluxyChat .NET SDK — **unpublished stub**
+# FluxyChat .NET SDK: **unpublished stub**
 
 > Not a supported product surface. Not on NuGet. Do not list this in marketing as a shipping SDK.
 > Gold path: `npx @fluxy-chat/create-fluxy-chat@latest` and `@fluxy-chat/sdk`.

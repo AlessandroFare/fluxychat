@@ -153,7 +153,7 @@ export default function OpsRunsPage() {
         )}
       </Section>
 
-      <Section title="Invite an external reviewer" description="They get upload or comment rights only — never process admin and never write approval.">
+      <Section title="Invite an external reviewer" description="They get upload or comment rights only, with no process admin rights and no write approval.">
         <div className="flex flex-col gap-2 sm:flex-row">
           <Input
             placeholder="guest@partner.example"

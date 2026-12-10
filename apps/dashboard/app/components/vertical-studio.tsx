@@ -69,7 +69,7 @@ function liveMetrics(
   if (config.id === "edu") {
     return [
       { label: "Attendance heartbeats", value: String(snapshot?.attendance ?? 0) },
-      { label: "Room events", value: live ? "Live" : "—" },
+      { label: "Room events", value: live ? "Live" : "Idle" },
       { label: "Poll ticks", value: String(ws.polls) },
     ];
   }
@@ -266,7 +266,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
 
       {syncState === "partial" ? (
         <Banner variant="warn">
-          Some journey events did not reach the Worker — the workspace below mixes local and synced
+          Some journey events did not reach the Worker. The workspace below mixes local and synced
           state.
         </Banner>
       ) : syncState !== "synced" ? (

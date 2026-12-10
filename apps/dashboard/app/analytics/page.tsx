@@ -462,17 +462,17 @@ export default function AnalyticsPage() {
             <StatCard label="Active users" value={String(roomStats.activeUsers)} hint="Distinct senders" />
             <StatCard
               label="Webhook delivery"
-              value={slo ? `${(slo.sli.webhookSuccessRate * 100).toFixed(1)}%` : "—"}
+              value={slo ? `${(slo.sli.webhookSuccessRate * 100).toFixed(1)}%` : "None"}
               hint={slo ? `${slo.counters?.webhookDeliveriesDelivered ?? 0} delivered` : "Load SLO stats"}
             />
             <StatCard
               label="Agent invokes"
-              value={costs ? formatNumber(costs.totals.aiRuns) : "—"}
+              value={costs ? formatNumber(costs.totals.aiRuns) : "None"}
               hint={costs ? `${costs.totals.agentRunsFailed} failed` : "Admin JWT"}
             />
             <StatCard
               label="Request errors"
-              value={slo ? `${(slo.sli.requestErrorRate * 100).toFixed(2)}%` : "—"}
+              value={slo ? `${(slo.sli.requestErrorRate * 100).toFixed(2)}%` : "None"}
               hint={slo?.sloStatus.overallHealthy ? "SLO healthy" : "Check alerts"}
             />
           </div>

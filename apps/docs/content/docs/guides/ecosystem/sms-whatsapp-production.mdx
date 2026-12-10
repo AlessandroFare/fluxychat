@@ -13,12 +13,12 @@ FluxyChat pairs in-app realtime chat with **Sent.dm** for offline SMS/WhatsApp. 
 
 ## Production checklist
 
-1. **User opt-in** — store phone on member preferences via `PATCH /rooms/{roomId}/members/me/preferences`; never SMS without consent.
-2. **Rate limits** — set `OFFLINE_SMS_PER_USER_PER_HOUR` (default 6) and `OFFLINE_SMS_IDLE_MINUTES` (default 5).
-3. **Webhook verification** — verify `X-Fluxy-Signature` on `message.created` if using a custom consumer instead of built-in Worker automation.
-4. **Template params** — keep templates short; include deep link back to your app room.
-5. **Media** — disable `OFFLINE_SMS_MEDIA_ENABLED` if carriers reject attachment URLs in your region.
-6. **Monitoring** — use dashboard **Activities** and Sent.dm delivery logs; alert on spike in failed deliveries.
+1. **User opt-in**: store phone on member preferences via `PATCH /rooms/{roomId}/members/me/preferences`; never SMS without consent.
+2. **Rate limits**: set `OFFLINE_SMS_PER_USER_PER_HOUR` (default 6) and `OFFLINE_SMS_IDLE_MINUTES` (default 5).
+3. **Webhook verification**: verify `X-Fluxy-Signature` on `message.created` if using a custom consumer instead of built-in Worker automation.
+4. **Template params**: keep templates short; include deep link back to your app room.
+5. **Media**: disable `OFFLINE_SMS_MEDIA_ENABLED` if carriers reject attachment URLs in your region.
+6. **Monitoring**: use dashboard **Activities** and Sent.dm delivery logs; alert on spike in failed deliveries.
 
 ## Built-in Worker path
 

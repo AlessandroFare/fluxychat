@@ -5,7 +5,7 @@ Scaffold a FluxyChat Vite app or bot worker.
 ## Quick start
 
 ```bash
-# Hosted — Clerk, no wrangler
+# Hosted: Clerk, no wrangler
 npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y
 cd my-app && pnpm setup:hosted && pnpm dev
 

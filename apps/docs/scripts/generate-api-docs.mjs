@@ -115,14 +115,14 @@ function main() {
     "  summary: REST endpoints on your FluxyChat Worker.",
     "  description: |",
     "    Generated from `apps/worker/openapi.yaml` by",
-    "    `apps/docs/scripts/generate-api-docs.mjs` — do not edit by hand.",
+    "    `apps/docs/scripts/generate-api-docs.mjs`: do not edit by hand.",
     "    Regenerate with `pnpm --filter docs generate:api`.",
     "",
     "    ## Authentication at a glance",
     "",
-    "    * **Project API key** — `X-Fluxy-Api-Key: fc_…`. Server-only; mint JWTs and",
+    "    * **Project API key:** `X-Fluxy-Api-Key: fc_…`. Server-only; mint JWTs and",
     "      create rooms. Never ship this key to browsers.",
-    "    * **Member JWT** — `Authorization: Bearer eyJ…`. Short-lived token from",
+    "    * **Member JWT:** `Authorization: Bearer eyJ…`. Short-lived token from",
     "      `POST /auth/token` or `POST /auth/signin`. Used for messages, agents, inbox,",
     "      and most member-scoped routes.",
     "",
@@ -185,7 +185,7 @@ function main() {
   }
 
   // fumadocs-openapi groupBy:"tag" generates no pages without a top-level
-  // tags section — emit the used tags (previous order/descriptions first).
+  // tags section: emit the used tags (previous order/descriptions first).
   const usedTags = [...existingTags(out.join("\n")).values()];
   const orderedNames = [];
   for (const name of prevTagDefs.keys()) {

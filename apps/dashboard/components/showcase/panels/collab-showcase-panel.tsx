@@ -131,7 +131,7 @@ export function CollabShowcasePanel({ session }: { session: ShowcaseSession }) {
         </Button>
       </div>
       <p className="px-4 pb-4 text-[11px] leading-relaxed text-muted-foreground">
-        Notes sync via room <span className="font-medium text-foreground">client_event</span> — same WebSocket as chat. Full Yjs CRDT boards available on{" "}
+        Notes sync via room <span className="font-medium text-foreground">client_event</span>, on the same WebSocket as chat. Full Yjs CRDT boards available on{" "}
         <span className="font-medium text-foreground">/collab</span> (binary sync on the room DO).
       </p>
     </div>

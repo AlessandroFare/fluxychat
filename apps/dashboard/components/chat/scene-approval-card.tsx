@@ -37,7 +37,7 @@ export function SceneApprovalCard({
     >
       {demo ? (
         <p className="text-[10px] font-medium uppercase tracking-wide text-amber-800/80">
-          SCENA DEMO — nessuna chiamata eseguita
+          SCENA DEMO: nessuna chiamata eseguita
         </p>
       ) : null}
       <p className="mt-1 text-sm font-medium text-foreground">

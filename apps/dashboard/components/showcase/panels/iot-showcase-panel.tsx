@@ -40,7 +40,7 @@ export function IoTShowcasePanel({ session }: { session: ShowcaseSession }) {
         if (cancelled) return;
         deviceIdRef.current = "sensor-7";
         setDevices([{ id: "sensor-7", name: "Cold room A", tempC: 4.2, updatedAt: "local fallback" }]);
-        setError("Could not register device — using local fallback.");
+        setError("Could not register device, so this uses the local fallback.");
       });
     return () => {
       cancelled = true;
@@ -86,7 +86,7 @@ export function IoTShowcasePanel({ session }: { session: ShowcaseSession }) {
       setDevices((prev) =>
         prev.map((d) => (d.id === deviceId ? { ...d, tempC: nextTemp, updatedAt: "simulated" } : d)),
       );
-      setError("Worker IoT route unavailable — showing local simulation.");
+      setError("Worker IoT route unavailable, so this shows a local simulation.");
     } finally {
       setBusy(false);
     }

@@ -45,11 +45,11 @@ sequenceDiagram
 
 ## Integration points
 
-- `maybePushNotifyOnMessage` — batches per-recipient push
-- `createInAppNotification` — batches mention/DM in-app rows
-- `deliverUserDigest` — defers digest web push during quiet hours
-- Cron `*/15 * * * *` — `flushDueNotificationBatches`
-- `GET /notifications` — auto-flush when user opens inbox outside quiet hours
+- `maybePushNotifyOnMessage`: batches per-recipient push
+- `createInAppNotification`: batches mention/DM in-app rows
+- `deliverUserDigest`: defers digest web push during quiet hours
+- Cron `*/15 * * * *`: `flushDueNotificationBatches`
+- `GET /notifications`: auto-flush when user opens inbox outside quiet hours
 
 ## Migration
 

@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Agent-written Durable Objects, without the five-figure invoice",
   description:
-    "Reported DO alarm loops billed $34k in 8 days — one written by a coding agent cost $10,811. Rules for agent-generated DO code, and productized rooms with enforced quotas.",
+    "Reported DO alarm loops billed $34k in 8 days. One written by a coding agent cost $10,811. Rules for agent-generated DO code, and productized rooms with enforced quotas.",
   path: MARKETING_GUIDE_PATHS.agentSafeDo,
 });
 

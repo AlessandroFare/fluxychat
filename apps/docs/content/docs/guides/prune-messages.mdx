@@ -1,9 +1,9 @@
 ---
-title: "Prune Messages — Context Compaction"
+title: "Prune Messages: Context Compaction"
 description: "`pruneMessages` compacts a message array to stay within token or count limits while preserving essential context. Use it to prevent agent loops from growing bey"
 ---
 
-# Prune Messages — Context Compaction
+# Prune Messages: Context Compaction
 
 `pruneMessages` compacts a message array to stay within token or count limits while preserving essential context. Use it to prevent agent loops from growing beyond the model's context window.
 
@@ -28,9 +28,9 @@ const pruned = pruneMessages(messages, { maxMessages: 2 });
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `maxMessages` | `number` | — | Maximum number of messages to keep (system always preserved) |
-| `maxChars` | `number` | — | Maximum total characters across all messages |
-| `removeRoles` | `readonly AIMessageRole[]` | — | Filter out specific roles (e.g., `['tool']`) |
+| `maxMessages` | `number` | - | Maximum number of messages to keep (system always preserved) |
+| `maxChars` | `number` | - | Maximum total characters across all messages |
+| `removeRoles` | `readonly AIMessageRole[]` | - | Filter out specific roles (e.g., `['tool']`) |
 | `removeEmpty` | `boolean` | `false` | Remove messages with empty/no content |
 | `preserveLast` | `boolean` | `true` | Always keep the last non-system message |
 
@@ -93,5 +93,5 @@ function pruneMessages(
 
 ## See Also
 
-- [Loop Control](/docs/guides/loop-control) — `maxSteps`, `maxToolCalls` limits
-- [Subagents](/docs/guides/subagents) — context isolation pattern
+- [Loop Control](/docs/guides/loop-control): `maxSteps`, `maxToolCalls` limits
+- [Subagents](/docs/guides/subagents): context isolation pattern

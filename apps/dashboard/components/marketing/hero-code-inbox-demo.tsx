@@ -24,7 +24,7 @@ function Chat() {
 const SNIPPET_LINES = SNIPPET.split("\n");
 
 const INCOMING = "Hey team, is the SDK room scoped per project?";
-const OUTGOING = "Yes — pass X-Project-Id from your backend.";
+const OUTGOING = "Yes. Pass X-Project-Id from your backend.";
 const PLACEHOLDER = "Write a message…";
 
 const C = {

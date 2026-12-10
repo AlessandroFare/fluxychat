@@ -73,7 +73,7 @@ export default function TranscriptsPage() {
     <ConsoleShell>
       <ConsolePageHeader
         title="Conversation Transcripts"
-        description="Per-user transcripts stored by the worker (D1), keyed by your cross-platform user key. Your app appends through the SDK — this console lists, filters, and deletes."
+        description="Per-user transcripts stored by the worker (D1), keyed by your cross-platform user key. Your app appends through the SDK. This console lists, filters, and deletes."
       />
 
       {!api && (

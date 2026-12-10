@@ -208,7 +208,7 @@ export default function OpsSettingsPage() {
             {namedViews.map((view) => (
               <li key={view.name}>
                 <span className="font-medium text-foreground">{view.name}</span>
-                {view.columns?.length ? ` — columns: ${view.columns.join(", ")}` : ""}
+                {view.columns?.length ? `: columns: ${view.columns.join(", ")}` : ""}
                 {view.description ? ` (${view.description})` : ""}
               </li>
             ))}

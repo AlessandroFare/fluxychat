@@ -24,7 +24,7 @@ See `apps/dashboard/lib/dashboard-feature-flags.ts`.
 
 ## API
 
-`GET /client/feature-flags` — public; pass `Authorization: Bearer …` for user/project targeting.
+`GET /client/feature-flags`: public; pass `Authorization: Bearer …` for user/project targeting.
 
 ```json
 {
@@ -39,7 +39,7 @@ See `apps/dashboard/lib/dashboard-feature-flags.ts`.
 }
 ```
 
-SDK: `client.getFeatureFlags()` — applied automatically on room session connect for backoff.
+SDK: `client.getFeatureFlags()`, applied automatically on room session connect for backoff.
 
 ## Wrangler
 

@@ -5326,7 +5326,7 @@ paths:
           description: Forbidden
     post:
       summary: Unseal the room
-      description: Owner/admin only. Clears the seal and boot markers; the Durable Object boots light on the next wake (purged storage was not restored — use PITR snapshots for that).
+      description: Owner/admin only. Clears the seal and boot markers; the Durable Object boots light on the next wake (purged storage was not restored, use PITR snapshots for that).
       security:
         - bearerAuth: []
       responses:
@@ -6752,7 +6752,7 @@ paths:
   /fleet/gps:
     post:
       summary: Ingest one GPS location or a batch (vehicle key or member JWT)
-      description: "Accepts a member JWT, or a vehicle key (`fleet_…`) for this vehicle only (Authorization: Bearer or X-Device-Key) — a vehicle key works on this route exclusively and the Worker forces the key's own vehicleId. OwnTracks location JSON (`_type: location`) is accepted, arrays too; other `_type` values are skipped. Fans out `fleet.gps_update` on the room (default `fleet:{projectId}`)."
+      description: "Accepts a member JWT, or a vehicle key (`fleet_…`) for this vehicle only (Authorization: Bearer or X-Device-Key): a vehicle key works on this route exclusively and the Worker forces the key's own vehicleId. OwnTracks location JSON (`_type: location`) is accepted, arrays too; other `_type` values are skipped. Fans out `fleet.gps_update` on the room (default `fleet:{projectId}`)."
       security:
         - bearerAuth: []
       parameters:

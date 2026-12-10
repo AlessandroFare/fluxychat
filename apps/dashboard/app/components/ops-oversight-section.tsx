@@ -36,7 +36,7 @@ export function OpsOversightSection({ token, days = 30 }: { token: string; days?
   }, [token, days]);
 
   const fastSeconds = data?.fastSeconds ?? 10;
-  const fast = data?.fastShare == null ? "—" : `${Math.round(data.fastShare * 100)}% (${data.fastDecisions})`;
+  const fast = data?.fastShare == null ? "None" : `${Math.round(data.fastShare * 100)}% (${data.fastDecisions})`;
   return (
     <Section
       title="Oversight health"
@@ -52,17 +52,17 @@ export function OpsOversightSection({ token, days = 30 }: { token: string; days?
         <>
           {data.rubberStamp ? (
             <Banner variant="error">
-              Most decisions land under {data.fastSeconds}s — review quality, not speed, is what this control needs.
+              Most decisions land under {data.fastSeconds}s. Review quality, not speed, is what this control needs.
             </Banner>
           ) : null}
           <dl className="grid gap-3 text-sm sm:grid-cols-3">
             <Metric label="Decisions" value={`${data.decided} decided · ${data.pending} pending`} />
             <Metric
               label="Median decision"
-              value={data.medianDecisionSeconds == null ? "—" : `${Math.round(data.medianDecisionSeconds)}s`}
+              value={data.medianDecisionSeconds == null ? "None" : `${Math.round(data.medianDecisionSeconds)}s`}
             />
             <Metric label={`Under ${data.fastSeconds}s`} value={fast} />
-            <Metric label="Quorum met" value={data.quorumRequested ? `${data.quorumMet}/${data.quorumRequested}` : "—"} />
+            <Metric label="Quorum met" value={data.quorumRequested ? `${data.quorumMet}/${data.quorumRequested}` : "None"} />
             <Metric label="Denied" value={`${data.denied}/${data.decided}`} />
             <Metric label="Tool denials" value={String(data.toolDenials)} />
           </dl>

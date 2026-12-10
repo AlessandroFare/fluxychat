@@ -36,7 +36,7 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 </FluxyRealtimeProvider>
 ```
 
-`FluxyYjsProvider` accepts either **`token`** or **`authTokenProvider`** (JWT string or async function), and inherits the token when nested under `FluxyRealtimeProvider`. Do not pass `token=` to `FluxyRealtimeProvider` — there, use `authTokenProvider`, `publishableKey`, or `connectUrl`.
+`FluxyYjsProvider` accepts either **`token`** or **`authTokenProvider`** (JWT string or async function), and inherits the token when nested under `FluxyRealtimeProvider`. Do not pass `token=` to `FluxyRealtimeProvider`: there, use `authTokenProvider`, `publishableKey`, or `connectUrl`.
 
 ## Topics
 

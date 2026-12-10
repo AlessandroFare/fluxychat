@@ -143,7 +143,7 @@ export function getConnectionStatusLabel(
   if (normalized === "connecting") return "Connecting…";
   if (normalized === "disconnected") return "Disconnected";
   if (normalized === "failed") return "Connection failed";
-  if (normalized === "suspended") return "Suspended — still retrying";
+  if (normalized === "suspended") return "Suspended: still retrying";
   if (normalized === "blocked") return "Connection blocked";
 
   if (normalized === "reconnecting") {
@@ -155,14 +155,14 @@ export function getConnectionStatusLabel(
     return "Reconnecting…";
   }
 
-  if (normalized === "degraded") return "Degraded — realtime limited";
+  if (normalized === "degraded") return "Degraded: realtime limited";
 
   if (normalized === "degraded-http") {
     if (options.includeTransport) {
-      if (status === "sse") return "Degraded — live via SSE";
-      if (status === "polling") return "Degraded — live via polling";
+      if (status === "sse") return "Degraded: live via SSE";
+      if (status === "polling") return "Degraded: live via polling";
     }
-    return "Degraded — HTTP fallback active";
+    return "Degraded: HTTP fallback active";
   }
 
   return String(normalized);

@@ -46,7 +46,7 @@ export function RouteCopilotPanel({ copilot, loading }: RouteCopilotPanelProps) 
         <Bot className="mr-1 inline h-3 w-3" /> {copilot.advice}
       </div>
 
-      <div className="mt-2 text-[10px] text-muted-foreground/70">Hourly traffic pattern + randomised weather — heuristic, not live traffic.</div>
+      <div className="mt-2 text-[10px] text-muted-foreground/70">Hourly traffic pattern + randomised weather. It is a heuristic, not live traffic.</div>
     </div>
   );
 }

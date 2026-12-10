@@ -103,11 +103,11 @@ curl "$WORKER_URL/admin/bridges/stats" -H "Authorization: Bearer $ADMIN_JWT"
 
 ## Troubleshooting
 
-- **503 on webhook** — no signing secret configured. Add one from the dashboard (Secrets) or with PATCH.
-- **401 on webhook** — signature mismatch or a Slack timestamp older than 5 minutes.
-- **404 on webhook** — verify `bridgeId` and platform match (`slack` bridge only accepts the `/slack/` path).
-- **Messages not appearing inbound** — confirm a mapping exists for the external `channel_id` and the bridge status is `connected`.
-- **Outbound stuck pending or failed** — check `GET /deliveries` for `lastError`; delivery needs a bot token or a webhook URL.
-- **Slack duplicates** — ignore bot subtypes; the parser skips `message` events with `subtype`.
+- **503 on webhook**: no signing secret configured. Add one from the dashboard (Secrets) or with PATCH.
+- **401 on webhook**: signature mismatch or a Slack timestamp older than 5 minutes.
+- **404 on webhook**: verify `bridgeId` and platform match (`slack` bridge only accepts the `/slack/` path).
+- **Messages not appearing inbound**: confirm a mapping exists for the external `channel_id` and the bridge status is `connected`.
+- **Outbound stuck pending or failed**: check `GET /deliveries` for `lastError`; delivery needs a bot token or a webhook URL.
+- **Slack duplicates**: ignore bot subtypes; the parser skips `message` events with `subtype`.
 
 See also [Webhooks catalog](/docs/webhooks/catalog) for delivery signing and replay tooling, and [Matrix bridge](/docs/guides/matrix-bridge) for federation.

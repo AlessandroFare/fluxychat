@@ -3,7 +3,7 @@ title: CRM and helpdesk integrations
 description: Connect Salesforce, Zendesk, HubSpot, or Intercom for contact sync, tickets, and agent handoff.
 ---
 
-Native adapters for **Salesforce**, **Zendesk**, **HubSpot**, and **Intercom** — store connection configs per tenant, sync contacts/tickets, create tickets from chat, and hand off to in-room agents.
+Native adapters for **Salesforce**, **Zendesk**, **HubSpot**, and **Intercom**, store connection configs per tenant, sync contacts/tickets, create tickets from chat, and hand off to in-room agents.
 
 Configure from [**Settings → CRM**](/settings/crm) or the admin REST API.
 
@@ -58,7 +58,7 @@ curl -X POST "$WORKER_URL/admin/crm/tickets" \
   -H "Content-Type: application/json" \
   -d '{
     "provider": "zendesk",
-    "subject": "Chat escalation — billing question",
+    "subject": "Chat escalation: billing question",
     "description": "User asked about invoice #1234 in room room_support",
     "contactEmail": "alex@example.com",
     "priority": "high"
@@ -99,5 +99,5 @@ Production integrations should use the Worker `/admin/crm/*` routes above.
 
 ## Related
 
-- [AI agent handoff](/docs/guides/ai-agents/handoff) — human-in-the-loop escalation
-- [Slack/Discord bridge](/docs/guides/slack-discord-bridge) — omnichannel inbound
+- [AI agent handoff](/docs/guides/ai-agents/handoff): human-in-the-loop escalation
+- [Slack/Discord bridge](/docs/guides/slack-discord-bridge): omnichannel inbound

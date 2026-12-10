@@ -108,7 +108,7 @@ const QUICK_COMMANDS = [
   {
     label: "Install globally",
     command: "npm install -g @fluxy-chat/create-fluxy-chat",
-    description: "Scoped package only — unscoped create-fluxy-chat 404s on npm.",
+    description: "Scoped package only. The unscoped create-fluxy-chat 404s on npm.",
   },
 ] as const;
 

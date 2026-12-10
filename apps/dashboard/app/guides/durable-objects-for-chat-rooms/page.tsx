@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Durable Objects for chat rooms",
   description:
-    "Shared state coordination, WebSocket hibernation, and transactional consistency for chat on Cloudflare — how FluxyChat maps Room DOs and D1.",
+    "Shared state coordination, WebSocket hibernation, and transactional consistency for chat on Cloudflare: how FluxyChat maps Room DOs and D1.",
   path: MARKETING_GUIDE_PATHS.durableObjectsForChatRooms,
 });
 

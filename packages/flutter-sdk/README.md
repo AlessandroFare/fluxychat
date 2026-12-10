@@ -65,24 +65,24 @@ final response = await client.invokeAgent(
 
 ## Features
 
-- **REST API** — Rooms, messages, members, reactions, search
-- **WebSocket** — Real-time messaging with auto-reconnect (exponential backoff)
-- **Typing indicators** — Broadcast and receive typing status
-- **Presence** — Online/offline tracking per room
-- **Read receipts** — Track message delivery and read status
-- **Message reactions** — Emoji reactions on messages
-- **AI agents** — Invoke agents with streaming responses
-- **Message search** — Full-text search across rooms
-- **Optimistic delivery** — Instant UI updates with server confirmation
-- **E2E encryption** — Client-side encryption support (TLS + Double Ratchet roadmap)
-- **Polls** — Create and vote in polls
-- **File uploads** — Multipart file upload support
-- **Push notifications** — Web push and mobile device registration
-- **Custom domains** — Domain management API
-- **Webhook management** — Register and manage webhooks
-- **Scheduled messages** — Schedule messages for future delivery
-- **Message templates** — Template rendering with variable substitution
-- **Voice messages** — Voice message sending support
+- **REST API**: Rooms, messages, members, reactions, search
+- **WebSocket**: Real-time messaging with auto-reconnect (exponential backoff)
+- **Typing indicators**: Broadcast and receive typing status
+- **Presence**: Online/offline tracking per room
+- **Read receipts**: Track message delivery and read status
+- **Message reactions**: Emoji reactions on messages
+- **AI agents**: Invoke agents with streaming responses
+- **Message search**: Full-text search across rooms
+- **Optimistic delivery**: Instant UI updates with server confirmation
+- **E2E encryption**: Client-side encryption support (TLS + Double Ratchet roadmap)
+- **Polls**: Create and vote in polls
+- **File uploads**: Multipart file upload support
+- **Push notifications**: Web push and mobile device registration
+- **Custom domains**: Domain management API
+- **Webhook management**: Register and manage webhooks
+- **Scheduled messages**: Schedule messages for future delivery
+- **Message templates**: Template rendering with variable substitution
+- **Voice messages**: Voice message sending support
 
 ## API
 
@@ -102,42 +102,42 @@ final client = FluxyChatClient(
 
 ### Connection
 
-- `connect(roomId)` — Connect to a room via WebSocket
-- `disconnect()` — Disconnect from current room
-- `connectionStatus` — Stream of connection state changes
-- `connectUser()` — Connect to user channel for personal events
+- `connect(roomId)`: Connect to a room via WebSocket
+- `disconnect()`: Disconnect from current room
+- `connectionStatus`: Stream of connection state changes
+- `connectUser()`: Connect to user channel for personal events
 
 ### Rooms
 
-- `listRooms()` — List all accessible rooms
-- `getRoom(roomId)` — Get room details
-- `createRoom(name, {type})` — Create a new room
-- `updateRoom(roomId, data)` — Update room metadata
-- `deleteRoom(roomId)` — Delete a room
+- `listRooms()`: List all accessible rooms
+- `getRoom(roomId)`: Get room details
+- `createRoom(name, {type})`: Create a new room
+- `updateRoom(roomId, data)`: Update room metadata
+- `deleteRoom(roomId)`: Delete a room
 
 ### Messages
 
-- `sendMessage(roomId, content, {kind, metadata, parentId})` — Send a message
-- `sendOptimisticMessage(roomId, content)` — Send with optimistic UI update
-- `loadMessages(roomId, {limit, before})` — Load message history
-- `editMessage(roomId, messageId, content)` — Edit a message
-- `deleteMessage(roomId, messageId)` — Delete a message
-- `sendTyping(roomId, isTyping)` — Send typing indicator
-- `addReaction(roomId, messageId, emoji)` — Add emoji reaction
-- `removeReaction(roomId, messageId, emoji)` — Remove reaction
-- `sendReadReceipt(roomId, messageId)` — Mark message as read
+- `sendMessage(roomId, content, {kind, metadata, parentId})`: Send a message
+- `sendOptimisticMessage(roomId, content)`: Send with optimistic UI update
+- `loadMessages(roomId, {limit, before})`: Load message history
+- `editMessage(roomId, messageId, content)`: Edit a message
+- `deleteMessage(roomId, messageId)`: Delete a message
+- `sendTyping(roomId, isTyping)`: Send typing indicator
+- `addReaction(roomId, messageId, emoji)`: Add emoji reaction
+- `removeReaction(roomId, messageId, emoji)`: Remove reaction
+- `sendReadReceipt(roomId, messageId)`: Mark message as read
 
 ### AI Agents
 
-- `invokeAgent(roomId, agentId, message)` — Invoke an AI agent
-- `listAgents()` — List available agents
-- `getAgent(agentId)` — Get agent details
+- `invokeAgent(roomId, agentId, message)`: Invoke an AI agent
+- `listAgents()`: List available agents
+- `getAgent(agentId)`: Get agent details
 
 ### Events
 
-- `on(event, handler)` — Subscribe to events
-- `off(event, handler)` — Unsubscribe from events
-- `onStatusChange(handler)` — Connection status changes
+- `on(event, handler)`: Subscribe to events
+- `off(event, handler)`: Unsubscribe from events
+- `onStatusChange(handler)`: Connection status changes
 
 **Available events:** `message`, `message_edit`, `message_delete`, `typing`, `presence`, `reaction`, `read`, `member_joined`, `member_left`, `agentTyping`, `agentRun`, `stream`, `error`
 
@@ -158,5 +158,5 @@ flutter test
 
 ## License
 
-MIT — see LICENSE for details.
+MIT. See LICENSE for details.
 

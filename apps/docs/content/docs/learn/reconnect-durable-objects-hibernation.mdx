@@ -21,13 +21,13 @@ A sealed room:
 
 - closes WebSocket connections with code `1011`, reason `room_sealed` (SDK `onDisconnect` reports `reason: "server_error"`, `reasonText: "room_sealed"`);
 - refuses stream operations (`503 { error: "room_sealed" }`) and skips announcements and alarms (no agent schedules);
-- keeps serving reads, D1 history, and REST writes — messages still persist, nobody receives them live.
+- keeps serving reads, D1 history, and REST writes: messages still persist, nobody receives them live.
 
 ```bash
-# Status — any room member
+# Status: any room member
 curl "$WORKER_URL/rooms/$ROOM_ID/sealed" -H "Authorization: Bearer $JWT"
 
-# Recover — owner/admin. Clears the seal; purged DO storage is NOT restored
+# Recover: owner/admin. Clears the seal; purged DO storage is NOT restored
 # (use PITR snapshots at /rooms/{id}/pitr if you need the pre-crash state).
 curl -X POST "$WORKER_URL/rooms/$ROOM_ID/sealed" -H "Authorization: Bearer $ADMIN_JWT"
 ```
@@ -72,7 +72,7 @@ const conn = client.connectRoom(roomId, {
 | `protocol_unsupported` | client protocol newer than the server | no |
 | `auth_failed` | other 1008 refusals (`Unauthorized`, policy) | no |
 | `reconnect_failed` | attempts exhausted (pairs with `onReconnectFailed`) | no |
-| `unknown` | unrecognized code — inspect `code` / `reasonText` | — |
+| `unknown` | unrecognized code: inspect `code` / `reasonText` | - |
 
 `onDisconnect` can fire more than once per connection (once per dropped socket); a
 `willReconnect: false` entry is terminal. Raw mapping is exported too:

@@ -363,12 +363,12 @@ export default function SecurityPage() {
 
                 {showTokenDetails ? (
                   <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                    <TokenDetail label="Algorithm" value={tokenInfo.algorithm ?? "—"} icon={Key} />
-                    <TokenDetail label="Key ID" value={tokenInfo.keyId ?? "—"} icon={Fingerprint} />
-                    <TokenDetail label="Provider" value={tokenInfo.provider ?? "—"} icon={Shield} />
+                    <TokenDetail label="Algorithm" value={tokenInfo.algorithm ?? "None"} icon={Key} />
+                    <TokenDetail label="Key ID" value={tokenInfo.keyId ?? "None"} icon={Fingerprint} />
+                    <TokenDetail label="Provider" value={tokenInfo.provider ?? "None"} icon={Shield} />
                     <TokenDetail
                       label="Expires"
-                      value={tokenInfo.expiresAt ? new Date(tokenInfo.expiresAt).toLocaleString() : "—"}
+                      value={tokenInfo.expiresAt ? new Date(tokenInfo.expiresAt).toLocaleString() : "None"}
                       icon={FileKey}
                     />
                   </div>

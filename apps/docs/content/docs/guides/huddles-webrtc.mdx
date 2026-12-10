@@ -1,9 +1,9 @@
 ---
-title: Huddles — audio, video, and screen share
+title: "Huddles: audio, video, and screen share"
 description: WebRTC huddles with worker call sessions, captions, and optional recording.
 ---
 
-**Huddles** combine the SDK `createHuddle()` helper with worker **call sessions**. Default media path is **Cloudflare Realtime SFU** (no rooms on the SFU — the Durable Object is the room). LiveKit JWT mint is a fallback when `LIVEKIT_*` is set.
+**Huddles** combine the SDK `createHuddle()` helper with worker **call sessions**. Default media path is **Cloudflare Realtime SFU** (no rooms on the SFU, the Durable Object is the room). LiveKit JWT mint is a fallback when `LIVEKIT_*` is set.
 
 ## Realtime SFU signaling
 
@@ -78,7 +78,7 @@ curl -X POST "$WORKER_URL/admin/calls/{callId}/recording" \
   -d '{"enabled":true}'
 ```
 
-## SDK — local huddle
+## SDK: local huddle
 
 ```typescript
 import { createHuddle } from "@fluxy-chat/sdk";
@@ -105,4 +105,4 @@ curl "$WORKER_URL/admin/calls/active" -H "Authorization: Bearer $ADMIN_JWT"
 curl "$WORKER_URL/admin/calls/stats" -H "Authorization: Bearer $ADMIN_JWT"
 ```
 
-Optional E2E encryption can be layered via room E2E keys — see [Voice huddles core doc](/docs/core/voice-huddles).
+Optional E2E encryption can be layered via room E2E keys, see [Voice huddles core doc](/docs/core/voice-huddles).

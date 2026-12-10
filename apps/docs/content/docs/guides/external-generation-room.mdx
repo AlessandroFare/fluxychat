@@ -18,7 +18,7 @@ await publishExternalGenerationToRoom({
 });
 ```
 
-This is `POST /messages`. If your job is still yielding strings, `publishExternalGenerationChunksToRoom` creates one row then `PATCH`es it. Room sockets see those edits. The Agent Durable Object stays out of that turn. Keep traces on **feeds**. Hosted is beta — this is not Think resume and not an Inngest product we run.
+This is `POST /messages`. If your job is still yielding strings, `publishExternalGenerationChunksToRoom` creates one row then `PATCH`es it. Room sockets see those edits. The Agent Durable Object stays out of that turn. Keep traces on **feeds**. Hosted is beta: this is not Think resume and not an Inngest product we run.
 
 ```ts
 import { publishExternalGenerationChunksToRoom } from "@fluxy-chat/sdk";

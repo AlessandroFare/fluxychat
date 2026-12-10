@@ -36,10 +36,10 @@ curl -X POST "$WORKER_URL/enterprise/dlp/scan" \
 
 Response fields:
 
-- `matches` — detected entities with severity and rule action
-- `action` — primary outcome: `allow`, `flag`, `redact`, or `block`
-- `policyVersion` — fingerprint at scan time
-- `redactedText` — text after redaction when applicable
+- `matches`: detected entities with severity and rule action
+- `action`: primary outcome: `allow`, `flag`, `redact`, or `block`
+- `policyVersion`: fingerprint at scan time
+- `redactedText`: text after redaction when applicable
 
 ## Customer-managed keys (CMK)
 
@@ -67,5 +67,5 @@ Use `POST /admin/cmk/encrypt` with `{ "plaintext": "..." }` for envelope encrypt
 
 ## Related
 
-- [DLP and audit export](/docs/guides/enterprise/dlp-audit-export) — SOC 2 page, audit stream export
-- [AI Governance](/docs/guides/enterprise/ai-governance) — model/prompt/tool registry
+- [DLP and audit export](/docs/guides/enterprise/dlp-audit-export): SOC 2 page, audit stream export
+- [AI Governance](/docs/guides/enterprise/ai-governance): model/prompt/tool registry

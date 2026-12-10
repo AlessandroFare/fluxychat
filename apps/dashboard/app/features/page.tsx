@@ -469,7 +469,7 @@ export default function FeaturesPage() {
           <h1 className={styles.pageTitle}>What runs today. At what level.</h1>
           <p className={styles.pageLede}>
             A hand-written capability list with an honest readiness label. Production means Worker
-            persistence, auth, tenancy, and tests — not a hosted SLA. Cards open the console surface
+            persistence, auth, tenancy, and tests, not a hosted SLA. Cards open the console surface
             where one exists.
           </p>
           <div className={styles.pageActions}>

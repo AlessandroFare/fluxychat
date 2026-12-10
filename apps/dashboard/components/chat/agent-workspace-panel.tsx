@@ -166,7 +166,7 @@ export function AgentWorkspacePanel({
             <p className="truncate font-mono text-[10px] text-muted-foreground">{run.id}</p>
           ) : (
             <p className="text-[10px] text-muted-foreground">
-              Watch what the agent is doing — visible to everyone in this room.
+              Watch what the agent is doing. Everyone in this room can see it.
             </p>
           )}
         </div>

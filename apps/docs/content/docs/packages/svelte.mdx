@@ -11,7 +11,7 @@ Svelte 5 binding for FluxyChat rooms. It exposes one export, `useChat`, which re
 pnpm add @fluxy-chat/svelte @fluxy-chat/sdk
 ```
 
-Prerequisites: Svelte >= 5 and `zustand` 5+. The React binding's provider has no Svelte equivalent here: there is no provider component, no `publishableKey`/`authTokenProvider` handling, and no `connectUrl` session fetch. You create a `FluxyChatClient` yourself and pass it in — `useChat` without a `client` returns an idle store.
+Prerequisites: Svelte >= 5 and `zustand` 5+. The React binding's provider has no Svelte equivalent here: there is no provider component, no `publishableKey`/`authTokenProvider` handling, and no `connectUrl` session fetch. You create a `FluxyChatClient` yourself and pass it in: `useChat` without a `client` returns an idle store.
 
 **Status:** repo version 0.1.6. Its peer range names `@fluxy-chat/sdk ^0.8.0`. The parity claim below covers the `useChat` actions and state, not provider-style session handling.
 
@@ -46,4 +46,4 @@ Actions are available twice: on the subscribed state (`$chat.sendMessage(…)`) 
 
 Actions mirror the React hook exactly: `sendMessage`, `loadHistory`, `loadMore()` (resolves to `Promise<boolean>`), `setTyping` (intents `composing | away | viewing_thread | idle`), `editMessage`, `sendReaction`, `sendRoomReaction`, `sendReadReceipt`, `deleteMessage`, `invokeAgent`, `stopAgentStream`, `retryMessage`. State includes `messages`, `hasMore`, `connectionStatus`, `connectionError`, `typingUsers`, and `online`. The session starts when `useChat` is called with a client and releases when the last subscriber unsubscribes.
 
-The canonical action/state lists are `FLUXY_USE_CHAT_PARITY_ACTIONS` and `FLUXY_USE_CHAT_PARITY_STATE_KEYS` from `@fluxy-chat/sdk` — see [useChat](/docs/core/use-chat) for the full reference and the React provider flow.
+The canonical action/state lists are `FLUXY_USE_CHAT_PARITY_ACTIONS` and `FLUXY_USE_CHAT_PARITY_STATE_KEYS` from `@fluxy-chat/sdk`, see [useChat](/docs/core/use-chat) for the full reference and the React provider flow.

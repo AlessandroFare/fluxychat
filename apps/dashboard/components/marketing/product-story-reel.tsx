@@ -20,7 +20,7 @@ const SCENES = [
   {
     kicker: "Step 2",
     title: "Point at your edge",
-    body: "Worker URL + scoped JWT — the client never sees admin keys.",
+    body: "Worker URL + scoped JWT, so the client never sees admin keys.",
     visual: (
       <div className="space-y-3 rounded-xl border border-white/20 bg-zinc-900/90 p-5 font-mono text-sm leading-relaxed shadow-inner sm:text-base">
         <div>
@@ -39,7 +39,7 @@ const SCENES = [
   {
     kicker: "Step 3",
     title: "Open a room",
-    body: "Hooks subscribe, send, and reconcile — you keep your UI primitives.",
+    body: "Hooks subscribe, send, and reconcile, and you keep your UI primitives.",
     visual: (
       <div className="rounded-xl border border-white/20 bg-zinc-900/90 p-5 font-mono text-sm shadow-inner sm:text-base">
         <span className="text-sky-300">useChat</span>
@@ -52,11 +52,11 @@ const SCENES = [
   {
     kicker: "Live",
     title: "Ship the inbox",
-    body: "Typing, delivery, and history — already moving on the wire.",
+    body: "Typing, delivery, and history, already moving on the wire.",
     visual: (
       <div className="flex min-h-[8rem] flex-col gap-3 rounded-xl border border-white/20 bg-zinc-900/90 p-5 shadow-inner">
         <div className="max-w-[90%] rounded-2xl rounded-tl-md border border-white/10 bg-zinc-800 px-4 py-2.5 text-sm font-medium leading-snug text-zinc-100">
-          Hey — is the edge worker up?
+          Hey, is the edge worker up?
         </div>
         <div className="ml-auto max-w-[90%] rounded-2xl rounded-tr-md bg-[var(--mkt-brand)] px-4 py-2.5 text-sm font-medium leading-snug text-white">
           Yes. Messages are live.
@@ -164,7 +164,7 @@ export function ProductStoryReel() {
           From blank repo to live threads
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-sm text-zinc-400 sm:text-base">
-          Install, connect, hooks, live messages — loops below and pauses when you scroll away.
+          Install, connect, hooks, live messages, looping below and pausing when you scroll away.
         </p>
 
         {/* Ridotto: max-w-4xl invece di max-w-5xl/6xl, altezza clamp più bassa */}

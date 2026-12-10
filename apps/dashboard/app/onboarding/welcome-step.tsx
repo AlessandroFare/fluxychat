@@ -58,7 +58,7 @@ export function WelcomeStep({ wizard: w }: WelcomeStepProps) {
         <Link href="/demo" className="underline underline-offset-2">
           Try the demo room
         </Link>{" "}
-        as a guest — no account needed.
+        as a guest. No account needed.
       </p>
 
       {!w.clerkSignedIn && !w.adminJwt.trim() ? (

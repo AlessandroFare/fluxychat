@@ -31,7 +31,7 @@ Returns the canonical `events[]` list (same as this page).
 | `user.event` | User channel push | `userId`, `event` |
 | `webhook.delivery_failed` | A delivery exhausted its retries (error workflow; see below) | `deliveryId`, `webhookId`, `webhookUrl`, `eventType`, `attempts`, `lastHttpStatus`, `lastError` |
 
-Subscribe only to events you handle — unknown types are rejected at registration time.
+Subscribe only to events you handle: unknown types are rejected at registration time.
 
 ## Envelope
 
@@ -90,7 +90,7 @@ curl -X POST "$WORKER_URL/webhooks/register" \
 Rules, so the chain cannot loop:
 
 - The failing webhook itself is **never** notified about its own failure.
-- A failed `webhook.delivery_failed` delivery is **not** re-notified — the chain stops after one hop.
+- A failed `webhook.delivery_failed` delivery is **not** re-notified: the chain stops after one hop.
 - Only exhausted retries fire this event; deliveries blocked by signing configuration are not re-sent (the `last_error` on the delivery explains why).
 - The original payload is **not** re-sent: fetch it from Activities or `GET` the delivery if you need it.
 

@@ -48,7 +48,7 @@ export default function OpenGraphImage() {
             margin: 0,
           }}
         >
-          Humans and agents in the same room — chat, history, HITL approvals and replay on one
+          Humans and agents in the same room, with chat, history, HITL approvals and replay on one
           Cloudflare Worker. MIT self-host or hosted free.
         </p>
       </div>

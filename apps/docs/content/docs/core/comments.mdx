@@ -36,4 +36,4 @@ Render pins with `<CommentPin />`, overlay `<FloatingComposer />`, and `<Thread 
 
 Inbox: merge `commentEventToInboxItem` into `useInbox().onItem`, then `<InboxNotification />`. Daily email digest includes yesterday's thread comments (enable `DAILY_DIGEST_ENABLED`; see [Notifications](/docs/core/notifications)).
 
-This is **not** the chat log. Do not store 60 Hz pointers here — those are presence (`sendCursor` / `presence_patch`).
+This is **not** the chat log. Do not store 60 Hz pointers here: those are presence (`sendCursor` / `presence_patch`).

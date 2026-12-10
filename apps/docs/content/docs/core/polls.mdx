@@ -23,7 +23,7 @@ const { message } = await client.createPoll("lobby", {
 
 await client.votePoll(message.id, 0); // optionIndex 0 = "Yes"
 const poll = await client.getPoll(message.id);
-// poll — current poll state, including per-option counts
+// poll: current poll state, including per-option counts
 ```
 
 Expected output: the poll appears as a normal chat line in the room; `votePoll` returns `{ ok: true, poll }` with updated counts, and other members receive a `poll_updated` event.
@@ -51,7 +51,7 @@ const res = await fetch(`${workerUrl}/polls`, {
     // expiresAt: "2026-12-12T00:00:00Z",
   }),
 });
-const created = await res.json(); // 201 — includes the poll id
+const created = await res.json(); // 201: includes the poll id
 ```
 
 Vote with `POST /polls/:id/vote` and `{ optionIds: [0] }` (typed polls take `{ answer: "…" }` and create or reuse an option). Read results with `GET /polls/:id`; close with `POST /polls/:id/close`. All `/polls` routes resolve the caller via the member JWT (`resolveMemberContext`), so an anonymous/publishable token cannot create or vote.

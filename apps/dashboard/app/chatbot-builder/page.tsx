@@ -361,7 +361,7 @@ export default function ChatbotBuilderPage() {
             <Panel className="p-6 text-center">
               <p className="text-sm text-muted-foreground">No rules yet. Create one using the panel on the left.</p>
               <p className="text-xs text-muted-foreground mt-1">
-                These rules are workflows — the same store as{" "}
+                These rules are workflows in the same store as{" "}
                 <Link href="/automations" className="underline underline-offset-2">Automations</Link>. Use
                 Automations for webhook/room event rules, and Agents for the bot itself.
               </p>

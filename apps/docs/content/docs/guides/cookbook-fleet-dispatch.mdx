@@ -15,7 +15,7 @@ Create room `dispatch-central` in the dashboard (or via your provisioning script
 
 ## 2. Ingest GPS
 
-Vehicles post OwnTracks-shaped JSON (or an array of fixes) to `POST /fleet/gps`. Auth: member JWT, or a device bearer starting with `fleet_` — a device key may only call this one endpoint.
+Vehicles post OwnTracks-shaped JSON (or an array of fixes) to `POST /fleet/gps`. Auth: member JWT, or a device bearer starting with `fleet_`, a device key may only call this one endpoint.
 
 ```bash
 curl -X POST "$WORKER_URL/fleet/gps" \
@@ -44,7 +44,7 @@ const client = new FluxyChatClient({ baseUrl: WORKER_URL, userId: "dispatcher-1"
 await client.createMessage("dispatch-central", "Unit 7: pickup at Gate B, ETA 10 min. Ack to confirm.");
 ```
 
-`createMessage(roomId, content, replyTo?, attachments?, clientMessageId?, options?)` — the third argument is a reply target, not an options object.
+`createMessage(roomId, content, replyTo?, attachments?, clientMessageId?, options?)`: the third argument is a reply target, not an options object.
 
 ## 4. Gate risky steps with quorum
 

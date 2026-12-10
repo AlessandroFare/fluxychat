@@ -5,7 +5,7 @@ description: Live events, chat, moderation, multi-angle replays, shopping, gifts
 
 # Stream module
 
-Live events are **HTTP + D1 records** on the Worker (`/api/live/*`), and the room WebSocket fans out `live.*` server events to the event room. Video ingest and playback run on **Cloudflare Stream** (WHIP or RTMPS in; HLS/DASH out) on *your* Cloudflare account — the Worker provisions and stores the input keys and never transcodes. There is no second socket fleet.
+Live events are **HTTP + D1 records** on the Worker (`/api/live/*`), and the room WebSocket fans out `live.*` server events to the event room. Video ingest and playback run on **Cloudflare Stream** (WHIP or RTMPS in; HLS/DASH out) on *your* Cloudflare account: the Worker provisions and stores the input keys and never transcodes. There is no second socket fleet.
 
 ## Quickstart
 
@@ -25,7 +25,7 @@ curl -X POST "$WORKER/api/live/events/le_…/provision" -H "Authorization: Beare
 # → event with rtmpsUrl, streamKey, whipUrl, playbackHls, playbackDash
 ```
 
-Point OBS at `rtmpsUrl` + `streamKey` (or any WHIP client at `whipUrl`), then go live — the room receives `live.event_live`. Sending `{"status":"ended"}` closes the event and re-attempts the angle-replay reconciliation:
+Point OBS at `rtmpsUrl` + `streamKey` (or any WHIP client at `whipUrl`), then go live: the room receives `live.event_live`. Sending `{"status":"ended"}` closes the event and re-attempts the angle-replay reconciliation:
 
 ```bash
 curl -X PATCH "$WORKER/api/live/events/le_…" \
@@ -33,7 +33,7 @@ curl -X PATCH "$WORKER/api/live/events/le_…" \
   -d '{"status":"live"}'
 ```
 
-Chat and moderation ride the same Worker — no second connection:
+Chat and moderation ride the same Worker: no second connection:
 
 ```bash
 curl -X POST "$WORKER/api/live/events/le_…/join" \
@@ -95,7 +95,7 @@ The event room receives typed frames on the same WebSocket as chat:
 
 ```tsx
 useChat({
-  roomId, // the event room — default live-{projectId}
+  roomId, // the event room: default live-{projectId}
   onServerEvent: (ev) => {
     if (ev.name === "live.chat_message") { /* eventId, messageId, content, contentType, username */ }
     if (ev.name === "live.viewer_joined" || ev.name === "live.viewer_left") { /* eventId, userId, viewerCount */ }
@@ -115,37 +115,37 @@ useChat({
 | Moderation | `POST …/{id}/ban` · `…/mute` · `…/pin` · `…/unpin` · `GET …/{id}/pinned` · `POST …/{id}/moderate-frame` |
 | Viewers | `POST …/{id}/join` · `…/{id}/leave` · `GET …/{id}/viewers` · `…/{id}/viewer-count` · `GET/POST …/{id}/peak` |
 | Analytics | `POST/GET …/{id}/analytics` · `GET /api/live/stats` |
-| Angles | `GET/POST …/{id}/angles` — each angle can get its own Cloudflare live input |
+| Angles | `GET/POST …/{id}/angles`: each angle can get its own Cloudflare live input |
 | Highlights | `GET/POST …/{id}/highlights` |
 | Shopping | `GET/POST …/{id}/products` · `POST …/{id}/products/{pid}/show` · `…/checkout-click` |
 | Replays | `GET/POST …/{id}/replays` · `…/replays/reconcile` · `…/replays/reconcile-angles` · `GET …/{id}/replay` · `…/{id}/replay/primary` |
 | Gifts | `GET/POST …/{id}/gifts` |
 | OBS overlays | `POST/GET /overlays` · `GET/PATCH/DELETE /overlays/{id}` · public widget `GET /overlays/{id}/widget` |
 
-All `/api/live/*` routes accept a member or guest JWT; `/overlays` writes need owner/admin; the widget is public by design. Overlay types: `qa`, `poll`, `reactions`, `scoreboard`, `countdown`, `ticker`, `chat`. Disabled overlays (`enabled: false`) return 404 — hide without deleting.
+All `/api/live/*` routes accept a member or guest JWT; `/overlays` writes need owner/admin; the widget is public by design. Overlay types: `qa`, `poll`, `reactions`, `scoreboard`, `countdown`, `ticker`, `chat`. Disabled overlays (`enabled: false`) return 404: hide without deleting.
 
 ## Readiness
 
 | Piece | Status |
 | --- | --- |
-| Events, chat, rules, pins, viewers, peak, moderation, analytics, stats | **Beta** — Worker + D1, route and SDK tests |
-| Cloudflare Stream ingest (`provision`, WHIP/RTMPS, HLS/DASH) | **Beta** — your Cloudflare account. `goLive` tries an auto-provision and swallows failures; the `provision` route reports them (`503`/`502`) |
-| Multi-angle + replay reconciliation and sync groups | **Beta** — same Cloudflare dependency |
-| Live shopping | **Beta** — external HTTPS checkout; inventory and MOQ enforced in D1; optional `stripePriceId` (project Stripe secret, `stripe_not_configured` otherwise) |
-| Gifts / tips ledger | **Beta** — rows start `payment_status: pending`; settling payments is yours |
-| Visual frame moderation | **Preview** — needs the project's moderation model, otherwise `503 visual_moderation_disabled` |
-| Sentiment buckets | **Preview, read-only** — the Worker has no producer for `live_stream_sentiment`; feed it from your pipeline |
+| Events, chat, rules, pins, viewers, peak, moderation, analytics, stats | **Beta**: Worker + D1, route and SDK tests |
+| Cloudflare Stream ingest (`provision`, WHIP/RTMPS, HLS/DASH) | **Beta**: your Cloudflare account. `goLive` tries an auto-provision and swallows failures; the `provision` route reports them (`503`/`502`) |
+| Multi-angle + replay reconciliation and sync groups | **Beta**: same Cloudflare dependency |
+| Live shopping | **Beta**: external HTTPS checkout; inventory and MOQ enforced in D1; optional `stripePriceId` (project Stripe secret, `stripe_not_configured` otherwise) |
+| Gifts / tips ledger | **Beta**: rows start `payment_status: pending`; settling payments is yours |
+| Visual frame moderation | **Preview**: needs the project's moderation model, otherwise `503 visual_moderation_disabled` |
+| Sentiment buckets | **Preview, read-only**: the Worker has no producer for `live_stream_sentiment`; feed it from your pipeline |
 | TURN credentials | STUN fallback with an explicit note; HMAC (`TURN_SECRET`, Coturn REST pattern) or Metered proxy when configured |
-| LiveKit voice/video tokens (`POST /rooms/{id}/voice/token`) | **Not configured by default** — real tokens with `LIVEKIT_*` keys, otherwise `503 livekit_not_configured` (never a fake payload) |
+| LiveKit voice/video tokens (`POST /rooms/{id}/voice/token`) | **Not configured by default**: real tokens with `LIVEKIT_*` keys, otherwise `503 livekit_not_configured` (never a fake payload) |
 | OBS overlays | **Beta** |
-| Stream scaffold template | **Not shipped yet** — the dashboard `/stream` is the reference UI |
+| Stream scaffold template | **Not shipped yet**: the dashboard `/stream` is the reference UI |
 
 ## What you bring
 
 - **A Cloudflare Stream account** (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_STREAM_API_TOKEN`, `CLOUDFLARE_STREAM_CUSTOMER_CODE` on the Worker) or an equivalent of your own. Ingest minutes and playback are billed to you by the provider.
 - **An encoder**: OBS/WHIP, RTMPS, or your own; the Worker hands you the keys, it does not push frames.
-- **A TURN relay for production WebRTC** — the Worker mints HMAC or Metered credentials, but the relay host is yours.
+- **A TURN relay for production WebRTC**: the Worker mints HMAC or Metered credentials, but the relay host is yours.
 - **Payments**: checkout is an external HTTPS URL and gifts settle outside; the Worker is the ledger, not the PSP.
 - **Your moderation model budget** if you enable frame moderation, and a sentiment producer for the sentiment table.
 
-Related: [API reference](/docs/api-reference) — `/api/live/*` and `/overlays` are in the OpenAPI spec; dashboard [`/stream`](/stream); [Realtime modules](/docs/platform/realtime-modules); [JWT auth](/docs/guides/auth-jwt).
+Related: [API reference](/docs/api-reference), `/api/live/*` and `/overlays` are in the OpenAPI spec; dashboard [`/stream`](/stream); [Realtime modules](/docs/platform/realtime-modules); [JWT auth](/docs/guides/auth-jwt).

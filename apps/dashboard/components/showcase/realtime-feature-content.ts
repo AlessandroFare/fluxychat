@@ -74,7 +74,7 @@ export const REALTIME_FEATURES: readonly RealtimeFeature[] = [
     label: "Live Streaming",
     title: "Live streaming events, at any scale.",
     description:
-      "Client events fan out reactions to every subscriber in milliseconds. Presence counts update on the same room WebSocket — no separate pub/sub service.",
+      "Client events fan out reactions to every subscriber in milliseconds. Presence counts update on the same room WebSocket, with no separate pub/sub service.",
     icon: Radio,
     code: [
       { text: "const", kind: "keyword" },
@@ -144,7 +144,7 @@ export const REALTIME_FEATURES: readonly RealtimeFeature[] = [
     label: "AI Transport",
     title: "Durable AI sessions that survive disconnects.",
     description:
-      "Ably-style resilient AI sessions with offset-based event replay. Sessions survive disconnect and device switch — the offset is the contract, not ephemeral UI state.",
+      "Ably-style resilient AI sessions with offset-based event replay. Sessions survive disconnect and device switch. The offset is the contract, not ephemeral UI state.",
     icon: Cpu,
     code: [
       { text: "const", kind: "keyword" },
@@ -198,7 +198,7 @@ export const REALTIME_FEATURES: readonly RealtimeFeature[] = [
     label: "FluxyCollab",
     title: "Whiteboard, notes, and kanban in the same room.",
     description:
-      "Yjs CRDT updates fan out as server events on the room WebSocket. Notes and boards stay in sync with chat — no separate collab backend.",
+      "Yjs CRDT updates fan out as server events on the room WebSocket. Notes and boards stay in sync with chat, and no separate collab backend is needed.",
     icon: Pen,
     code: [
       { text: "const", kind: "keyword" },
@@ -244,7 +244,7 @@ export const REALTIME_FEATURES: readonly RealtimeFeature[] = [
     label: "FluxyGame",
     title: "Multiplayer sessions without a game server fleet.",
     description:
-      "Matchmaking, authoritative ticks, and AI NPC hooks run on the worker. The game room is the chat room — players talk while state syncs at the edge.",
+      "Matchmaking, authoritative ticks, and AI NPC hooks run on the worker. The game room is the chat room. Players talk while state syncs at the edge.",
     icon: Gamepad2,
     code: [
       { text: "const", kind: "keyword" },
@@ -262,7 +262,7 @@ export const REALTIME_FEATURES: readonly RealtimeFeature[] = [
     label: "FluxyIoT",
     title: "Devices, rules, and telemetry beside your users.",
     description:
-      "Device shadow, rule engine, and HTTP ingest reach operators in the dispatch room. Readings POST to the Worker and fan out as iot.reading — not MQTT.",
+      "Device shadow, rule engine, and HTTP ingest reach operators in the dispatch room. Readings POST to the Worker and fan out as iot.reading, not MQTT.",
     icon: Cpu,
     code: [
       { text: "const", kind: "keyword" },
@@ -326,7 +326,7 @@ export const REALTIME_FEATURES: readonly RealtimeFeature[] = [
     label: "FluxyEdu",
     title: "Polls, breakouts, and stage live in one room.",
     description:
-      "Classrooms and venues use the same WebSocket as chat. Poll votes, breakout opens, and go-live events arrive as server_event frames — no second subscription.",
+      "Classrooms and venues use the same WebSocket as chat. Poll votes, breakout opens, and go-live events arrive as server_event frames, with no second subscription.",
     icon: GraduationCap,
     code: [
       { text: "useChat", kind: "identifier" },

@@ -16,7 +16,7 @@ Shared wire protocol for FluxyChat clients and the worker.
 pnpm add @fluxy-chat/protocol
 ```
 
-Usually consumed as a dependency of `@fluxy-chat/sdk` — you rarely install it directly.
+Usually consumed as a dependency of `@fluxy-chat/sdk`. You rarely install it directly.
 
 ## Usage
 

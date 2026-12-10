@@ -50,7 +50,7 @@ Wire it in the Worker (this repo: `apps/worker/fluxy.config.js` → bundled by W
 | Connect authz | Join rules | `rooms.*.authz` |
 | Message middleware | Pre-send hooks | `rooms.*.onPublish` |
 | Disconnect hooks | Cleanup | `rooms.*.disconnect` |
-| SDK defaults | — | `client` (via `GET /config/client`) |
+| SDK defaults | None | `client` (via `GET /config/client`) |
 
 ## Client defaults
 

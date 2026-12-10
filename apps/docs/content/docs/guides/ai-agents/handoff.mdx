@@ -46,7 +46,7 @@ const { handoff } = await client.getRoomHandoff(roomId);
 
 await client.requestRoomHandoff(roomId, {
   agentId: "support_lead",
-  note: "VIP customer — billing issue",
+  note: "VIP customer: billing issue",
 });
 
 await client.resolveRoomHandoff(roomId, "resolved");
@@ -58,8 +58,8 @@ While handoff is active, `POST /agents/:id/invoke` and `@mention` agent invokes 
 
 | Surface | Component / route |
 |---------|-------------------|
-| Room chat | `<AgentHandoffBanner />` — Take over / Complete handoff + context preview |
-| Operator queue | `/agent-queue` — SLA timers, claim, disposition picker |
+| Room chat | `<AgentHandoffBanner />`: Take over / Complete handoff + context preview |
+| Operator queue | `/agent-queue`: SLA timers, claim, disposition picker |
 
 Configure agents under **Agents** (`/agents`). Each agent has model, system prompt, tools, and room allowlist.
 
@@ -84,6 +84,6 @@ Configure agents under **Agents** (`/agents`). Each agent has model, system prom
 
 ## Related
 
-- [Agent queue](/docs/guides/ai-agents/agent-queue) — SLA, dispositions, wrap-up
-- [Custom tools](/docs/guides/ai-agents/tool-approval-hmac) — tools the agent can call
-- [Thread state](/docs/guides/thread-state) — per-thread KV for agent memory
+- [Agent queue](/docs/guides/ai-agents/agent-queue): SLA, dispositions, wrap-up
+- [Custom tools](/docs/guides/ai-agents/tool-approval-hmac): tools the agent can call
+- [Thread state](/docs/guides/thread-state): per-thread KV for agent memory

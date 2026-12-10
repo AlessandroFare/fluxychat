@@ -12,10 +12,10 @@ The socket and REST both take a token. What you mint depends on the room.
 | Guest session | `joinPublicRoomAsGuest` / widget `guest` | Same public path, stable `guestKey` in localStorage |
 | `fc_…` project key | Server only | `POST /auth/token`. 403 if you send it from the browser |
 
-Minting is server-side only. `POST /auth/token` authenticates with the `X-Fluxy-Api-Key` header (the `fc_…` project key), and the body requires `userId` and `roles`. There is no `roomId` field in this contract — room membership is checked when the token is used.
+Minting is server-side only. `POST /auth/token` authenticates with the `X-Fluxy-Api-Key` header (the `fc_…` project key), and the body requires `userId` and `roles`. There is no `roomId` field in this contract: room membership is checked when the token is used.
 
 ```ts
-// Server only — never expose FLUXY_API_KEY to the browser
+// Server only: never expose FLUXY_API_KEY to the browser
 const res = await fetch(`${workerUrl}/auth/token`, {
   method: "POST",
   headers: {

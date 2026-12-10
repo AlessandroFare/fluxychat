@@ -313,7 +313,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                             : "no secret"}
                     </p>
                     <p className="text-muted-foreground">
-                      Allowed: {server.allowedTools?.length ? server.allowedTools.join(", ") : "none — mcp.call is denied"}
+                      Allowed: {server.allowedTools?.length ? server.allowedTools.join(", ") : "none, so mcp.call is denied"}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -368,7 +368,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                           {tool.changed ? (
                             <>
                               <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">
-                                definition changed — calls blocked
+                                definition changed: calls blocked
                               </span>
                               <Button
                                 type="button"
@@ -398,7 +398,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                     {tryTarget && tryTarget.serverId === server.id ? (
                       <div className="mt-2 rounded-md border border-border/60 p-2">
                         <p className="text-xs font-medium">
-                          Try {tryTarget.tool} on {tryTarget.serverName} — read-only tool, call audited
+                          Try {tryTarget.tool} on {tryTarget.serverName} (read-only tool, call audited)
                         </p>
                         <Textarea
                           className="mt-1 font-mono text-xs"
@@ -440,7 +440,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                   </div>
                 ) : (
                   <p className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
-                    No tools discovered yet — use Refresh tools.
+                    No tools discovered yet. Use Refresh tools.
                   </p>
                 )}
               </li>

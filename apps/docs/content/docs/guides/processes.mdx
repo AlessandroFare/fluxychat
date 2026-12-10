@@ -35,14 +35,14 @@ Publisher approvals (`stepId: "publish"`) stay on the builder page: approving th
 
 ## Audit trail
 
-`GET /ops/runs/:id/audit` returns the evidence pack for one run: the step flow, every event, and the human decisions — who approved or denied, when, against which frozen payload hash. The payload itself is not copied; the hash is the proof of what was approved.
+`GET /ops/runs/:id/audit` returns the evidence pack for one run: the step flow, every event, and the human decisions, who approved or denied, when, against which frozen payload hash. The payload itself is not copied; the hash is the proof of what was approved.
 
 - `?format=pdf` renders a one-page summary for a meeting.
 - `?format=jsonl` returns one JSON object per line (`record: run | step | event | approval`) for a SIEM or an auditor's system of record.
 
 `GET /ops/tool-calls` is the invocation log: one row per gateway call, whether it ran (`ops.tool.called`), is waiting on a frozen payload (`ops.tool.approval_required`), was denied before execution (`ops.tool.denied` with the reason: `tool_not_enabled`, `budget_exceeded`, `kill_switch`, …), or failed in the tool itself (`ops.tool.failed`). Filter with `?runId=`. The console shows the same list under **Tool activity** on `/ops/runs`, and each run row shows `tool calls used / budget`.
 
-`GET /ops/audit/export` (admin) is the project-wide version for a period — `?from=&to=&format=jsonl` returns run envelopes, every event, and the approvals with their decisions: the rows behind the SOC 2 evidence pack counts. Keep at least six months if you are a deployer of a high-risk AI system under the EU AI Act (Art. 26(6)).
+`GET /ops/audit/export` (admin) is the project-wide version for a period: `?from=&to=&format=jsonl` returns run envelopes, every event, and the approvals with their decisions: the rows behind the SOC 2 evidence pack counts. Keep at least six months if you are a deployer of a high-risk AI system under the EU AI Act (Art. 26(6)).
 
 ## Search and files
 
@@ -82,7 +82,7 @@ The authorization server host (often different from the MCP host) must also be i
 For servers in an enterprise deployment the provider may not want to trust an OAuth app at all: it trusts its own identity provider for SSO. Register those servers with `auth: "enterprise"` (cross-app access, the EMA/ID-JAG profile) and the same **Connect** button signs the user in **at the IdP**, not at the resource server:
 
 - **Config on the server:** `oauthAuthorizeUrl` = IdP authorize endpoint, `oauthClientId` / `oauthClientSecret` = the client registered at the IdP, `enterpriseIdpTokenUrl` = IdP token endpoint, `enterpriseIssuer` = the IdP `iss` value, `enterpriseAudience` = the **issuer identifier of the Resource Authorization Server**, `enterpriseJwksUrl` = IdP JWKS, `oauthTokenUrl` = the Resource AS token endpoint, `enterpriseResourceClientId` (+ optional `enterpriseResourceClientSecret`) = the client registered at the AS, `oauthScopes` = scopes for the resource. Registration is refused (`enterprise_config_incomplete`, with the missing field names) until the config is complete; there is no dynamic registration for enterprise servers.
-- **Flow:** the browser signs in at the IdP (authorization code + PKCE, scope `openid offline_access`). The Worker exchanges the OIDC ID token — or the IdP refresh token, on renewal — for an **ID-JAG** (RFC 8693 token exchange, `requested_token_type=urn:ietf:params:oauth:token-type:id-jag`), validates it (`typ`, signature against the IdP JWKS, `iss`, `aud`, `client_id`, `jti`, `exp`/`iat`, `resource` = this server), then redeems it at the AS with the RFC 7523 `jwt-bearer` grant. The AS access token is stored like a per-user OAuth token; the IdP refresh token is what renews it (rotation is kept).
+- **Flow:** the browser signs in at the IdP (authorization code + PKCE, scope `openid offline_access`). The Worker exchanges the OIDC ID token, or the IdP refresh token, on renewal, for an **ID-JAG** (RFC 8693 token exchange, `requested_token_type=urn:ietf:params:oauth:token-type:id-jag`), validates it (`typ`, signature against the IdP JWKS, `iss`, `aud`, `client_id`, `jti`, `exp`/`iat`, `resource` = this server), then redeems it at the AS with the RFC 7523 `jwt-bearer` grant. The AS access token is stored like a per-user OAuth token; the IdP refresh token is what renews it (rotation is kept).
 - **Fail closed:** an ID-JAG that does not validate is never presented to the AS, and no connection is stored. If the server switches auth mode between Connect and the callback, the attempt is refused before any network call.
 - **Hosts:** the IdP authorize/token/JWKS hosts **and** the AS token host must be in `ALLOWED_SSRF_HOSTS`. Like per-user OAuth, enterprise servers need a user actor, and an admin must allow the tools after the first connection.
 

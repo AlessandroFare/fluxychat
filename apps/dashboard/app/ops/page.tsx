@@ -191,7 +191,7 @@ export default function OpsBuilderPage() {
       <ConsolePageHeader
         icon={ClipboardCheck}
         title="Processes"
-        description="Describe how work should flow. The builder drafts a process from your connected tools — no YAML. Agent steps can use your model; people still approve anything that writes data."
+        description="Describe how work should flow. The builder drafts a process from your connected tools. You write no YAML. Agent steps can use your model; people still approve anything that writes data."
         actions={
           <div className="flex gap-2">
             <Link
@@ -265,7 +265,7 @@ export default function OpsBuilderPage() {
                   .filter((s) => s.type !== "end")
                   .map((step) => (
                     <li key={step.id}>
-                      <span className="font-medium">{step.id}</span> — {step.type.replaceAll("_", " ")}
+                      <span className="font-medium">{step.id}</span>: {step.type.replaceAll("_", " ")}
                     </li>
                   ))}
               </ol>

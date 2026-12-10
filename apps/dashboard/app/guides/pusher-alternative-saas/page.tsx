@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Pusher alternative for SaaS chat",
   description:
-    "FluxyChat vs rolling your own WebSockets vs Pusher Channels — history, reconnect, Cloudflare room-per-DO, self-host option.",
+    "FluxyChat vs rolling your own WebSockets vs Pusher Channels: history, reconnect, Cloudflare room-per-DO, and a self-host option.",
   path: MARKETING_GUIDE_PATHS.pusherAlternativeSaas,
 });
 

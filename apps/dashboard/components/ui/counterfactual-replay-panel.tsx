@@ -44,7 +44,7 @@ export function CounterfactualReplayPanel({
         return;
       }
     } catch {
-      setError("Invalid JSON — fix syntax before replaying.");
+      setError("Invalid JSON. Fix the syntax before replaying.");
       return;
     }
     setLoading(true);
@@ -61,14 +61,14 @@ export function CounterfactualReplayPanel({
     <div className="rounded-lg border border-border bg-muted/20 p-3">
       <h4 className="flex items-center gap-1.5 text-xs font-semibold">
         <GitBranch className="h-3.5 w-3.5" aria-hidden />
-        Try alternative — <code>{toolCall.name}</code>
+        Try alternative: <code>{toolCall.name}</code>
       </h4>
       <p className="mt-1 text-[10px] text-muted-foreground">
         Run <span className="font-mono">{runId.slice(0, 8)}…</span> with edited tool params. Original timeline stays intact.
       </p>
       {sideEffectHint ? (
         <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] text-amber-900">
-          Side-effect tool — replay always uses dry-run mode (no real email/payment).
+          Side-effect tool: replay always uses dry-run mode (no real email/payment).
         </p>
       ) : null}
       <textarea

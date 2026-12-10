@@ -1,6 +1,6 @@
 ---
 title: "Transcripts API"
-description: "`createTranscriptsApi()` provides per-user message persistence keyed by a stable cross-platform identifier — in-memory by default, or in the Worker (D1) with `worker` config."
+description: "`createTranscriptsApi()` provides per-user message persistence keyed by a stable cross-platform identifier: in-memory by default, or in the Worker (D1) with `worker` config."
 ---
 
 # Transcripts API
@@ -9,8 +9,8 @@ description: "`createTranscriptsApi()` provides per-user message persistence key
 
 Two stores:
 
-- **In-memory (default)** — nothing is persisted; entries are gone on reload. Fine for tests and demos.
-- **Worker (D1)** — pass `worker: { baseUrl, token }`; entries persist in `user_transcripts` and show up in the console at `/transcripts`.
+- **In-memory (default)**: nothing is persisted; entries are gone on reload. Fine for tests and demos.
+- **Worker (D1)**: pass `worker: { baseUrl, token }`; entries persist in `user_transcripts` and show up in the console at `/transcripts`.
 
 ## Usage
 
@@ -48,7 +48,7 @@ Drop `worker` for the in-memory store.
 
 - `retention`: TTL for entries (ms or duration string like `"30d"`, `"6h"`, `"45s"`). Applied at append time; expired entries are hidden from lists and counts. Refreshed on append.
 - `maxPerUser`: Hard cap per user. Older entries evicted on append (default: 200).
-- `worker`: `{ baseUrl, token }` — route the API through the Worker. Records are scoped by the JWT's project, so one project never reads another's transcripts.
+- `worker`: `{ baseUrl, token }`, route the API through the Worker. Records are scoped by the JWT's project, so one project never reads another's transcripts.
 
 ## Filtering
 

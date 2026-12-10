@@ -9,7 +9,7 @@ Checklist before `wrangler deploy`, dashboard deploy, and GitHub Actions secrets
 
 ---
 
-## 1. Cloudflare (required — you already have this)
+## 1. Cloudflare (required, you already have this)
 
 | Item | Cost | Action |
 |------|------|--------|
@@ -40,11 +40,11 @@ LIVEKIT_URL=wss://...
 | `WORKER_AUDIT_WEBHOOK_URL` | `https://&lt;your-worker&gt;/internal/marketplace/audit-result` |
 | `WORKER_AUDIT_HMAC_SECRET` | Same string as `MARKETPLACE_AUDIT_HMAC_SECRET` |
 
-No third-party account needed for mcp-audit — it runs in GitHub Actions via `adudley78/setup-mcp-audit@v1` (OSS).
+No third-party account needed for mcp-audit: it runs in GitHub Actions via `adudley78/setup-mcp-audit@v1` (OSS).
 
 ---
 
-## 2. MCP marketplace audit (free — no signup)
+## 2. MCP marketplace audit (free, no signup)
 
 **What it does:** CI scans `examples/mcp/*` with [mcp-audit](https://github.com/adudley78/mcp-audit), posts grade to D1, shows badge in console.
 
@@ -65,7 +65,7 @@ No third-party account needed for mcp-audit — it runs in GitHub Actions via `a
 
 WebRTC SFU runs **outside** Workers. Pick one:
 
-### Option A — LiveKit Cloud free tier (easiest)
+### Option A: LiveKit Cloud free tier (easiest)
 
 1. Sign up at [cloud.livekit.io](https://cloud.livekit.io) (free tier: limited participant minutes)
 2. Create a project → copy **API Key**, **API Secret**, **WebSocket URL** (`wss://…livekit.cloud`)
@@ -80,7 +80,7 @@ WebRTC SFU runs **outside** Workers. Pick one:
 
 **No VPS.** Good for beta / demos.
 
-### Option B — Self-hosted LiveKit (free software, ~€5 VPS optional)
+### Option B: Self-hosted LiveKit (free software, ~€5 VPS optional)
 
 1. On any Linux host (Hetzner CX11, Fly.io, local Docker):
    ```bash
@@ -93,13 +93,13 @@ WebRTC SFU runs **outside** Workers. Pick one:
 
 **Accounts:** None for OSS; optional VPS provider.
 
-### Option C — Skip voice SFU for now
+### Option C: Skip voice SFU for now
 
-Worker answers `503 livekit_not_configured` when `LIVEKIT_*` is unset — it never returns a fake token. Text pipeline (`useVoice` simulation) still works on `/voice-ai`.
+Worker answers `503 livekit_not_configured` when `LIVEKIT_*` is unset: it never returns a fake token. Text pipeline (`useVoice` simulation) still works on `/voice-ai`.
 
 ---
 
-## 4. Activepieces automation (free — self-host, external link)
+## 4. Activepieces automation (free, self-host, external link)
 
 **What it does:** No-code CRM/helpdesk flows; FluxyChat webhooks as triggers.
 
@@ -128,15 +128,15 @@ Worker answers `503 livekit_not_configured` when `LIVEKIT_*` is unset — it nev
 ```text
 NEXT_PUBLIC_FLUXYCHAT_WORKER_URL=https://api.yourdomain.com
 NEXT_PUBLIC_DOCS_URL=https://docs.fluxychat.com
-NEXT_PUBLIC_ACTIVEPIECES_URL=https://automation.yourdomain.com   # optional, section 4 — opens in new tab
-# Clerk, Stripe, etc. — existing onboarding vars
+NEXT_PUBLIC_ACTIVEPIECES_URL=https://automation.yourdomain.com   # optional, section 4: opens in new tab
+# Clerk, Stripe, etc.: existing onboarding vars
 ```
 
 ---
 
 ## 6. Kotlin Multiplatform mobile (Maven Central)
 
-**Package:** `packages/sdk-kmp/` — shared WebSocket client for Android / iOS.
+**Package:** `packages/sdk-kmp/`: shared WebSocket client for Android / iOS.
 
 **Publish to Maven Central:** requires Sonatype account + GPG signing. Full guide: [docs/integrations/maven-central-publish.md](/docs/integrations/maven-central-publish).
 
@@ -183,7 +183,7 @@ gradle :shared:jvmTest
 | Portal / third-party chat SaaS | No |
 | Paid mcp-audit | No (Apache 2.0, full features) |
 | LiveKit paid plan | No for dev (Cloud free or Docker) |
-| Activepieces paid embed | No — use external link + self-host MIT |
+| Activepieces paid embed | No, use external link + self-host MIT |
 | Separate MongoDB/Redis | No (D1 + DO + KV) |
 | Apple Developer ($99/yr) | Only when shipping iOS app to App Store |
 | Google Play ($25) | Only when shipping Android to Play Store |
@@ -194,7 +194,7 @@ gradle :shared:jvmTest
 
 Leave `SHARED_ROOM_TWO_KEY` unset (on). Optional `AGENT_MARKDOWN_HOST_ALLOWLIST`. See [shared-room agent defaults](/docs/guides/security/shared-room-agent-defaults). Not a pen test.
 
-## Quick reference — secret parity
+## Quick reference: secret parity
 
 ```
 Worker MARKETPLACE_AUDIT_HMAC_SECRET  ═══  GitHub WORKER_AUDIT_HMAC_SECRET

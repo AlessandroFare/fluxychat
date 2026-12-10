@@ -409,7 +409,7 @@ export function AnalyticsProCharts({
     <div className="space-y-4">
       <ChartPanel
         title="Operations over time"
-        hint={hasTraffic ? `Hourly buckets from the last ${ops?.windowMinutes ?? 1440} minutes` : "No operational samples yet — charts fill as traffic hits the worker"}
+        hint={hasTraffic ? `Hourly buckets from the last ${ops?.windowMinutes ?? 1440} minutes` : "No operational samples yet. Charts fill as traffic hits the worker"}
       >
         <FluxyEChart option={trafficOption} height={300} />
       </ChartPanel>

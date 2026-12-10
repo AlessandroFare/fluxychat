@@ -16,7 +16,7 @@ interface SimulatedPreviewBannerProps {
  */
 export function SimulatedPreviewBanner({
   children,
-  label = "Preview — simulated data.",
+  label = "Preview: simulated data.",
 }: SimulatedPreviewBannerProps) {
   return (
     <Banner variant="info">

@@ -1,9 +1,9 @@
 ---
-title: "Subagents — Delegation Pattern"
+title: "Subagents: Delegation Pattern"
 description: "A subagent is an agent that a parent agent invokes via a tool. The parent delegates work, the subagent executes autonomously, and returns a result. This keeps t"
 ---
 
-# Subagents — Delegation Pattern
+# Subagents: Delegation Pattern
 
 A subagent is an agent that a parent agent invokes via a tool. The parent delegates work, the subagent executes autonomously, and returns a result. This keeps the parent's context clean and coherent.
 
@@ -98,7 +98,7 @@ Each subagent invocation starts with a fresh context window. The parent's runtim
 ## Limitations
 
 - Subagent tools cannot use approval flows (`toolApproval`, `needsApproval`)
-- Each subagent gets an isolated context — does not inherit parent's conversation history
+- Each subagent gets an isolated context: does not inherit parent's conversation history
 - Pass `messages` manually if the subagent needs context from the parent
 - Streaming progress to the UI requires generator-based tools (not currently supported in AITool.execute)
 
@@ -137,6 +137,6 @@ function runSubagent(
 
 ## See Also
 
-- [Agent Loop Control](/docs/guides/loop-control) — step limits, stop conditions
-- [Prune Messages](/docs/guides/prune-messages) — context compaction for parent
-- [Memory](/docs/guides/memory) — persistent agent memory
+- [Agent Loop Control](/docs/guides/loop-control): step limits, stop conditions
+- [Prune Messages](/docs/guides/prune-messages): context compaction for parent
+- [Memory](/docs/guides/memory): persistent agent memory

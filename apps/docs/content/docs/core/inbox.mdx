@@ -1,6 +1,6 @@
 ---
 title: Inbox
-description: Cross-room inbox — items feed, counter badges, channels, and realtime onItem.
+description: "Cross-room inbox: items feed, counter badges, channels, and realtime onItem."
 ---
 
 # Inbox model
@@ -78,8 +78,8 @@ Items are built from `GET /inbox` and merged with realtime pushes on the **user 
 
 ## Counter vs unseen
 
-- `counter` — `summary.counts.unreadRooms` (or length of unread room list). Use for nav badges.
-- `unseen` — count of `mention` + `unread` rows in the current `items` feed (respects client `query` filter).
+- `counter`: `summary.counts.unreadRooms` (or length of unread room list). Use for nav badges.
+- `unseen`: count of `mention` + `unread` rows in the current `items` feed (respects client `query` filter).
 
 ```tsx
 useInbox({ query: { unread: true } }); // narrows REST snapshot client-side
@@ -104,7 +104,7 @@ In chat UI, `useChat({ readOn: "mount" })` or `markReadLatest: true` sends read 
 | GET | `/inbox/agent` | HITL / askHuman rows for the current approver |
 | POST | `/inbox/agent/:id` | accept, ignore, edit, reply |
 | PUT | `/inbox/rooms/:roomId/snooze` | Snooze a room |
-| PUT / GET / DELETE | `/inbox/rooms/:roomId/mute` | Stream `channel.mute()` — skip `inbox_updated` |
+| PUT / GET / DELETE | `/inbox/rooms/:roomId/mute` | Stream `channel.mute()`: skip `inbox_updated` |
 | POST | `/inbox/follow-ups` | Schedule follow-up |
 | POST | `/rooms/:roomId/read` | Advance read watermark `{ messageId }` |
 | POST | `/rooms/:roomId/unread` | Rewind watermark from `{ messageId }` |

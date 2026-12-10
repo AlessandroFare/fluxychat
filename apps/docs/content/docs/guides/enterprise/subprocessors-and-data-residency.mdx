@@ -18,7 +18,7 @@ Every deployment, hosted or self-hosted, runs on Cloudflare primitives declared 
 | KV (`RATE_LIMIT_KV`) | Rate-limit counters and short-lived coordination |
 | Cloudflare AI binding (`[ai]`, optional) | In-Worker speech-to-text / text-to-speech and System One paths, when configured |
 
-D1 and R2 locations are choices you make in your own Cloudflare account at creation time (self-host) — the Worker code does not pin them. For hosted deployments, region selection follows the hosted account configuration; ask for your project region in writing before you promise residency to a customer.
+D1 and R2 locations are choices you make in your own Cloudflare account at creation time (self-host): the Worker code does not pin them. For hosted deployments, region selection follows the hosted account configuration; ask for your project region in writing before you promise residency to a customer.
 
 EU Durable Object jurisdiction is a self-host option: set `jurisdiction: "eu"` in `fluxy.config.js`, then run `node scripts/apply-do-jurisdiction.mjs --write` to apply it to the DO bindings. That sets DO jurisdiction only; it does not move D1 or R2.
 

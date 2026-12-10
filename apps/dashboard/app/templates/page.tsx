@@ -203,7 +203,7 @@ export default function TemplatesPage() {
                   >
                     <div className="font-medium">{t.name}</div>
                     <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">
-                      {t.id} · {t.updatedAt ? formatDateTime(t.updatedAt) : "—"}
+                      {t.id} · {t.updatedAt ? formatDateTime(t.updatedAt) : "None"}
                     </div>
                   </button>
                 </li>

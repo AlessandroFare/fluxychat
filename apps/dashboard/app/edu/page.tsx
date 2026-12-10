@@ -5,7 +5,7 @@ export default function EduPage() {
     id: "edu", name: "FluxyEdu", eyebrow: "Classroom", readiness: "Production",
     description: "Same room as chat. Polls, breakouts, attendance on the timeline. Video goes through Cloudflare Realtime SFU if you set the secrets. LiveKit if you already have it. Grading drafts stay unpublished until a teacher signs off.",
     journey: ["Create classroom", "Open live session", "Run a knowledge check", "Assign breakout groups", "Review the session report"],
-    metrics: [{ label: "Attendance heartbeats", value: "0" }, { label: "Room events", value: "—" }, { label: "Poll ticks", value: "0" }],
+    metrics: [{ label: "Attendance heartbeats", value: "0" }, { label: "Room events", value: "0" }, { label: "Poll ticks", value: "0" }],
     capabilities: [
       { name: "Room + attendance", detail: "Membership plus heartbeat attendance events.", status: "Ready" },
       { name: "Polls and quizzes", detail: "One vote per user. Teacher closes and reveals results.", status: "Ready" },

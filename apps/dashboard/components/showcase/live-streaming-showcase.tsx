@@ -347,7 +347,7 @@ function LiveRoomPanel({ session }: { session: ShowcaseSession }) {
           {recent.length === 0 ? (
             <li className="text-xs text-muted-foreground">
               Waiting for live messages{"\u2026"} open this page in a second tab
-              and react — events fan out to every subscriber.
+              and react, and events fan out to every subscriber.
             </li>
           ) : (
             recent.map((m) => (

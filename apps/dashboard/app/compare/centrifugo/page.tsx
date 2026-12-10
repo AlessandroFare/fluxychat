@@ -15,7 +15,7 @@ export default function CompareCentrifugoPage() {
         vendorName: "Centrifugo",
         path: "/compare/centrifugo",
         intro:
-          "Centrifugo is the self-hosted realtime server developers reach for first: one Docker command, Go performance, every transport (WebSocket, SSE, WebTransport, gRPC), battle-tested at VK/Badoo/Grafana scale. FluxyChat is not another transport server — it is the tenant room product on Cloudflare Durable Objects: membership JWTs, D1 history with replay, operator console, and agents streaming inside the room. Choose the layer you actually want to own.",
+          "Centrifugo is the self-hosted realtime server developers reach for first: one Docker command, Go performance, every transport (WebSocket, SSE, WebTransport, gRPC), battle-tested at VK/Badoo/Grafana scale. FluxyChat is not another transport server. It is the tenant room product on Cloudflare Durable Objects: membership JWTs, D1 history with replay, operator console, and agents streaming inside the room. Choose the layer you actually want to own.",
         sourceUrl: "https://centrifugal.dev/",
         sourceLabel: "centrifugal.dev",
         asOf: "5 Dec 2026",
@@ -30,15 +30,15 @@ export default function CompareCentrifugoPage() {
           },
           {
             plan: "FluxyChat",
-            list: "Free tier (200k persisted messages/mo), Starter $20, Pro $50, Team $99 — or MIT self-host on your Cloudflare account where you pay Cloudflare directly.",
+            list: "Free tier (200k persisted messages/mo), Starter $20, Pro $50, Team $99, or MIT self-host on your Cloudflare account where you pay Cloudflare directly.",
           },
         ],
         notes: [
           "Both are self-hostable; the difference is what you get on day one. Centrifugo gives you channels, presence, history primitives, and state sync. FluxyChat gives you finished tenant rooms: who may join, what persists, how agents answer, and the console to operate them.",
-          "AI streaming: Centrifugo markets resumable token streams and multi-viewer sessions at the transport layer with no per-token billing. FluxyChat persists partials to D1 during a run and auto-resumes the interrupted generation on the next invoke in the room — the timeline, not just the stream, survives.",
+          "AI streaming: Centrifugo markets resumable token streams and multi-viewer sessions at the transport layer with no per-token billing. FluxyChat persists partials to D1 during a run and auto-resumes the interrupted generation on the next invoke in the room. The timeline survives, not just the stream.",
         ],
         buying: [
-          "Centrifugo: maximum transport control on your own infrastructure, million-connection benchmarks, delta state sync, and a decade of production hardening — if you want to own a realtime fleet, this is the respectable choice. The self-hosted set around it (Soketi speaking the Pusher protocol, Mercure, Tako Channels) makes the same bet: you run the transport, you own the bill.",
+          "Centrifugo: maximum transport control on your own infrastructure, million-connection benchmarks, delta state sync, and a decade of production hardening. If you want to own a realtime fleet, this is the respectable choice. The self-hosted set around it (Soketi speaking the Pusher protocol, Mercure, Tako Channels) makes the same bet: you run the transport, you own the bill.",
           "FluxyChat: no fleet to run. One Durable Object per tenant room on Cloudflare (hibernation keeps idle rooms at ~zero), history in D1, signed webhooks, and invokeAgent beside humans on one socket.",
           "Monetization shape mirrors each other honestly: Centrifugo PRO sells enterprise observability/SSO around the OSS core; FluxyChat sells hosted rooms and usage. Self-host either way and you pay infrastructure, not messages.",
         ],

@@ -49,7 +49,7 @@ Set `WORKER_PUBLIC_URL` (preferred) or `PUBLIC_APP_URL` to the **Worker origin**
 
 Without `HITL_SLACK_SIGNING_SECRET`, buttons are **link** buttons that open `GET /public/hitl/tap`. With the signing secret, buttons are **interactive**: Slack POSTs to `POST /public/hitl/slack`. Point the Slack app Interactivity Request URL at that Worker path.
 
-Save a Slack member id on **Rooms → Advanced → HITL approval chain** (`PUT /api/hitl/slack-user-map`). When that id matches the current approver, the Slack button `value` is the approval UUID only. Email links still use HMAC. Unmapped rooms keep the tap token on the button — anyone who can click that message can use it, same as forwarding the GET link.
+Save a Slack member id on **Rooms → Advanced → HITL approval chain** (`PUT /api/hitl/slack-user-map`). When that id matches the current approver, the Slack button `value` is the approval UUID only. Email links still use HMAC. Unmapped rooms keep the tap token on the button: anyone who can click that message can use it, same as forwarding the GET link.
 
 Digest email opt-out (`email_enabled = 0`) skips HITL mail. Address comes from digest prefs, else `users.email`.
 

@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "FluxyChat MCP server for coding agents",
   description:
-    "POST /mcp project-wide tools (list_rooms, search_chat, send_message) and room-scoped MCP for agents — plus the public SKILL.md quickstart at fluxychat.com/SKILL.md.",
+    "POST /mcp project-wide tools (list_rooms, search_chat, send_message) and room-scoped MCP for agents, plus the public SKILL.md quickstart at fluxychat.com/SKILL.md.",
   path: MARKETING_GUIDE_PATHS.mcpForCodingAgents,
 });
 

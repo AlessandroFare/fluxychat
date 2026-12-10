@@ -105,10 +105,10 @@ const { lastEvent, connected } = useServerEvents({
 | `poll.created` / `poll.voted` / `poll.closed` | Polls (edu/events) | `{ pollId, … }` |
 | `form.created` / `form.submitted` | Forms | `{ formId, … }` |
 | `spatial.scene_created` / `spatial.entity_added` | Digital twin | `{ sceneId, entityId, position, … }` |
-| `collab.crdt_update` | Yjs CRDT (Room DO) | `{ byteLength, channel: "yjs" }` — throttled metadata; binary sync unchanged |
+| `collab.crdt_update` | Yjs CRDT (Room DO) | `{ byteLength, channel: "yjs" }`: throttled metadata; binary sync unchanged |
 | `collab.awareness` | Yjs awareness | `{ byteLength, channel: "yjs" }` |
-| `collab.note` | Collab (client_event) | `{ id, text, x, y, color, authorId }` — fan-out via room WS, not `server_event` |
+| `collab.note` | Collab (client_event) | `{ id, text, x, y, color, authorId }`: fan-out via room WS, not `server_event` |
 
 Yjs CRDT documents use **binary frames** on the same room WebSocket (type bytes 0/1/2). See `/collab` dashboard.
 
-Industry workflows use `capability_event` with typed `event.type` (e.g. `edu.session.started`, `event.stage.live`) via `POST /capabilities/events` — see [Vertical platform](/docs/platform/vertical-industries).
+Industry workflows use `capability_event` with typed `event.type` (e.g. `edu.session.started`, `event.stage.live`) via `POST /capabilities/events`, see [Vertical platform](/docs/platform/vertical-industries).

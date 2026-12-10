@@ -1,6 +1,6 @@
 ---
 title: "Optional external services"
-description: "Third-party tools you can connect to FluxyChat — what each one does, whether you need an account, and setup steps."
+description: "Third-party tools you can connect to FluxyChat: what each one does, whether you need an account, and setup steps."
 ---
 
 # Optional external services
@@ -13,7 +13,7 @@ FluxyChat runs on Cloudflare Workers. Most features work **without** third-party
 
 | Service | Required? | When to set up |
 |---------|-----------|----------------|
-| **Cloudflare** | Yes | Always — Workers, D1, R2 |
+| **Cloudflare** | Yes | Always: Workers, D1, R2 |
 | **Clerk** | Optional | Hosted dashboard sign-in |
 | **Stripe** | Optional | Paid billing / checkout |
 | **Turnstile** | Recommended for prod | Public `/demo`, `/embed`, guest rooms |
@@ -44,7 +44,7 @@ If you only use **private rooms + dashboard + agents**, you can skip everything 
 3. Enable: `PUBLIC_GUEST_TURNSTILE_REQUIRED=true` (embed) and/or demo Turnstile flow.
 4. Dashboard build env: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (same site key).
 
-**Verify:** Open `/embed` — badge shows Turnstile required. Complete widget → guest session mints.
+**Verify:** Open `/embed`: badge shows Turnstile required. Complete widget → guest session mints.
 
 See also: [Public demo hardening](/docs/cookbook/public-demo-hardening).
 
@@ -137,7 +137,7 @@ See repo runbook: `docs/MATRIX_SYNAPSE_RUNBOOK.md`.
 
 **Purpose:** RCS outbound messages and forms (16th channel).
 
-**Account:** Paid — Twilio or MessageBird RCS API.
+**Account:** Paid: Twilio or MessageBird RCS API.
 
 **Status:** Adapter scaffold in repo; **requires vendor account** before production send.
 
@@ -146,13 +146,13 @@ See repo runbook: `docs/MATRIX_SYNAPSE_RUNBOOK.md`.
 1. Obtain RCS sender from vendor.
 2. Worker: `RCS_OUTBOUND_URL` (+ optional `RCS_API_KEY`) pointing at vendor JSON API.
 
-See: [Platform status — RCS](/docs/features/platform-status#rcs-17).
+See: [Platform status, RCS](/docs/features/platform-status#rcs-17).
 
 ---
 
 ## LiveKit (voice / video SFU)
 
-**Purpose:** WebRTC rooms — voice huddles, calls (not on Workers CPU).
+**Purpose:** WebRTC rooms: voice huddles, calls (not on Workers CPU).
 
 **Account:** [LiveKit Cloud](https://livekit.io) free tier or self-host.
 

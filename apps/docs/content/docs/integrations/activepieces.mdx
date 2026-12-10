@@ -1,11 +1,11 @@
 ---
 title: "Activepieces integration (CRM / automation)"
-description: "Use **Activepieces** (MIT, self-hostable) to run no-code automations when FluxyChat events fire — sync to CRM, notify Slack, update Notion."
+description: "Use **Activepieces** (MIT, self-hostable) to run no-code automations when FluxyChat events fire: sync to CRM, notify Slack, update Notion."
 ---
 
 # Activepieces integration (CRM / automation)
 
-Use **Activepieces** (MIT, self-hostable) to run no-code automations when FluxyChat events fire — sync to CRM, notify Slack, update Notion.
+Use **Activepieces** (MIT, self-hostable) to run no-code automations when FluxyChat events fire, sync to CRM, notify Slack, update Notion.
 
 ## Important: embed vs external dashboard
 
@@ -39,7 +39,7 @@ Activepieces runs **outside** Cloudflare Workers.
 
 - VPS with Docker
 - Subdomain DNS A record, e.g. `automation.fluxychat.com` → VPS IP
-- HTTPS reverse proxy (Caddy recommended — automatic Let's Encrypt)
+- HTTPS reverse proxy (Caddy recommended, automatic Let's Encrypt)
 
 ### Install
 
@@ -91,7 +91,7 @@ Set in Vercel / dashboard env:
 NEXT_PUBLIC_ACTIVEPIECES_URL=https://automation.fluxychat.com
 ```
 
-Users click **Open automation studio** in **Settings → Automation integrations** — opens Activepieces in a new tab.
+Users click **Open automation studio** in **Settings → Automation integrations**: opens Activepieces in a new tab.
 
 **Do not set** `NEXT_PUBLIC_ACTIVEPIECES_EMBED_URL` unless you have an enterprise embed license.
 
@@ -123,7 +123,7 @@ Code: `examples/integrations/activepieces/src/`
 
 ### API key (automations)
 
-Activepieces **Platform Admin → Security → API Keys** — use for server-side calls from FluxyChat piece actions (not for dashboard embed).
+Activepieces **Platform Admin → Security → API Keys**, use for server-side calls from FluxyChat piece actions (not for dashboard embed).
 
 ---
 

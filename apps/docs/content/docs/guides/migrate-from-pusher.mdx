@@ -10,7 +10,7 @@ Use this guide when replacing a third-party chat/realtime vendor with FluxyChat.
 | Pusher / Ably | Sendbird | FluxyChat |
 |---------------|----------|-----------|
 | Channel | Group channel | Room (`rooms.id`) |
-| Private channel | — | Room `type: "group"` + membership |
+| Private channel | - | Room `type: "group"` + membership |
 | Presence channel | Member list | WS `presence` / `member_joined` events |
 | `socket_id` | Session id | `socketId` on subscribe |
 | `POST /events` trigger | Admin message API | `POST /events` or `FluxyChatClient.sendMessage` |
@@ -71,7 +71,7 @@ Cap 400 rows. `private-` / `presence-` prefixes are stripped from channel names.
 
 ## Import message history
 
-FluxyChat has no vendor lock-in import API — push history via REST:
+FluxyChat has no vendor lock-in import API: push history via REST:
 
 ```bash
 # Batch import (server-side, admin JWT)
@@ -128,7 +128,7 @@ async function importHistory(
 }
 ```
 
-Verify `createMessage` options against OpenAPI for your Worker version — use admin/service JWT for backdated `createdAt`.
+Verify `createMessage` options against OpenAPI for your Worker version, use admin/service JWT for backdated `createdAt`.
 
 ## Webhooks
 
@@ -137,7 +137,7 @@ Verify `createMessage` options against OpenAPI for your Worker version — use a
 | `channel_vacated` | `room.vacated` |
 | `member_added` | `room.member_joined` |
 | Client events | `client_event` |
-| — | `message.created`, `message.updated`, inbox events |
+| - | `message.created`, `message.updated`, inbox events |
 
 Re-point your backend URL in dashboard **Webhooks** and verify HMAC signature with the project secret.
 
@@ -145,7 +145,7 @@ Re-point your backend URL in dashboard **Webhooks** and verify HMAC signature wi
 
 - [ ] Private/presence → room types + WS presence
 - [ ] Client events → `client-*` WS events (rate-limited)
-- [ ] Encrypted channels → room envelope encryption (`e2eEnabled` + `/e2e-key`) — server-distributed key, not equivalent to Pusher encrypted channels (see [Pusher Channels parity](/docs/reference/pusher-channels-parity))
+- [ ] Encrypted channels → room envelope encryption (`e2eEnabled` + `/e2e-key`): server-distributed key, not equivalent to Pusher encrypted channels (see [Pusher Channels parity](/docs/reference/pusher-channels-parity))
 - [ ] User notifications → user channel + `useInbox`
 - [ ] Push → Web push (VAPID) or mobile SDK
 

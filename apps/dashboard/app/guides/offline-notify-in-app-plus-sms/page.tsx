@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "In-app chat + SMS when users are offline",
   description:
-    "Pair FluxyChat webhooks with Sent.dm templates for mention and DM alerts — without confusing in-app transport with telco APIs.",
+    "Pair FluxyChat webhooks with Sent.dm templates for mention and DM alerts, without confusing in-app transport with telco APIs.",
   path: MARKETING_GUIDE_PATHS.offlineNotifyInAppPlusSms,
 });
 

@@ -32,8 +32,8 @@ Expected output: after the server confirms, `getSelf()` contains the lock with `
 ## Contention and expiry
 
 - `acquire()` is fire-and-forget: it records a `pending` row locally and sends `lock_acquire`. It does not return a promise.
-- If another member already holds the lock, the server replies with `acquired: false` and your row moves from `pending` to `unlocked` (`held: false`). There is no queue — check `get(id)` or subscribe and retry when the lock frees up.
+- If another member already holds the lock, the server replies with `acquired: false` and your row moves from `pending` to `unlocked` (`held: false`). There is no queue: check `get(id)` or subscribe and retry when the lock frees up.
 - Calling `acquire()` again for the same id while your own request is still `pending` throws `FluxyLockError` ("unable to acquire lock; request exists").
-- `ttlMs` is passed to the server; when it expires the lock is released and subscribers get an `unlocked` event. Release explicitly with `room.locks.release("slide-1")` — in React, release in an effect cleanup when the component that acquired the lock unmounts.
+- `ttlMs` is passed to the server; when it expires the lock is released and subscribers get an `unlocked` event. Release explicitly with `room.locks.release("slide-1")`: in React, release in an effect cleanup when the component that acquired the lock unmounts.
 
 React: `useLock("slide-1")`, `useLocks()`. Recipe: [Locks](/docs/cookbook/locks).

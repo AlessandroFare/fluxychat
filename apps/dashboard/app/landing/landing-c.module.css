@@ -1,4 +1,4 @@
-/* Direction C — "the console". Daylight aluminium ground, graphite ink,
+/* Direction C: "the console". Daylight aluminium ground, graphite ink,
    one signal-green accent, hairlines instead of cards. Scoped to the landing. */
 
 .root {
@@ -11,7 +11,7 @@
   --brand: #ff6a1a;
   --brand-text: #8f3600;
   --mx: clamp(20px, 5vw, 120px);
-  --display: clamp(4rem, 8.4vw, 7.5rem);
+  --display: clamp(3.25rem, 6vw, 5.5rem);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
   min-height: 100dvh;
@@ -181,8 +181,8 @@
   height: 24px;
 }
 
-:global(html.fx-cursor),
-:global(html.fx-cursor) * {
+:global(html.fx-cursor) .root,
+:global(html.fx-cursor) .root * {
   cursor: none !important;
 }
 
@@ -199,8 +199,8 @@
     display: none;
   }
 
-  :global(html.fx-cursor),
-  :global(html.fx-cursor) * {
+  :global(html.fx-cursor) .root,
+  :global(html.fx-cursor) .root * {
     cursor: auto !important;
   }
 }
@@ -442,16 +442,25 @@
   display: grid;
   grid-template-columns: repeat(12, 1fr);
   column-gap: 24px;
-  padding-block: clamp(44px, 7vh, 92px) 0;
+  padding-block: clamp(32px, 5vh, 64px) 0;
 }
 
 .heroCopy {
-  grid-column: 1 / 8;
-  padding-top: clamp(8px, 4vh, 40px);
+  grid-column: 1 / 10;
+  padding-top: clamp(4px, 2vh, 20px);
+}
+
+.hero .actions {
+  margin-top: 32px;
+}
+
+.hero .note {
+  margin-top: 20px;
+  max-width: 62ch;
 }
 
 .display {
-  margin-top: 28px;
+  margin-top: 22px;
   font-size: var(--display);
   font-weight: 400;
   line-height: 0.96;
@@ -460,8 +469,8 @@
 }
 
 .lead {
-  max-width: 46ch;
-  margin-top: 30px;
+  max-width: 54ch;
+  margin-top: 24px;
   font-size: 1.0625rem;
   line-height: 1.56;
   color: var(--ink-2);
@@ -519,6 +528,24 @@
   min-height: 36px;
   padding: 8px 16px;
   font-size: 0.75rem;
+}
+
+/* secondary action as a text link, never a second pill */
+.textLink {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms var(--ease);
+}
+
+.textLink:hover {
+  text-decoration-color: var(--ink);
 }
 
 .install {
@@ -585,7 +612,7 @@
 /* ── the console ─────────────────────────────────────────── */
 
 .console {
-  margin-top: clamp(44px, 7vh, 76px);
+  margin-top: clamp(28px, 4vh, 44px);
   background: var(--panel);
   border-top: 1px solid var(--rule);
   border-bottom: 1px solid var(--rule);
@@ -853,6 +880,10 @@
   column-gap: 24px;
 }
 
+.specsGrid3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
 .spec {
   border-top: 1px solid var(--rule);
   padding-top: 16px;
@@ -995,6 +1026,12 @@
   line-height: 1.75;
   white-space: pre;
   color: var(--ink);
+}
+
+.codePanel .note {
+  margin: 0;
+  padding: 14px 18px;
+  border-top: 1px solid var(--rule);
 }
 
 .tokKey {
@@ -1690,7 +1727,7 @@
 .stackCard {
   position: relative;
   display: flex;
-  min-height: 372px;
+  min-height: 300px;
   flex-direction: column;
   overflow: hidden;
   padding: 26px 30px 30px;
@@ -1743,7 +1780,7 @@
 
 .stackTitle {
   max-width: 16ch;
-  margin-top: clamp(46px, 7vh, 80px);
+  margin-top: clamp(32px, 5vh, 56px);
   font-size: clamp(2rem, 4.4vw, 3.6rem);
   font-weight: 400;
   line-height: 0.98;
@@ -4319,6 +4356,11 @@
 }
 
 @media (max-width: 900px) {
+  .liveBar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+
   .liveBody {
     grid-template-columns: 1fr;
   }

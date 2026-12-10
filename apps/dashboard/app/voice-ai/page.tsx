@@ -278,7 +278,7 @@ export default function VoiceAiPage() {
         In-worker speech uses the Worker <code className="rounded bg-muted px-1 py-0.5 text-xs">[ai]</code> binding
         (<code className="rounded bg-muted px-1 py-0.5 text-xs">POST /voice-ai/transcribe</code> and{" "}
         <code className="rounded bg-muted px-1 py-0.5 text-xs">POST /voice-ai/speak</code>).
-        OpenAI Realtime and Gemini Live are optional duplex adapters on the client — add{" "}
+        OpenAI Realtime and Gemini Live are optional duplex adapters on the client. Add{" "}
         <code className="rounded bg-muted px-1 py-0.5 text-xs">OPENAI_API_KEY</code> or{" "}
         <code className="rounded bg-muted px-1 py-0.5 text-xs">GOOGLE_AI_API_KEY</code> only if you want that path.
       </Panel>
@@ -324,7 +324,7 @@ export default function VoiceAiPage() {
             </div>
           </Section>
 
-          <Section title="Workers AI speech" description="Runs on the Worker via env.AI.run. Uses your dashboard JWT — no OpenAI key required.">
+          <Section title="Workers AI speech" description="Runs on the Worker via env.AI.run. Uses your dashboard JWT, so no OpenAI key is required.">
             <Panel className="p-4 space-y-3 max-w-xl">
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" disabled={!token || busy === "speak"} onClick={() => void handleWorkerSpeak()}>

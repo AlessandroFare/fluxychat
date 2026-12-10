@@ -116,7 +116,7 @@ export const CONSOLE_NAV_OPERATE: ConsoleNavItem[] = [
   { href: "/ops", label: "Processes", icon: ClipboardCheck, description: "Describe work in plain language; people still approve writes" },
   { href: "/analytics", label: "Analytics & costs", icon: BarChart3, description: "Room stats and cost estimates" },
   { href: "/activities", label: "Activities", icon: Activity, description: "Webhooks, agents, automation" },
-  { href: "/admin", label: "Admin — users and announcements", icon: Shield, description: "Users, announcements, webhooks" },
+  { href: "/admin", label: "Admin: users and announcements", icon: Shield, description: "Users, announcements, webhooks" },
 ];
 
 export const CONSOLE_NAV_TRUST: ConsoleNavItem[] = [

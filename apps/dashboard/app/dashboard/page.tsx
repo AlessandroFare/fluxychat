@@ -155,7 +155,7 @@ export default function DashboardOverviewPage() {
               <Fragment key={item.key}>
               {item.key === "install" ? (
                 <li className="px-2 pt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  Optional tips — not counted above
+                  Optional tips (not counted above)
                 </li>
               ) : null}
               <li

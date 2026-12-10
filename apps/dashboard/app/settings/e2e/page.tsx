@@ -16,7 +16,7 @@ import { getRoomMlsGroup, rotateRoomMlsEpoch, upsertRoomMlsGroup, type RoomMlsGr
 
 function keyFingerprint(key: string): string {
   const trimmed = key.trim();
-  if (trimmed.length < 12) return "—";
+  if (trimmed.length < 12) return "None";
   return `${trimmed.slice(0, 6)}…${trimmed.slice(-6)}`;
 }
 

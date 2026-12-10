@@ -3,7 +3,7 @@ title: Presence & typing
 description: Room presence and typing indicators over WebSocket.
 ---
 
-Presence and typing flow over the **room WebSocket** — no separate REST polling required.
+Presence and typing flow over the **room WebSocket**: no separate REST polling required.
 
 ## Typing with useChat
 
@@ -77,6 +77,6 @@ updateMyPresence({ selection: { x: 10, y: 20, x2: 80, y2: 40 } });
 
 ## Intents
 
-Typing intents support `composing`, `away`, `viewing_thread` — surfaced as `typingIntents` in the room store for advanced UX (thread focus indicators).
+Typing intents support `composing`, `away`, `viewing_thread`: surfaced as `typingIntents` in the room store for advanced UX (thread focus indicators).
 
 See [Connection state](/docs/core/connection-state) for transport details.

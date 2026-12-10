@@ -223,11 +223,11 @@ export default function ModerationPage() {
 
       <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatTile label="Pending review" value={String(queue.length)} icon={Flag} />
-        <StatTile label="Queue total (period)" value={flaggedTotal != null ? String(flaggedTotal) : "—"} icon={AlertTriangle} />
-        <StatTile label="Top category" value={topCategory ?? "—"} icon={Shield} />
+        <StatTile label="Queue total (period)" value={flaggedTotal != null ? String(flaggedTotal) : "None"} icon={AlertTriangle} />
+        <StatTile label="Top category" value={topCategory ?? "None"} icon={Shield} />
         <StatTile
           label="False positive rate"
-          value={fpRate != null ? `${fpRate.toFixed(1)}%` : "—"}
+          value={fpRate != null ? `${fpRate.toFixed(1)}%` : "None"}
           icon={VolumeX}
           hint={feedback ? `${feedback.falsePositive ?? 0} / ${feedback.total ?? 0} reviews` : undefined}
         />
@@ -364,7 +364,7 @@ export default function ModerationPage() {
                 </div>
                 {item.content ? <p className="mt-1 truncate">{item.content}</p> : null}
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {item.reviewedBy ? `by ${item.reviewedBy}` : "moderator"} · {item.reviewedAt ? formatDateTime(item.reviewedAt) : "—"}
+                  {item.reviewedBy ? `by ${item.reviewedBy}` : "moderator"} · {item.reviewedAt ? formatDateTime(item.reviewedAt) : "None"}
                   {item.reviewNotes ? ` · ${item.reviewNotes}` : ""}
                 </p>
               </li>

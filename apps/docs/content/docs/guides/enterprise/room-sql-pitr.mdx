@@ -25,7 +25,7 @@ curl -X POST "$WORKER_URL/rooms/$ROOM_ID/pitr" \
   -H "Content-Type: application/json" \
   -d '{"action":"snapshot","label":"before-migration"}'
 
-# Restore (owner/admin) — takes effect on next DO wake
+# Restore (owner/admin): takes effect on next DO wake
 curl -X POST "$WORKER_URL/rooms/$ROOM_ID/pitr" \
   -H "Authorization: Bearer $ADMIN_JWT" \
   -H "Content-Type: application/json" \

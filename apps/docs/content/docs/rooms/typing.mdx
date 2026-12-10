@@ -30,6 +30,6 @@ Expected output: other members receive a `typing` event listing your user id whi
 
 `useChat().setTyping` is the same wire event. `useTyping()` reads the bound room.
 
-Cleanup: call `room.typing.stop()` on unmount and before disconnecting, so peers do not keep a stale typing indicator until the 10 s timeout. Typing inside a reply thread uses the thread lens (`useThread().setTyping`) and does not light up the main transcript — see [Chat reply threads](/docs/core/nested-threads).
+Cleanup: call `room.typing.stop()` on unmount and before disconnecting, so peers do not keep a stale typing indicator until the 10 s timeout. Typing inside a reply thread uses the thread lens (`useThread().setTyping`) and does not light up the main transcript, see [Chat reply threads](/docs/core/nested-threads).
 
 Caption helper in `@fluxy-chat/ui`: `formatTypingCaption`. Recipe: [Typing](/docs/cookbook/typing).

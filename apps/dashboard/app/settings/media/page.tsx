@@ -165,7 +165,7 @@ export default function MediaPipelineSettingsPage() {
                   <div className="min-w-0">
                     <div className="truncate font-mono text-xs">{job.fileKey}</div>
                     <div className="text-xs text-muted-foreground">
-                      {job.contentType} · {job.sizeBytes ? formatMb(job.sizeBytes) : "—"} · {formatDateTime(job.createdAt)}
+                      {job.contentType} · {job.sizeBytes ? formatMb(job.sizeBytes) : "None"} · {formatDateTime(job.createdAt)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

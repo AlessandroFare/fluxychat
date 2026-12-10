@@ -23,7 +23,7 @@ Canonical marketing URL: pick **either** apex **or** `www` and stick to it for `
 
 2. **Cloudflare DNS** (zone `fluxychat.com`):
    - `www`: CNAME → target Vercel gives you. Proxy **DNS only** (grey cloud) is usual for Vercel so Vercel issues TLS for the hostname; **or** orange cloud with SSL mode **Full (strict)** if you proxy through Cloudflare (see §5).
-   - **Apex (`@`)**: Either the same CNAME flattening Cloudflare offers for apex → Vercel, **or** Vercel's **A** records for apex if you prefer (Vercel docs list IPs such as `76.76.21.21` — always confirm in the Vercel UI).
+   - **Apex (`@`)**: Either the same CNAME flattening Cloudflare offers for apex → Vercel, **or** Vercel's **A** records for apex if you prefer (Vercel docs list IPs such as `76.76.21.21`, always confirm in the Vercel UI).
 
 3. Wait until Vercel shows **Valid Configuration** for both hostnames.
 

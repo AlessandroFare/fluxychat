@@ -22,7 +22,7 @@ curl -X POST "$WORKER_URL/rooms/support/presence-escalation" \
   }'
 ```
 
-Body: `escalationChain` (or `chain`) — ordered user ids to nudge; `awaitingUserId` — who the room is waiting on; `nudgeIntervalSeconds` — delay between nudges. Success returns `201 { "watch": … }`. Starting a second watch on the same room returns `409 { "error": "escalation_already_active", "watch": … }`.
+Body: `escalationChain` (or `chain`), ordered user ids to nudge; `awaitingUserId`, who the room is waiting on; `nudgeIntervalSeconds`, delay between nudges. Success returns `201 { "watch": … }`. Starting a second watch on the same room returns `409 { "error": "escalation_already_active", "watch": … }`.
 
 ## Check and resolve
 

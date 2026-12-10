@@ -257,7 +257,7 @@ export default function RoomFirmwareSettingsPage() {
                         className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
                       >
                         <div>
-                          <span className="font-mono text-xs">{row.moduleId ?? "—"}</span>
+                          <span className="font-mono text-xs">{row.moduleId ?? "None"}</span>
                           <span className="mx-2 text-muted-foreground">·</span>
                           <Badge variant={row.decision === "veto" ? "destructive" : "secondary"}>
                             {row.decision}

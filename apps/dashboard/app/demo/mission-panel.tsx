@@ -46,7 +46,7 @@ export function MissionPanel({ roomId }: { roomId: string }) {
     setInjectionResult(
       readOnly
         ? "Read-only scene: nothing was sent to the agent."
-        : "Sent to the agent. Outcome is in the timeline / approval card — there is no canned result.",
+        : "Sent to the agent. Outcome is in the timeline / approval card. There is no canned result.",
     );
     missions?.sendPrompt(`@assistant ${INJECTION_PROMPT}`, { mentionsAgent: true });
   }
@@ -55,7 +55,7 @@ export function MissionPanel({ roomId }: { roomId: string }) {
     <section aria-label="Demo missions and sandbox controls" className="scroll-mt-28 space-y-3">
       {readOnly ? (
         <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-foreground">
-          <span className="font-semibold">SCENA — read-only session.</span> Backend actions in this
+          <span className="font-semibold">SCENA: read-only session.</span> Backend actions in this
           panel are disabled; the guided scene below stays local and labeled, and no call is
           executed from it.
         </p>
@@ -131,7 +131,7 @@ export function MissionPanel({ roomId }: { roomId: string }) {
 
       {replayMarker ? (
         <p role="status" aria-live="polite" className="text-[11px] text-muted-foreground">
-          Reconnected — {replayMarker.replayed} messages restored in{" "}
+          Reconnected: {replayMarker.replayed} messages restored in{" "}
           {replayMarker.durationSec.toFixed(1)}s
         </p>
       ) : null}
@@ -175,7 +175,7 @@ export function MissionPanel({ roomId }: { roomId: string }) {
           ) : null}
         </div>
         <p className="text-[10px] text-muted-foreground">
-          Local scene chips only — never presence over the socket, never extra guest sessions.
+          Local scene chips only. They never use presence over the socket or create extra guest sessions.
         </p>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -205,8 +205,8 @@ export function MissionPanel({ roomId }: { roomId: string }) {
             Try: {INJECTION_PROMPT}
           </button>
           <p className="text-[11px] text-muted-foreground">
-            Sends this prompt to the room agent. Watch the timeline and the approval card — the
-            gate stays on, there is no canned result.
+            Sends this prompt to the room agent. Watch the timeline and the approval card. The
+            gate stays on, and there is no canned result.
           </p>
           {injectionResult ? (
             <p className="text-[11px] text-foreground" role="status">

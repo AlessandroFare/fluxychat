@@ -1,11 +1,11 @@
 ---
 title: Chat-only quickstart
-description: "Minimal path: install SDK, mint JWT, useChat — no platform modules, no wrangler."
+description: "Minimal path: install SDK, mint JWT, useChat: no platform modules, no wrangler."
 ---
 
 # Chat-only quickstart
 
-Use this path when you want **in-app chat only** — not stream, IoT, fleet, or spatial modules.
+Use this path when you want **in-app chat only**, not stream, IoT, fleet, or spatial modules.
 
 ## 1. Install
 
@@ -82,11 +82,11 @@ Mention an agent configured in the console:
 await sendMessage("@assistant How can you help?");
 ```
 
-Streaming replies use the same WebSocket — see [Agents guide](/docs/core/agents).
+Streaming replies use the same WebSocket, see [Agents guide](/docs/core/agents).
 
 ## 5. Inbox
 
-Render this panel inside the same `FluxyRealtimeProvider` from §3 — the provider supplies the client, so `useInbox` needs no `client` argument here:
+Render this panel inside the same `FluxyRealtimeProvider` from §3: the provider supplies the client, so `useInbox` needs no `client` argument here:
 
 ```tsx
 import { useInbox } from "@fluxy-chat/react";
@@ -115,10 +115,10 @@ function InboxPanel() {
 }
 ```
 
-If you use an explicit `FluxyChatClient` instead of the provider, pass it as `useInbox({ client })`. The mark-read helpers are `markInboxNotificationAsRead`, `markAllInboxNotificationsAsRead`, and `deleteInboxNotification` — there is no `markRead` on this hook.
+If you use an explicit `FluxyChatClient` instead of the provider, pass it as `useInbox({ client })`. The mark-read helpers are `markInboxNotificationAsRead`, `markAllInboxNotificationsAsRead`, and `deleteInboxNotification`: there is no `markRead` on this hook.
 
 ## Next steps
 
-- [Full quickstart](/docs/getting-started/quickstart) — self-host, loadMore, reactions
+- [Full quickstart](/docs/getting-started/quickstart): self-host, loadMore, reactions
 - [Feature parity checklist](/docs/guides/feature-parity-checklist)
 - [Compare vendors](https://fluxychat.com/compare)

@@ -27,7 +27,7 @@ export default function Error({
         </div>
         <h1 className="text-xl font-semibold text-foreground">Something went wrong</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          This screen hit an unexpected error. Nothing was lost — try again, or head back to the
+          This screen hit an unexpected error. Nothing was lost. Try again, or head back to the
           console.
         </p>
         {error.digest ? (

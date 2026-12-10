@@ -20,13 +20,13 @@ This guide covers **Fase 5** from [PRODUCTION-SETUP.md](/docs/operations/product
 | `GPG_KEY` | ASCII-armored **private** GPG key used to sign Maven artifacts |
 | `GPG_PASS` | Passphrase for that GPG key |
 
-CI workflow: `.github/workflows/publish-sdk-kmp.yml` — triggered by tags `sdk-v*` (e.g. `sdk-v1.0.0`).
+CI workflow: `.github/workflows/publish-sdk-kmp.yml`, triggered by tags `sdk-v*` (e.g. `sdk-v1.0.0`).
 
 Gradle coordinates: `com.fluxychat:shared` from `packages/sdk-kmp/shared/build.gradle.kts`.
 
 ---
 
-## Step 1 — Register on Sonatype Central Portal
+## Step 1: Register on Sonatype Central Portal
 
 1. Go to [central.sonatype.com](https://central.sonatype.com/) (new portal) or sign in via [my.sonatype.com](https://my.sonatype.com).
 2. Create / verify your account (same login as the dashboard you saw).
@@ -41,11 +41,11 @@ Gradle coordinates: `com.fluxychat:shared` from `packages/sdk-kmp/shared/build.g
    - Add a DNS TXT record if you prefer domain verification for `fluxychat.com`.
 
 5. Wait for **Approved** status on namespace `com.fluxychat`.  
-   **First-time approval often takes 1–2 business days** — start this early; it is the slowest step.
+   **First-time approval often takes 1–2 business days**: start this early; it is the slowest step.
 
 ---
 
-## Step 2 — Generate a user token (OSSRH credentials)
+## Step 2: Generate a user token (OSSRH credentials)
 
 In Central Portal:
 
@@ -63,7 +63,7 @@ These replace legacy OSSRH “JIRA username + password” for the new Central Po
 
 ---
 
-## Step 3 — Create a GPG signing key
+## Step 3: Create a GPG signing key
 
 Maven Central requires signed artifacts. On your machine (Git Bash on Windows is fine):
 
@@ -80,7 +80,7 @@ List keys:
 gpg --list-secret-keys --keyid-format=long
 ```
 
-Export **private** key (for CI — store only in GitHub Secrets):
+Export **private** key (for CI, store only in GitHub Secrets):
 
 ```bash
 gpg --armor --export-secret-keys YOUR_KEY_ID > gpg-private.asc
@@ -100,7 +100,7 @@ Sonatype verifies signatures against public keys on keyservers.
 
 ---
 
-## Step 4 — Add GitHub repository secrets
+## Step 4: Add GitHub repository secrets
 
 **GitHub → your repo → Settings → Secrets and variables → Actions → New repository secret**
 
@@ -111,11 +111,11 @@ Sonatype verifies signatures against public keys on keyservers.
 | `GPG_KEY` | Full armored private key from Step 3 |
 | `GPG_PASS` | GPG passphrase |
 
-No Worker or Vercel env vars needed for Maven publish — this is CI-only.
+No Worker or Vercel env vars needed for Maven publish: this is CI-only.
 
 ---
 
-## Step 5 — Tag and publish
+## Step 5: Tag and publish
 
 After namespace `com.fluxychat` is **Approved** and secrets are set:
 
@@ -126,9 +126,9 @@ git push origin sdk-v1.0.0
 
 Workflow jobs:
 
-1. **test** — `gradle :shared:jvmTest`
-2. **publish-android** — Maven Central (skipped if `OSSRH_USER` empty)
-3. **publish-ios** — XCFramework zip attached to GitHub Release
+1. **test**: `gradle :shared:jvmTest`
+2. **publish-android**: Maven Central (skipped if `OSSRH_USER` empty)
+3. **publish-ios**: XCFramework zip attached to GitHub Release
 
 Monitor: **GitHub → Actions → Publish SDK KMP**.
 
@@ -137,11 +137,11 @@ Monitor: **GitHub → Actions → Publish SDK KMP**.
 After Gradle uploads artifacts, CI runs `scripts/sonatype-upload-staging.sh`, which:
 
 1. Calls `GET /manual/search/repositories` for **open** staging repos (Android + JVM often create two).
-2. POSTs each to `/manual/upload/repository/\{key\}?publishing_type=user_managed` (same runner IP as Gradle — required by Sonatype).
+2. POSTs each to `/manual/upload/repository/\{key\}?publishing_type=user_managed` (same runner IP as Gradle, required by Sonatype).
 
 Set `SONATYPE_PUBLISHING_TYPE=automatic` in the workflow env to attempt auto-release after validation.
 
-If upload fails with **400**, check [Central Portal → Deployments](https://central.sonatype.com/publishing) — Gradle may already have uploaded; release manually with **Publish**.
+If upload fails with **400**, check [Central Portal → Deployments](https://central.sonatype.com/publishing): Gradle may already have uploaded; release manually with **Publish**.
 
 Gradle staging URL (replaces legacy `s01.oss.sonatype.org`, which returns **402** after OSSRH sunset):
 
@@ -153,7 +153,7 @@ Then open [central.sonatype.com](https://central.sonatype.com/) → **Deployment
 
 ---
 
-## Step 6 — Consume from Android
+## Step 6: Consume from Android
 
 ```kotlin
 // settings.gradle.kts or build.gradle.kts
@@ -176,9 +176,9 @@ iOS: download `FluxyChatSDK.xcframework.zip` from the GitHub Release attached to
 |---------|-----|
 | Namespace pending | Wait for Sonatype approval; cannot publish until approved |
 | `401 Unauthorized` on publish | Regenerate user token; update `OSSRH_USER` / `OSSRH_PASS` |
-| `402 Payment Required` on publish | Repo still points at legacy `s01.oss.sonatype.org` — use Central Portal staging API URL above |
+| `402 Payment Required` on publish | Repo still points at legacy `s01.oss.sonatype.org`, use Central Portal staging API URL above |
 | Signature verification failed | Re-upload public key to keyserver; check `GPG_KEY` is private key armored |
-| CI skips Maven publish | Log says `OSSRH_USER not set` — add secrets or expect build-only |
+| CI skips Maven publish | Log says `OSSRH_USER not set`, add secrets or expect build-only |
 | `./gradlew` not found locally | CI uses `gradle/actions/setup-gradle@v4`; local dev optional |
 
 ---
@@ -191,6 +191,6 @@ iOS: download `FluxyChatSDK.xcframework.zip` from the GitHub Release attached to
 - [ ] `GPG_KEY` / `GPG_PASS` in GitHub Secrets
 - [ ] Tag `sdk-v1.0.0` pushed
 - [ ] Release staging deployment on Central Portal (first time only)
-- [ ] Update docs / feature parity: “Mobile native SDK — live on Maven Central”
+- [ ] Update docs / feature parity: “Mobile native SDK, live on Maven Central”
 
 See also: [kotlin-multiplatform.md](/docs/integrations/kotlin-multiplatform), `packages/sdk-kmp/README.md`.

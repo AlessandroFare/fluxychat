@@ -1,11 +1,11 @@
 ---
 title: IoT
-description: HTTP device ingest, shadow, rules, alarms and RPC on D1 — not MQTT.
+description: "HTTP device ingest, shadow, rules, alarms and RPC on D1: not MQTT."
 ---
 
 # IoT module
 
-Devices, readings, shadow, rules, alarms and RPC live in **D1** behind the Worker `/iot/*` surface. Devices POST JSON over HTTP — there is **no native MQTT** transport (see [What you bring](#what-you-bring)). Readings fan out as `iot.reading` on the device room, and room-scoped events (`/rooms/:id/iot/events`) become chat messages that ambient agents can react to.
+Devices, readings, shadow, rules, alarms and RPC live in **D1** behind the Worker `/iot/*` surface. Devices POST JSON over HTTP: there is **no native MQTT** transport (see [What you bring](#what-you-bring)). Readings fan out as `iot.reading` on the device room, and room-scoped events (`/rooms/:id/iot/events`) become chat messages that ambient agents can react to.
 
 ## Scaffold
 
@@ -24,7 +24,7 @@ curl -X POST "$WORKER/rooms/$ROOM/iot/events" \
 
 ## Register and ingest
 
-Register a device with a member JWT. The Worker returns `apiKey` once (`iot_…`) — store it on the device.
+Register a device with a member JWT. The Worker returns `apiKey` once (`iot_…`): store it on the device.
 
 ```bash
 curl -X POST "$WORKER/iot/devices" \
@@ -59,7 +59,7 @@ await iot.createRule({
   name: "hot",
   deviceId: device.id,
   condition: { sensor: "temp", operator: ">", value: 30 },
-  action: { type: "chat_message" }, // stored declarative metadata — see Rules & alarms
+  action: { type: "chat_message" }, // stored declarative metadata, see Rules & alarms
 });
 await iot.listAlarms(device.id); // then ackAlarm / clearAlarm / assignAlarm / unassignAlarm
 
@@ -87,7 +87,7 @@ Two agent hooks: `POST /rooms/:id/iot/events` stores a room message (`kind: "iot
 
 ## Rules & alarms
 
-A rule is `condition { sensor, operator, value }` evaluated on every ingest for the whole project or one device: on a match the Worker opens an alarm (`active`). Lifecycle: `ack` (active → acked), `clear` (active/acked → cleared), `assign`/`unassign`. The `action` field is stored **declarative metadata** — it is not executed by the Worker today; bring your own dispatcher if you want webhooks or scene changes.
+A rule is `condition { sensor, operator, value }` evaluated on every ingest for the whole project or one device: on a match the Worker opens an alarm (`active`). Lifecycle: `ack` (active → acked), `clear` (active/acked → cleared), `assign`/`unassign`. The `action` field is stored **declarative metadata**: it is not executed by the Worker today; bring your own dispatcher if you want webhooks or scene changes.
 
 ## Limits
 
@@ -97,14 +97,14 @@ A rule is `condition { sensor, operator, value }` evaluated on every ingest for 
 
 | Piece | Status |
 | --- | --- |
-| Devices, readings, shadow, health, rules → alarms, alarms lifecycle, RPC queue | **Beta** — Worker + D1, route and SDK tests |
+| Devices, readings, shadow, health, rules → alarms, alarms lifecycle, RPC queue | **Beta**: Worker + D1, route and SDK tests |
 | `iot-panel` scaffold | Working example |
-| MQTT / broker | **Not included** — bring your own |
-| Rule action execution | **Not included** — `action` is declarative metadata |
+| MQTT / broker | **Not included**: bring your own |
+| Rule action execution | **Not included**: `action` is declarative metadata |
 
 ## What you bring
 
-- An **MQTT broker or gateway** if your fleet speaks MQTT: devices (or your bridge) POST JSON to `/iot/devices/{deviceId}/readings`. The Worker owns auth, quota, shadow, rules and history — not the device session.
+- An **MQTT broker or gateway** if your fleet speaks MQTT: devices (or your bridge) POST JSON to `/iot/devices/{deviceId}/readings`. The Worker owns auth, quota, shadow, rules and history, not the device session.
 - A dispatcher for rule `action`s if you want them to execute (the Worker raises the alarm and stores the intent).
 
-Related: [API reference](/docs/api-reference) — `/iot/*` is in the OpenAPI spec; dashboard `/iot`; [JWT auth](/docs/guides/auth-jwt).
+Related: [API reference](/docs/api-reference), `/iot/*` is in the OpenAPI spec; dashboard `/iot`; [JWT auth](/docs/guides/auth-jwt).

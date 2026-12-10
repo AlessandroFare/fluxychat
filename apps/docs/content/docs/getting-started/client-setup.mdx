@@ -3,7 +3,7 @@ title: Client setup
 description: Connect FluxyChat to React, vanilla JavaScript, React Native, or Flutter.
 ---
 
-FluxyChat clients talk to your Worker URL. Public rooms: `publishableKey` on `FluxyRealtimeProvider`, or `joinPublicRoomAsGuest`. Private rooms need a member JWT. `fc_` keys stay on the server. React is the client we document first: it has the provider wrapper. Vue and Svelte expose the same `useChat` action surface, but you pass an explicit `FluxyChatClient` — there is no provider component (see [Vue](/docs/guides/vue-quickstart) and [Svelte](/docs/guides/svelte-quickstart)). React Native is on npm. Flutter stays in-repo until pub.dev.
+FluxyChat clients talk to your Worker URL. Public rooms: `publishableKey` on `FluxyRealtimeProvider`, or `joinPublicRoomAsGuest`. Private rooms need a member JWT. `fc_` keys stay on the server. React is the client we document first: it has the provider wrapper. Vue and Svelte expose the same `useChat` action surface, but you pass an explicit `FluxyChatClient`: there is no provider component (see [Vue](/docs/guides/vue-quickstart) and [Svelte](/docs/guides/svelte-quickstart)). React Native is on npm. Flutter stays in-repo until pub.dev.
 
 <Tabs items={["Guest", "React", "Vanilla JS", "React Native", "Flutter"]}>
   <Tab value="Guest">

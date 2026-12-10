@@ -32,7 +32,7 @@ The SDK keeps its own subpaths for the parts that are not kernel: `@fluxy-chat/s
 
 `FluxyChatClient` is implemented once in `@fluxy-chat/core/client`. Both published surfaces re-export it:
 
-- `@fluxy-chat/sdk`: `packages/sdk/src/fluxy-chat-client.ts` is a one-line shim — `export * from "@fluxy-chat/core/client"`.
+- `@fluxy-chat/sdk`: `packages/sdk/src/fluxy-chat-client.ts` is a one-line shim, `export * from "@fluxy-chat/core/client"`.
 - `@fluxy-chat/react-native-sdk`: re-exports `FluxyChatClient` from `@fluxy-chat/core/client` (its legacy clients are named `LegacyFluxyChatClient`).
 
 So existing code importing the client from `@fluxy-chat/sdk` keeps working; the shim moves with the kernel.
@@ -40,10 +40,10 @@ So existing code importing the client from `@fluxy-chat/sdk` keeps working; the 
 ## Before / after
 
 ```ts
-// Before — published SDK (works today)
+// Before: published SDK (works today)
 import { FluxyChatClient } from "@fluxy-chat/sdk";
 
-// After — repo kernel (once @fluxy-chat/core is published)
+// After: repo kernel (once @fluxy-chat/core is published)
 import { FluxyChatClient } from "@fluxy-chat/core/client";
 
 const client = new FluxyChatClient({
@@ -56,7 +56,7 @@ const room = client.room("lobby");
 await room.attach();
 ```
 
-Constructor options are unchanged — the class is the same implementation.
+Constructor options are unchanged: the class is the same implementation.
 
 ## Platform injection
 
@@ -82,7 +82,7 @@ const client = new FluxyChatClient({
 });
 ```
 
-The core has no partysocket dependency itself — pass a partysocket-backed factory through `socketFactory` or `platform.createWebSocket` if you want its reconnect behavior. `connectSSE()` additionally needs the browser `EventSource` API, and `sendVoiceMessage()` needs the `File` constructor (polyfill on React Native).
+The core has no partysocket dependency itself, pass a partysocket-backed factory through `socketFactory` or `platform.createWebSocket` if you want its reconnect behavior. `connectSSE()` additionally needs the browser `EventSource` API, and `sendVoiceMessage()` needs the `File` constructor (polyfill on React Native).
 
 Core runtime dependencies are `@fluxy-chat/protocol`, `yjs`, and `zustand` (plus `react` 18+ / `zustand` 5+ peers where the hooks are used).
 
@@ -90,7 +90,7 @@ Core runtime dependencies are `@fluxy-chat/protocol`, `yjs`, and `zustand` (plus
 
 1. Install `@fluxy-chat/sdk@^0.8.0`. Add `@fluxy-chat/core@^0.1.0` directly only if you need the kernel subpaths (transport, platform, session) without the browser defaults.
 2. When the kernel publishes: change client imports from `@fluxy-chat/sdk` to `@fluxy-chat/core/client` (or a narrower subpath from the map above). Keep React hook imports from `@fluxy-chat/react`.
-3. Check peer ranges after the move — for example `@fluxy-chat/react` declares a peer on `@fluxy-chat/sdk`, so update it together with the kernel.
+3. Check peer ranges after the move, for example `@fluxy-chat/react` declares a peer on `@fluxy-chat/sdk`, so update it together with the kernel.
 4. Where a runtime lacks WebSocket, storage, codecs, or `crypto.subtle`, inject them through `FluxyPlatform` (above) instead of adding polyfill globals.
 5. Run your typecheck, then compare the `useChat` surface against the canonical `FLUXY_USE_CHAT_PARITY_ACTIONS` / `FLUXY_USE_CHAT_PARITY_STATE_KEYS` lists exported from `@fluxy-chat/sdk` (see [useChat](/docs/core/use-chat)).
 

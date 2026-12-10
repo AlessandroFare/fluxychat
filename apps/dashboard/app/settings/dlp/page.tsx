@@ -347,7 +347,7 @@ export default function DlpSettingsPage() {
         }
         description={
           pendingConfirm?.kind === "revokeKey"
-            ? "Rooms encrypted with this key will no longer be readable. The key cannot be restored — rotate to a new key first if you still need encryption. This cannot be undone."
+            ? "Rooms encrypted with this key will no longer be readable. The key cannot be restored. Rotate to a new key first if you still need encryption. This cannot be undone."
             : "This DLP rule stops applying immediately. Built-in patterns still apply."
         }
         confirmLabel={pendingConfirm?.kind === "revokeKey" ? "Revoke key" : "Delete rule"}

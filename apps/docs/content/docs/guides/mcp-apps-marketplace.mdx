@@ -47,7 +47,7 @@ curl -X DELETE "$WORKER_URL/admin/mcp-apps/install?appId=github-mcp&agentId=agen
   -H "Authorization: Bearer $ADMIN_JWT"
 ```
 
-## SDK — MCP App UI resources
+## SDK: MCP App UI resources
 
 For rendering MCP App HTML resources in the client:
 
@@ -60,6 +60,6 @@ const isApp = manager.isMCPAppTool(toolDefinition);
 
 ## Security
 
-- Curated catalog only for MVP — third-party servers require manual review before listing.
+- Curated catalog only for MVP: third-party servers require manual review before listing.
 - Installed tools appear in [MCP identity & audit](/docs/guides/enterprise/mcp-identity) for every tool call.
 - Pair with [AI Governance](/docs/guides/enterprise/ai-governance) for risk-tier policies on external tools.

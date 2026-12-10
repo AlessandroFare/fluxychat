@@ -62,7 +62,7 @@ describe("OpsMcpServersCard", () => {
     render(<OpsMcpServersCard token="t" />);
 
     expect(await screen.findByText("metrics")).toBeInTheDocument();
-    expect(screen.getByText(/none — mcp\.call is denied/)).toBeInTheDocument();
+    expect(screen.getByText(/none, so mcp\.call is denied/)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /query/ })).not.toBeChecked();
   });
 
@@ -190,12 +190,12 @@ describe("OpsMcpServersCard", () => {
 
     render(<OpsMcpServersCard token="t" />);
     await screen.findByText("metrics");
-    expect(await screen.findByText(/definition changed — calls blocked/i)).toBeInTheDocument();
+    expect(await screen.findByText(/definition changed: calls blocked/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /re-approve/i }));
     await waitFor(() => expect(reapproveMock).toHaveBeenCalledWith("t", "omcp_1", "query"));
     await screen.findByText(/re-approved query on metrics/i);
-    expect(screen.queryByText(/definition changed — calls blocked/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/definition changed: calls blocked/i)).not.toBeInTheDocument();
   });
 
   it("tries a pinned read-only tool from its schema and sends the edited args", async () => {

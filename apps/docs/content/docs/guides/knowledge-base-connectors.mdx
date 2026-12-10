@@ -3,15 +3,15 @@ title: Knowledge base connectors
 description: Register URL and manual KB sources on the Worker, sync documents, and query RAG context for agents.
 ---
 
-FluxyChat stores connector metadata in KV and indexed documents in D1 (`support_knowledge_base`). Start with a **URL** or **manual paste** connector; Notion, Confluence, Google Drive, Intercom, and Zendesk appear in the dashboard as source types — sync via pasted content or your own OAuth worker until marketplace OAuth ships.
+FluxyChat stores connector metadata in KV and indexed documents in D1 (`support_knowledge_base`). Start with a **URL** or **manual paste** connector; Notion, Confluence, Google Drive, Intercom, and Zendesk appear in the dashboard as source types, sync via pasted content or your own OAuth worker until marketplace OAuth ships.
 
 ## Dashboard
 
 Open [**Knowledge base**](/knowledge) in the console:
 
-1. **Add source** — pick type and name (URL sources need a fetchable https link).
-2. **Sync** — URL sources fetch and ingest; other types use pasted Markdown/text.
-3. **Search** — keyword search over published articles.
+1. **Add source**: pick type and name (URL sources need a fetchable https link).
+2. **Sync**: URL sources fetch and ingest; other types use pasted Markdown/text.
+3. **Search**: keyword search over published articles.
 4. Attach RAG to agents with `POST /admin/kb/rag` or the [KB + RAG cookbook](/docs/cookbook/kb-rag-agent).
 
 ## Admin API

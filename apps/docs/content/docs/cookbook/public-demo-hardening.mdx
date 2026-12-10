@@ -32,7 +32,7 @@ TURNSTILE_SECRET_KEY=...
 DEMO_ALLOWED_ORIGINS=https://yourdomain.com,https://www.yourdomain.com
 DEMO_ENABLED=true
 # GET blocked when Turnstile is on (use POST from dashboard)
-# DEMO_ALLOW_GET_WITHOUT_TURNSTILE=true   # local only — not for prod
+# DEMO_ALLOW_GET_WITHOUT_TURNSTILE=true   # local only: not for prod
 ```
 
 **Dashboard** (Vercel env at build time):
@@ -47,13 +47,13 @@ Flow:
 2. Turnstile widget renders; on success the app `POST`s `\{ "turnstileToken": "..." \}` to `/demo/session`.
 3. Worker verifies via Cloudflare `siteverify`, then mints JWT.
 
-Local dev without Turnstile: omit both keys — `GET /demo/session` still works.
+Local dev without Turnstile: omit both keys, `GET /demo/session` still works.
 
 ## Origin allowlist
 
 Set `DEMO_ALLOWED_ORIGINS` to the exact origins that host your demo UI (comma-separated). Requests without a matching `Origin` or `Referer` receive `403 demo_origin_forbidden`.
 
-Leave unset in local dev (`localhost` flows often omit `Origin` on same-origin fetches from the Next app — configure `http://localhost:3000` in production-like staging).
+Leave unset in local dev (`localhost` flows often omit `Origin` on same-origin fetches from the Next app, configure `http://localhost:3000` in production-like staging).
 
 ## Rate limits
 

@@ -5,7 +5,7 @@ description: "Use **FluxyChat** when the user is in your product (WebSocket + in
 
 # Offline notify: in-app chat (FluxyChat) + SMS/WhatsApp (Sent.dm)
 
-Use **FluxyChat** when the user is in your product (WebSocket + in-app notifications). Use **[Sent.dm](https://sent.dm)** when they are offline and you need transactional SMS or WhatsApp — same mental model as pairing a chat API with a telco API (see `/compare`).
+Use **FluxyChat** when the user is in your product (WebSocket + in-app notifications). Use **[Sent.dm](https://sent.dm)** when they are offline and you need transactional SMS or WhatsApp: same mental model as pairing a chat API with a telco API (see `/compare`).
 
 Inspired by the Apache-2.0 `sent-dm-typescript` SDK in `/docs (multi-channel fan-out, templates, delivery activity log). **No Sent code is vendored into FluxyChat**; you run this in your own Worker or backend.
 
@@ -32,7 +32,7 @@ sequenceDiagram
 
 In the operator console (or `POST /webhooks`), subscribe to at least:
 
-- `message.created` — new message persisted
+- `message.created`: new message persisted
 - Optionally `mention.created` if you add a custom automation; today mentions are in the message payload and in-app notifications.
 
 Store the signing secret; verify `X-Fluxy-Signature` on your consumer (see [`webhook-delivery.js`](https://github.com/AlessandroFare/fluxychat/blob/main/apps/worker/src/lib/webhook-delivery.js)).
@@ -51,7 +51,7 @@ When these env vars are set on the Worker, mention and DM recipients can receive
 | `OFFLINE_SMS_PER_USER_PER_HOUR` | Cap SMS per user (default 6) |
 | `OFFLINE_SMS_MEDIA_ENABLED` | Include attachment `media_url` in template params (default on; set `false` to disable) |
 
-**User opt-in** — store phone on the room member profile (no GPL import; your app controls consent):
+**User opt-in**: store phone on the room member profile (no GPL import; your app controls consent):
 
 ```http
 PATCH /rooms/{roomId}/members/me/preferences
@@ -83,7 +83,7 @@ Pick one or combine:
 | In-app notification unread | `GET /notifications` | User has inbox row but hasn’t acked |
 | Quiet hours / user prefs | Your profile store | Don’t SMS at night |
 
-**Chatsemble-style pattern (GPL, concepts only):** org-scoped rooms + email for invites. FluxyChat equivalent: **in-app notifications** for mentions/DMs + **your** email/SMS bridge via webhooks — see [`chatsemble-concepts.md`](//docs).
+**Chatsemble-style pattern (GPL, concepts only):** org-scoped rooms + email for invites. FluxyChat equivalent: **in-app notifications** for mentions/DMs + **your** email/SMS bridge via webhooks, see [`chatsemble-concepts.md`](//docs).
 
 ## 3. Webhook consumer (Worker sketch)
 
@@ -135,24 +135,24 @@ const { data } = await sent.messages.send({
   to: ["+14155551234"],
   template: {
     name: "chat_mention",
-    parameters: { sender: "Alex", preview: "Hey — can you review…" },
+    parameters: { sender: "Alex", preview: "Hey: can you review…" },
   },
   "x-profile-id": env.SENT_PROFILE_ID,
 });
 
-// data contains per-recipient message ids — track delivery via webhooks or GET /v3/messages/{id}
+// data contains per-recipient message ids: track delivery via webhooks or GET /v3/messages/{id}
 ```
 
 ## 4. Template content
 
 Keep SMS short; deep-link into your app:
 
-- `sender` — display name
-- `preview` — first 80 chars of message (strip HTML)
-- `room_url` — `https://app.example.com/rooms/\{roomId\}`
-- `media_url` — first image (or video/document) attachment URL; relative `/attachments/*` paths are resolved with `PUBLIC_APP_URL`
-- `media_name` — file name for the attachment
-- `media_type` — `image`, `video`, or `document` (Sent.dm channel adaptation)
+- `sender`: display name
+- `preview`: first 80 chars of message (strip HTML)
+- `room_url`: `https://app.example.com/rooms/\{roomId\}`
+- `media_url`: first image (or video/document) attachment URL; relative `/attachments/*` paths are resolved with `PUBLIC_APP_URL`
+- `media_name`: file name for the attachment
+- `media_type`: `image`, `video`, or `document` (Sent.dm channel adaptation)
 
 Register templates in Sent.dm; avoid free-form body for production (compliance + deliverability).
 
@@ -160,8 +160,8 @@ Register templates in Sent.dm; avoid free-form body for production (compliance +
 
 Sent.dm exposes:
 
-- `GET /v3/messages/\{id\}` — status
-- `GET /v3/messages/\{id\}/activities` — lifecycle (accepted → sent → delivered / failed)
+- `GET /v3/messages/\{id\}`: status
+- `GET /v3/messages/\{id\}/activities`: lifecycle (accepted → sent → delivered / failed)
 
 Log FluxyChat `webhook_deliveries` id alongside Sent message id in your support tooling.
 
@@ -170,13 +170,13 @@ Log FluxyChat `webhook_deliveries` id alongside Sent message id in your support 
 - Minimize PII in webhook logs; redact message bodies in Sent parameters when possible.
 - Opt-in SMS per region (TCPA, GDPR). Store `sms_opt_in` on the user profile.
 - Rate-limit outbound SMS per user (Sent profile limits + your own caps).
-- Never expose `SENT_DM_API_KEY` to the browser — only server/Worker.
+- Never expose `SENT_DM_API_KEY` to the browser, only server/Worker.
 - **US production:** follow the [US SMS compliance playbook](/docs/operations/us-sms-compliance-playbook) (10DLC, STOP/HELP, opt-out webhook mirror via `sent_dm_contacts`).
 
 ## Related
 
-- [Public demo hardening](/docs/cookbook/public-demo-hardening) — Turnstile + origin allowlist for guest demos
-- [In-app notifications](https://github.com/AlessandroFare/fluxychat/blob/main/apps/worker/src/lib/in-app-notifications.js) — mention/DM rows in D1
-- [Transport fallback](/docs/cookbook/transport-fallback) — WS → SSE when mobile backgrounded
-- [Compare: telco vs in-app](https://fluxychat.com/compare) — positioning
+- [Public demo hardening](/docs/cookbook/public-demo-hardening): Turnstile + origin allowlist for guest demos
+- [In-app notifications](https://github.com/AlessandroFare/fluxychat/blob/main/apps/worker/src/lib/in-app-notifications.js): mention/DM rows in D1
+- [Transport fallback](/docs/cookbook/transport-fallback): WS → SSE when mobile backgrounded
+- [Compare: telco vs in-app](https://fluxychat.com/compare), positioning
 

@@ -8,7 +8,7 @@ const MERMAID = `## 10. Architecture Quick Reference
 
 \`\`\`mermaid
 flowchart TB
-  subgraph dashboard["apps/dashboard — Next.js :3000"]
+  subgraph dashboard["apps/dashboard: Next.js :3000"]
     landing["/landing"]
     onboarding["/onboarding"]
     console["/rooms · /agents · /admin"]
@@ -16,7 +16,7 @@ flowchart TB
     onboarding --> console
   end
 
-  subgraph worker["apps/worker — Cloudflare Worker :8787"]
+  subgraph worker["apps/worker: Cloudflare Worker :8787"]
     rest["REST API"]
     ws["WebSocket"]
     do["Durable Objects\\n(Room, User, RateLimit)"]
@@ -26,7 +26,7 @@ flowchart TB
     do --> d1
   end
 
-  subgraph agent["apps/ai-agent — Worker :8788"]
+  subgraph agent["apps/ai-agent: Worker :8788"]
     llm["Mention webhooks → LLM → replies"]
   end
 

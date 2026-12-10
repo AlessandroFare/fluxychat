@@ -80,7 +80,7 @@ const {
   failedMessages,   // FluxyChatMessage[] (deliveryStatus === "failed")
   roomReactions,    // Array<{ name: string; userId: string }>
   sendMessage,      // (content, replyTo?, attachments?, options?, existingClientMessageId?) => void
-  setTyping,        // (isTyping, intent?, partialText?, parentId?) => void — intent: "composing" | "away" | "viewing_thread" | "idle"
+  setTyping,        // (isTyping, intent?, partialText?, parentId?) => void, intent: "composing" | "away" | "viewing_thread" | "idle"
   invokeAgent,      // (content, { agentId?, replyTo? }?) => Promise<unknown>
   stopAgentStream,  // (targetUserId?) => void
   retryMessage,     // (clientMessageId: string) => void

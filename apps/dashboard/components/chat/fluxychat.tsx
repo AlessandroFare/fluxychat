@@ -3463,7 +3463,7 @@ export function FluxyChat({
               {branchTarget
                 ? `${displayUserId(branchTarget)}: ${(branchTarget.content || "").slice(0, 80)}`
                 : `#${branchFromMessageId}`}
-              {" — "}
+              {": "}
               sending will replace this message and everything after it
             </span>
           </div>

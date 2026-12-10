@@ -5,8 +5,8 @@ description: Provision FluxyChat projects with the fluxychat Terraform provider 
 
 Two paths:
 
-1. **`fluxychat` provider** — manage FluxyChat **projects** via Worker admin API
-2. **Cloudflare module** — D1/KV binding names + optional migration hook (`infra/terraform/fluxychat`)
+1. **`fluxychat` provider**: manage FluxyChat **projects** via Worker admin API
+2. **Cloudflare module**: D1/KV binding names + optional migration hook (`infra/terraform/fluxychat`)
 
 ## Provider: `fluxychat_project`
 
@@ -41,7 +41,7 @@ Import existing project:
 terraform import fluxychat_project.staging proj_abc123
 ```
 
-**Delete** removes Terraform state only — Worker project DELETE is not exposed yet.
+**Delete** removes Terraform state only: Worker project DELETE is not exposed yet.
 
 ## Provider: `fluxychat_webhook`
 

@@ -1,4 +1,4 @@
-# FluxyChat Swift SDK — **starter / unpublished**
+# FluxyChat Swift SDK: **starter / unpublished**
 
 > Not a CocoaPods/SPM registry product. Do not list this in marketing as a shipping SDK.
 > Gold path: `@fluxy-chat/sdk` (TypeScript).

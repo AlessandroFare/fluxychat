@@ -9,8 +9,8 @@ Loop control caps a room agent run so one bad tool call cannot spin forever. The
 
 Two config fields on the agent:
 
-- `loopPreset` — `singleStep`, `standard`, `deepResearch`, or `autonomous`. Default `standard`; an unknown value also falls back to `standard`.
-- `loopControl` — per-agent overrides spread over the preset: `maxSteps`, `stopWhenStepCount`, `stopWhenToolCalled` (array of tool names), `stopWhenAllToolsCalled` (array), `maxTotalTokens`, `maxTimeMs`.
+- `loopPreset`: `singleStep`, `standard`, `deepResearch`, or `autonomous`. Default `standard`; an unknown value also falls back to `standard`.
+- `loopControl`: per-agent overrides spread over the preset: `maxSteps`, `stopWhenStepCount`, `stopWhenToolCalled` (array of tool names), `stopWhenAllToolsCalled` (array), `maxTotalTokens`, `maxTimeMs`.
 
 ```json
 {
@@ -25,7 +25,7 @@ Overrides replace preset fields wholesale. Setting `loopControl.stopWhenToolCall
 
 | Preset | `maxSteps` | Other stops |
 |--------|-----------|-------------|
-| `singleStep` | 1 | — |
+| `singleStep` | 1 | - |
 | `standard` (default) | 10 | `stopWhenToolCalled: ["deleteMessage"]`, `maxTimeMs: 120000` (2 min) |
 | `deepResearch` | 25 | `stopWhenAllToolsCalled: ["fetchMessages", "fetchThread"]`, `maxTimeMs: 300000` (5 min) |
 | `autonomous` | 50 | `maxTimeMs: 600000` (10 min), `maxTotalTokens: 100000` |

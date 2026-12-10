@@ -120,7 +120,7 @@ function DemoHeroSection() {
         </h1>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           No signup. Say hello, ask the agent, approve its first action, drop the connection and
-          replay it — then copy the snippet.
+          replay it, then copy the snippet.
         </p>
         <a
           href="#demo-room"
@@ -293,7 +293,7 @@ function DemoRoomPageContent() {
                 <h3 className="text-lg font-semibold text-foreground">Live demo unavailable</h3>
                 <p className="mt-2 text-sm text-muted-foreground">
                   The live playground isn&apos;t available on this deployment right now. Please try
-                  again in a moment — or explore the labeled simulated preview below.
+                  again in a moment, or explore the labeled simulated preview below.
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
@@ -336,7 +336,7 @@ function DemoRoomPageContent() {
               backend actions disabled and everything simulated labeled SCENE) */}
           {session?.enabled && client && (
             <DemoChatShell
-              badge={readOnly ? "Read only — SCENE" : "Live"}
+              badge={readOnly ? "Read only: SCENE" : "Live"}
               badgeClass={readOnly ? "text-amber-400" : "text-green-400"}
               title="Playground Room"
             >

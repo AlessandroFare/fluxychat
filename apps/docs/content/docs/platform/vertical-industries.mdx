@@ -21,7 +21,7 @@ Dashboard: `/health`, `/finance`, `/continuity`.
 
 When signed in with an active project + room, Vertical Studio renders **Live workspace**:
 
-1. **Publish compliance event** — `POST /rooms/:roomId/capabilities/events` with idempotency key
+1. **Publish compliance event**: `POST /rooms/:roomId/capabilities/events` with idempotency key
 2. Worker persists + broadcasts `capability_event` on room WebSocket
 3. Studio metrics update from `onCapabilityEvent` (not fixture counters)
 
@@ -50,12 +50,12 @@ Live workspace on `/edu` and `/events` runs these calls against your active room
 
 ## Compliance notes
 
-- **Health**: not HIPAA-certified out of the box — BAA, retention, and vendor chain are deployment gates. Demo data is synthetic.
-- **Finance**: no trade execution or PAN storage — alerts and approvals are audit events only.
+- **Health**: not HIPAA-certified out of the box, BAA, retention, and vendor chain are deployment gates. Demo data is synthetic.
+- **Finance**: no trade execution or PAN storage, alerts and approvals are audit events only.
 - **Continuity**: device view state is local; room membership and checkpoints are server-authoritative.
 
 ## Related
 
-- [Realtime modules](/docs/platform/realtime-modules) — `server_event` + `capability_event` catalog
-- Dashboard **FluxyEdu** (`/edu`) and **FluxyEvent** (`/events`) — polls, breakouts, stage live, hybrid check-in
-- [Spatial & Digital Twin](/docs/platform/spatial-digital-twin) — continuity + spatial handoff
+- [Realtime modules](/docs/platform/realtime-modules): `server_event` + `capability_event` catalog
+- Dashboard **FluxyEdu** (`/edu`) and **FluxyEvent** (`/events`): polls, breakouts, stage live, hybrid check-in
+- [Spatial & Digital Twin](/docs/platform/spatial-digital-twin): continuity + spatial handoff

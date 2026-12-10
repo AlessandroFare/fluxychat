@@ -1,6 +1,6 @@
 ---
 title: Playground demo
-description: Try a live room in the browser — guest session, guided missions, no signup.
+description: "Try a live room in the browser: guest session, guided missions, no signup."
 ---
 
 The public demo at [fluxychat.com/demo](https://fluxychat.com/demo) is a live FluxyChat room you can join from a browser. No account, no install, no API key of your own.
@@ -9,7 +9,7 @@ The public demo at [fluxychat.com/demo](https://fluxychat.com/demo) is a live Fl
 
 1. Open the demo page. It asks the Worker for demo status (`GET /demo/status`).
 2. If the deployment has the demo enabled and configured, the browser requests a session (`/demo/session`). The Worker mints a short-lived guest JWT for the demo room on the server side and returns `{ roomId, userId, token, expiresIn, readOnly?, agentId?, agentName? }`. The server key used for minting never reaches the browser.
-3. The chat opens on that room with an AI agent in it. Sessions expire — `expiresIn` is 1800 s by default (the Worker clamps it between 300 and 3600 s).
+3. The chat opens on that room with an AI agent in it. Sessions expire: `expiresIn` is 1800 s by default (the Worker clamps it between 300 and 3600 s).
 
 Depending on the deployment, you may first complete a Turnstile check. If the live demo is unavailable on that deployment, the page shows a simulated preview instead: everything simulated is labeled **SCENE** and nothing is sent.
 
@@ -19,7 +19,7 @@ The demo workbench tracks six missions (progress is kept in your browser only, p
 
 | Mission | What to do |
 | --- | --- |
-| Say hello to the room | Send any message in the composer — in live mode it really lands in the timeline. |
+| Say hello to the room | Send any message in the composer, in live mode it really lands in the timeline. |
 | Get the agent to respond | Ask the agent something, for example "Summarize this room in three bullets". |
 | Approve or reject the agent's first action | Try "Refund order #1042 for 240 EUR" and decide on the approval request. A live request uses the real panel; if none arrives, a labeled SCENE card appears and nothing is executed. |
 | See another presence or edit the shared doc | Open the room on a second device/tab, switch on the simulated companions (SCENE, local only), or type in the shared doc. |
@@ -31,13 +31,13 @@ The demo workbench tracks six missions (progress is kept in your browser only, p
 - The demo room is shared and public. Treat anything you type as visible to other visitors.
 - Your session is a guest JWT with an expiry (see above). When it expires, reload the page for a new one; there is no account or persistent identity.
 - The deployment can run the demo read-only (`DEMO_READ_ONLY`): the room then opens as a guided read-only scene and backend actions are disabled.
-- Requests are rate-limited by the demo guard; if limited, the Worker responds with a `Retry-After` hint — wait and retry.
+- Requests are rate-limited by the demo guard; if limited, the Worker responds with a `Retry-After` hint: wait and retry.
 - A deployment without the demo configured (`DEMO_ENABLED`, demo room, and demo API key) returns `demo_disabled` / `demo_not_configured`, and the page offers the simulated preview instead.
 
 ## Next step: your own project
 
-The demo proves the wire path — room socket, presence, agent replies, replay — but your app needs its own Worker and credentials:
+The demo proves the wire path, room socket, presence, agent replies, replay, but your app needs its own Worker and credentials:
 
-1. [Quickstart](/docs/getting-started/quickstart) — public room with a publishable key (`pk_`), then member JWTs for private rooms.
-2. [Chat-only quickstart](/docs/getting-started/chat-only-quickstart) — the shortest path to `useChat` in your app.
-3. [Client setup](/docs/getting-started/client-setup) — React, vanilla JS, React Native, and Flutter wiring.
+1. [Quickstart](/docs/getting-started/quickstart): public room with a publishable key (`pk_`), then member JWTs for private rooms.
+2. [Chat-only quickstart](/docs/getting-started/chat-only-quickstart): the shortest path to `useChat` in your app.
+3. [Client setup](/docs/getting-started/client-setup): React, vanilla JS, React Native, and Flutter wiring.

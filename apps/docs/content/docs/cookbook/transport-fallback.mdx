@@ -9,9 +9,9 @@ description: "`useChat` and `createFluxyRoomSession` automatically degrade trans
 
 ## Order
 
-1. **WebSocket** — `FluxyChatRoomConnection` with exponential backoff reconnect (default 6 attempts in `useChat`).
-2. **SSE** — `GET /rooms/:id/stream` when reconnect attempts are exhausted and a member JWT is present.
-3. **Polling** — REST `GET /api/messages` every 4s if SSE is unavailable.
+1. **WebSocket**: `FluxyChatRoomConnection` with exponential backoff reconnect (default 6 attempts in `useChat`).
+2. **SSE**: `GET /rooms/:id/stream` when reconnect attempts are exhausted and a member JWT is present.
+3. **Polling**: REST `GET /api/messages` every 4s if SSE is unavailable.
 
 When WebSocket reconnects, SSE/polling stops and live delivery resumes on the socket.
 
@@ -60,6 +60,6 @@ store.subscribe((state) => {
 
 ## Related
 
-- [`packages/sdk/src/room-session.ts`](https://github.com/AlessandroFare/fluxychat/blob/main/packages/sdk/src/room-session.ts) — fallback implementation
-- [`packages/sdk/README.md`](/docs/packages/sdk) — optimistic sends + `retryMessage`
+- [`packages/sdk/src/room-session.ts`](https://github.com/AlessandroFare/fluxychat/blob/main/packages/sdk/src/room-session.ts): fallback implementation
+- [`packages/sdk/README.md`](/docs/packages/sdk): optimistic sends + `retryMessage`
 

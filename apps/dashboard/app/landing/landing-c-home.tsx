@@ -109,46 +109,26 @@ export default function LandingHomePage() {
       <main id="main" tabIndex={-1}>
         <section className={`${styles.wrap} ${styles.hero}`}>
           <div className={styles.heroCopy}>
-            <span className={styles.label}>
-              In-app chat + AI agents on Cloudflare · MIT self-host or hosted free
-            </span>
+            <span className={styles.label}>In-app chat + AI agents on Cloudflare</span>
             <h1 className={styles.display}>Humans and agents in the same room.</h1>
             <p className={styles.lead}>
-              Rooms, presence, history and streaming agent replies on one WebSocket. Replay from
-              D1 after a reconnect, approve every agent write before it runs, and pay per
-              persisted message — not per seat. Hosted from $20/mo, not $399. Free tier, no
-              card. Self-host the MIT Worker on
-              your Cloudflare account.
+              Presence, history and streaming agent replies on one WebSocket. Reconnects replay
+              history from D1, agent writes wait for a named person&apos;s approval, and you pay
+              per persisted message, not per seat. Hosted from $20/mo, or self-host the MIT
+              Worker on your Cloudflare account.
             </p>
             <div className={styles.actions}>
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
-                Open the live room — no signup
+                Open the live room, no signup
               </Link>
-              <Link href="/get-started" className={`${styles.btn} ${styles.btnGhost}`}>
+              <Link href="/get-started" className={styles.textLink}>
                 Read the 2-minute quickstart
               </Link>
             </div>
             <p className={styles.note}>
               Free: {formatNumber(FREE_TIER_LIMITS.messageLimitMonthly)} messages/mo · Hosted
-              beta · MIT on your account · Stream Start lists {usd(stream10k?.monthlyUsd)}/mo at
-              the same volume —{" "}
-              <Link href="/compare#parity-costs">see the parity table</Link>
-            </p>
-            <p className={styles.note}>
-              In the playground: approve a tool call, recover from a disconnect —{" "}
-              <Link href="/demo">guided missions, no signup →</Link>
-            </p>
-            <p className={styles.install}>
-              <span className={styles.prompt}>$</span>
-              <code>pnpm add @fluxy-chat/react</code>
-              <CopyButton text="pnpm add @fluxy-chat/react" label="Copy install command" />
-            </p>
-            <p className={styles.install}>
-              <span className={styles.prompt}>$</span>
-              <span>Ask your coding agent: </span>
-              <a href="/SKILL.md" className="underline underline-offset-2">
-                <code>Add a chat room with an AI agent — fluxychat.com/SKILL.md</code>
-              </a>
+              beta · MIT on your account. Stream Start lists {usd(stream10k?.monthlyUsd)}/mo at
+              the same volume: <Link href="/compare#parity-costs">see the parity table</Link>.
             </p>
           </div>
         </section>
@@ -171,8 +151,7 @@ export default function LandingHomePage() {
               <span className={styles.label}>Client</span>
               <p className={styles.specValue}>React · Vue · Svelte · React Native</p>
               <p className={styles.specText}>
-                on a unified core · Flutter in repo (git) — one WebSocket, typed
-                events
+                on a unified core · Flutter in repo (git): one WebSocket, typed events
               </p>
             </section>
             <section className={styles.spec}>
@@ -190,7 +169,7 @@ export default function LandingHomePage() {
               <SplitText text="Try the room here. Then open the real one." />
             </h2>
             <p className={styles.sectionLead}>
-              Presence, fan-out, agent replies and replay from D1 — simulated in your browser.
+              Presence, fan-out, agent replies and replay from D1, simulated in your browser.
               The real room runs the same path on a Worker, with no signup.
             </p>
           </div>
@@ -199,9 +178,13 @@ export default function LandingHomePage() {
           </div>
           <div className={styles.actions} data-fx-rise>
             <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
-              Open the real room — no signup
+              Open the real room, no signup
             </Link>
           </div>
+          <p className={styles.note} data-fx-rise>
+            Guided missions in the playground: approve a tool call, then recover from a
+            disconnect. No signup.
+          </p>
         </section>
 
         <LandingRoomAtlas />
@@ -218,7 +201,7 @@ export default function LandingHomePage() {
                     </h2>
                     <p className={styles.sectionLead}>
                       Chat, presence, agent streams and tool calls land in the same room object.
-                      Quiet rooms hibernate — the next message wakes them with state intact.
+                      Quiet rooms hibernate. The next message wakes them with state intact.
                       After a disconnect, the SDK resumes from a D1 cursor instead of an empty
                       screen.
                     </p>
@@ -295,6 +278,13 @@ export default function LandingHomePage() {
             <code>pnpm add @fluxy-chat/react</code>
             <CopyButton text="pnpm add @fluxy-chat/react" label="Copy install command" />
           </p>
+          <p className={styles.install}>
+            <span className={styles.prompt}>$</span>
+            <span>Ask your coding agent: </span>
+            <a href="/SKILL.md" className="underline underline-offset-2">
+              <code>Add a chat room with an AI agent: fluxychat.com/SKILL.md</code>
+            </a>
+          </p>
           <p className={styles.note}>
             Full steps → <Link href="/get-started">/get-started</Link>
           </p>
@@ -341,23 +331,23 @@ export default function LandingHomePage() {
 
         <section className={`${styles.section} ${styles.wrap}`} id="operations" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
-            <span className={styles.label}>HITL — human in the loop</span>
+            <span className={styles.label}>HITL: human in the loop</span>
             <h2 className={styles.h2}>
               <ScrubText text="Agents draft. Humans approve every write." />
             </h2>
             <p className={styles.sectionLead}>
               Agent steps read only the tools you declare, and search hits must cite their source
-              or the step fails. Anything that writes — a refund, a message, a deploy — stops in
+              or the step fails. Anything that writes (a refund, a message, a deploy) stops in
               the timeline until a named person approves it. Every call lands in the audit.
             </p>
             <div className={styles.actions}>
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
                 Try the approval in the live room
               </Link>
-              <Link href="/operations" className={`${styles.btn} ${styles.btnGhost}`}>
+              <Link href="/operations" className={styles.textLink}>
                 AI agents for operations
               </Link>
-              <Link href="/ops" className={`${styles.btn} ${styles.btnGhost}`}>
+              <Link href="/ops" className={styles.textLink}>
                 Open Processes
               </Link>
             </div>
@@ -406,7 +396,7 @@ export default function LandingHomePage() {
               tool call stays on the record.
             </p>
           </div>
-          <div className={styles.specsGrid} data-fx-rise>
+          <div className={`${styles.specsGrid} ${styles.specsGrid3}`} data-fx-rise>
             <article className={styles.spec}>
               <span className={styles.label}>Webhooks</span>
               <p className={styles.specValue}>Signed + retries</p>
@@ -419,8 +409,8 @@ export default function LandingHomePage() {
               <span className={styles.label}>MCP</span>
               <p className={styles.specValue}>Room MCP server</p>
               <p className={styles.specText}>
-                Point an MCP client at a room (<code>POST /mcp/rooms/:roomId</code>) — tools/list
-                and tools/call on the same timeline. FluxyChat also acts as an MCP client,
+                Point an MCP client at a room (<code>POST /mcp/rooms/:roomId</code>). Tools/list
+                and tools/call run on the same timeline. FluxyChat also acts as an MCP client,
                 converting external tools to LLM function calls.
               </p>
             </article>
@@ -429,7 +419,7 @@ export default function LandingHomePage() {
               <p className={styles.specValue}>One timeline</p>
               <p className={styles.specText}>
                 <code>tool_call</code> and <code>tool_result</code> ride the same WebSocket as user
-                messages — replay one timeline instead of guessing what the agent did. AG-UI on{" "}
+                messages. Replay one timeline instead of guessing what the agent did. AG-UI on{" "}
                 <code>/ag-ui/run</code>: streamed events, client tools, interrupt/resume on the
                 same room bus.
               </p>
@@ -533,10 +523,10 @@ export default function LandingHomePage() {
           </div>
 
           <p className={styles.note}>
-            Self-serve plans, hosted beta. Self-host is MIT on your Cloudflare account — you pay
+            Self-serve plans, hosted beta. Self-host is MIT on your Cloudflare account. You pay
             Cloudflare for usage, metered by the same message counts. Self-serve Stripe checkout
             runs when the Worker has <code>STRIPE_SECRET_KEY</code>; if{" "}
-            <code>/health.paymentsEnabled</code> is false, cards will not charge — pick a plan in
+            <code>/health.paymentsEnabled</code> is false, cards will not charge. Pick a plan in
             the console or email us.{" "}
             <Link href="/pricing">Full pricing →</Link>
           </p>
@@ -547,7 +537,7 @@ export default function LandingHomePage() {
             <h2 className={styles.h2}>What does it actually cost on Cloudflare?</h2>
             <p className={styles.sectionLead}>
               Cloudflare&apos;s own worked example (100 rooms × 100 connections) lands at
-              $20.65/mo with WebSocket hibernation vs $142.95/mo without — FluxyChat rooms
+              $20.65/mo with WebSocket hibernation vs $142.95/mo without. FluxyChat rooms
               hibernate when idle. Treat the table below as a request-side estimate, not an
               invoice: Cloudflare&apos;s sample was dominated by duration, not request count, and
               idle-socket duration from a real invoice is not published.{" "}

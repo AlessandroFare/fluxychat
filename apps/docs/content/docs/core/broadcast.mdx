@@ -1,6 +1,6 @@
 ---
 title: Broadcast
-description: Sparse one-shot events on the room WebSocket — for pulses, not cursors or storage.
+description: "Sparse one-shot events on the room WebSocket: for pulses, not cursors or storage."
 ---
 
 Broadcast is a **pulse**. Use it for “someone clicked stamp”, “slide changed”, “nudge the peer”. Events are relayed to room members over the WebSocket and are not stored: a member who joins later does not receive past pulses.
@@ -12,7 +12,7 @@ Prerequisite: `useChat` under `FluxyRealtimeProvider` (see [useChat](/docs/core/
 ```tsx
 import { useChat } from "@fluxy-chat/react";
 
-// replay: "request" — connect without loading history first; call loadHistory() when you need it.
+// replay: "request", connect without loading history first; call loadHistory() when you need it.
 const { sendClientEvent, lastClientEvent, loadHistory } = useChat({
   roomId: "lobby",
   replay: "request",

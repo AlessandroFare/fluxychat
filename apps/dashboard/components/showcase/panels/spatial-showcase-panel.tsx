@@ -90,7 +90,7 @@ export function SpatialShowcasePanel({ session }: { session: ShowcaseSession }) 
         <div>
           <h4 className="font-semibold text-foreground">Spatial / digital twin</h4>
           <p className="text-xs text-muted-foreground">
-            Scene {sceneId ?? "—"} · room {roomId}
+            Scene {sceneId ?? "None"} · room {roomId}
             {connected && wsLive ? " · WS live" : connected ? " · connected" : ""}
           </p>
         </div>

@@ -1,11 +1,11 @@
 ---
 title: Game
-description: Matchmaking, D1 matches, authoritative ticks, parties, NPCs, quests, checkpoints, tournaments — not a netcode engine.
+description: "Matchmaking, D1 matches, authoritative ticks, parties, NPCs, quests, checkpoints, tournaments: not a netcode engine."
 ---
 
 # Game module
 
-Lobbies, matches, players, parties, NPCs, quests, checkpoints and tournaments live in **D1** behind the Worker `/games/*` REST surface. Every input advances an authoritative tick and fans out `game.tick` on the **lobby `room_id`**. Not rollback netcode and not a dedicated game server — see [What you bring](#what-you-bring).
+Lobbies, matches, players, parties, NPCs, quests, checkpoints and tournaments live in **D1** behind the Worker `/games/*` REST surface. Every input advances an authoritative tick and fans out `game.tick` on the **lobby `room_id`**. Not rollback netcode and not a dedicated game server, see [What you bring](#what-you-bring).
 
 ## Scaffold
 
@@ -59,7 +59,7 @@ await game.joinParty(party.id, friendId);
 
 ## NPCs
 
-`upsertNpc` stores template replies and difficulty; `interactNpc` keeps per-player memory in D1. Rate limited (`GAME_NPC_RATE_LIMIT_RPM`, default 20 rpm): over the limit the call resolves to `{ reply: "", retryAfterSeconds }` (HTTP 429 `rate_limit_exceeded`) — back off and retry.
+`upsertNpc` stores template replies and difficulty; `interactNpc` keeps per-player memory in D1. Rate limited (`GAME_NPC_RATE_LIMIT_RPM`, default 20 rpm): over the limit the call resolves to `{ reply: "", retryAfterSeconds }` (HTTP 429 `rate_limit_exceeded`), back off and retry.
 
 ## Quests
 
@@ -84,14 +84,14 @@ const update = await game.fetchCheckpointCrdtSnapshot(roomId); // full Yjs updat
 await game.federateCheckpoint("save-1", { sourceRoomId, targetRoomId, playerId });
 ```
 
-`federateCheckpoint` merges the checkpoint from `sourceRoomId` into `targetRoomId`; when `FLUXY_FEDERATION_PEER_URL` and `FLUXY_FEDERATION_SECRET` are set it also forwards it to the peer deployment. The receiver endpoint `POST /games/federation/ingest` is **server-to-server** (secret header, not a member JWT) — the one game route outside the JWT/SDK contract — and fails closed without a configured secret.
+`federateCheckpoint` merges the checkpoint from `sourceRoomId` into `targetRoomId`; when `FLUXY_FEDERATION_PEER_URL` and `FLUXY_FEDERATION_SECRET` are set it also forwards it to the peer deployment. The receiver endpoint `POST /games/federation/ingest` is **server-to-server** (secret header, not a member JWT), the one game route outside the JWT/SDK contract, and fails closed without a configured secret.
 
 ## Tournaments
 
 ```ts
 const t = await game.createTournament({ roomId, name: "Friday cup", maxPlayers: 8 });
 await game.joinTournament(t.id, playerId); // registration
-await game.startTournament(t.id); // bracket placeholder — no auto-advance
+await game.startTournament(t.id); // bracket placeholder: no auto-advance
 await game.reportTournamentMatch(t.id, matchId, winnerId); // you report every result
 ```
 
@@ -99,10 +99,10 @@ await game.reportTournamentMatch(t.id, matchId, winnerId); // you report every r
 
 | Piece | Status |
 | --- | --- |
-| Lobbies, matches, ticks, leaderboard, players | **Beta** — Worker + D1, route and SDK tests |
-| Parties, NPCs, quests, checkpoints, tournaments | **Beta** — Worker + D1 |
-| `createFluxyGame()` in-memory engine | **Demo** — deterministic local sandbox, not the Worker path |
-| Rollback netcode / dedicated game server | **Not included** — bring your own |
+| Lobbies, matches, ticks, leaderboard, players | **Beta**: Worker + D1, route and SDK tests |
+| Parties, NPCs, quests, checkpoints, tournaments | **Beta**: Worker + D1 |
+| `createFluxyGame()` in-memory engine | **Demo**: deterministic local sandbox, not the Worker path |
+| Rollback netcode / dedicated game server | **Not included**: bring your own |
 
 ## What you bring
 
@@ -110,4 +110,4 @@ await game.reportTournamentMatch(t.id, matchId, winnerId); // you report every r
 - Member JWTs for players ([JWT auth](/docs/guides/auth-jwt)); `/games/*` authenticates with Bearer tokens, not API keys.
 - Optional: a second deployment (peer URL + shared federation secret) for cross-deployment checkpoints.
 
-Related: [API reference](/docs/api-reference) — `/games/*` is in the OpenAPI spec; dashboard page `/game`; pair with [war-room](/docs/getting-started/gallery) for chat + `invokeAgent` on the same socket.
+Related: [API reference](/docs/api-reference), `/games/*` is in the OpenAPI spec; dashboard page `/game`; pair with [war-room](/docs/getting-started/gallery) for chat + `invokeAgent` on the same socket.

@@ -3,7 +3,7 @@ title: Embed widget
 description: Public guest sessions and host config for embedded chat.
 ---
 
-FluxyChat supports **embedded chat** on third-party sites via guest JWTs and public host configuration — no full dashboard login required.
+FluxyChat supports **embedded chat** on third-party sites via guest JWTs and public host configuration: no full dashboard login required.
 
 ## Public host config
 
@@ -60,12 +60,12 @@ Install snippet is returned in the GET response.
 
 ## Custom domains
 
-White-label the embed on your own hostname — see [Custom domains](/docs/platform/custom-domains).
+White-label the embed on your own hostname, see [Custom domains](/docs/platform/custom-domains).
 
 ## Security
 
 - Guest tokens are room-scoped and rate-limited per IP.
 - Disable guest write on sensitive rooms via room config.
-- Never embed project API keys — use guest sessions or server-minted JWTs.
+- Never embed project API keys: use guest sessions or server-minted JWTs.
 
 See [API Reference](/docs/api-reference) → **Public** and [JWT auth](/docs/guides/auth-jwt).

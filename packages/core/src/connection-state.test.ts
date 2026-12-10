@@ -52,6 +52,6 @@ describe("buildFluxyConnectionState", () => {
     expect(getConnectionStatusLabel("connected")).toBe("Connected");
     expect(getConnectionStatusLabel("reconnecting", { nextRetryAt: new Date(1_003_000).toISOString(), nowMs: 1_000_000 })).toBe("Reconnecting in 3s…");
     expect(getConnectionStatusLabel("blocked")).toBe("Connection blocked");
-    expect(getConnectionStatusLabel("polling", { includeTransport: true })).toBe("Degraded — live via polling");
+    expect(getConnectionStatusLabel("polling", { includeTransport: true })).toBe("Degraded: live via polling");
   });
 });

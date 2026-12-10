@@ -1,6 +1,6 @@
 {
   "name": "@fluxy-chat/core",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Framework-agnostic core primitives shared by @fluxy-chat/sdk and @fluxy-chat/react-native-sdk",
   "license": "MIT",
   "author": "Fluxychat",

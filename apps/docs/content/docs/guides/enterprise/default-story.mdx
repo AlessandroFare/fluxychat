@@ -1,6 +1,6 @@
 ---
 title: Enterprise default story
-description: Cross-org rooms, quorum, and signed export are the default enterprise path — not a Cloudflare Agents add-on.
+description: "Cross-org rooms, quorum, and signed export are the default enterprise path: not a Cloudflare Agents add-on."
 ---
 
 Cloudflare Agents is an **agent OS** on Durable Objects. FluxyChat is the **room those agents join**. The enterprise default is three product surfaces that Agents will not ship as a multi-tenant kernel.
@@ -39,7 +39,7 @@ Console: room insights → **Room SQLite recovery**.
 
 - `GET /rooms/:id/pitr` lists the current bookmark and named snapshots.
 - `POST /rooms/:id/pitr` with `{ "action": "snapshot" }` (owner/admin) captures a named bookmark.
-- `{ "action": "restore", "bookmark": "…" }` queues `onNextSessionRestoreBookmark` — the Durable Object reloads that SQLite+KV state on the next wake (30-day Cloudflare window).
+- `{ "action": "restore", "bookmark": "…" }` queues `onNextSessionRestoreBookmark`: the Durable Object reloads that SQLite+KV state on the next wake (30-day Cloudflare window).
 
 Alarms also write hourly checkpoints (`alarm-checkpoint`) so you are not dependent on a human clicking Snapshot.
 

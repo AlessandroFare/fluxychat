@@ -298,7 +298,7 @@ export default function AdminPage() {
   return (
     <ConsoleShell className="max-w-4xl lg:max-w-4xl">
       <ConsolePageHeader
-        title="Admin — users and announcements"
+        title="Admin: users and announcements"
         description={
           <>
             Mute, ban, reports, announcements, and webhooks. For the flagged-message review queue

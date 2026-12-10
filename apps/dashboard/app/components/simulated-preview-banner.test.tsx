@@ -18,15 +18,15 @@ describe("SimulatedPreviewBanner", () => {
 
   it("renders the uniform lead with the page-specific detail", () => {
     render(<SimulatedPreviewBanner>Detail here.</SimulatedPreviewBanner>);
-    expect(screen.getByText("Preview — simulated data.")).toBeInTheDocument();
+    expect(screen.getByText("Preview: simulated data.")).toBeInTheDocument();
     expect(screen.getByText(/Detail here\./)).toBeInTheDocument();
   });
 
   it("labels static previews differently", () => {
     render(
-      <SimulatedPreviewBanner label="Preview — static overview.">Static.</SimulatedPreviewBanner>,
+      <SimulatedPreviewBanner label="Preview: static overview.">Static.</SimulatedPreviewBanner>,
     );
-    expect(screen.getByText("Preview — static overview.")).toBeInTheDocument();
+    expect(screen.getByText("Preview: static overview.")).toBeInTheDocument();
   });
 
   it("is wired into every simulation surface", () => {

@@ -236,7 +236,7 @@ export default function AgentObservabilityPage() {
         </Panel>
         <Panel className="p-4">
           <p className="text-xs text-muted-foreground">Avg latency</p>
-          <p className="text-2xl font-semibold">{stats.avgLatency != null ? `${stats.avgLatency} ms` : "—"}</p>
+          <p className="text-2xl font-semibold">{stats.avgLatency != null ? `${stats.avgLatency} ms` : "None"}</p>
         </Panel>
       </div>
 
@@ -263,7 +263,7 @@ export default function AgentObservabilityPage() {
                   <Badge variant={r.status === "failed" ? "destructive" : "secondary"}>{r.status}</Badge>
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  {r.roomId ?? "—"} · {formatDateTime(r.createdAt)}
+                  {r.roomId ?? "None"} · {formatDateTime(r.createdAt)}
                   {r.latencyMs ? ` · ${r.latencyMs} ms` : ""}
                 </div>
               </div>

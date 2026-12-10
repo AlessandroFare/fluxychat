@@ -14,7 +14,7 @@ export const MISSIONS: readonly MissionDef[] = [
   {
     id: "enter",
     title: "Say hello to the room",
-    hint: "Send any message in the composer. This is a live guest room — your message really lands in the timeline.",
+    hint: "Send any message in the composer. This is a live guest room. Your message really lands in the timeline.",
   },
   {
     id: "agent",
@@ -92,7 +92,7 @@ export function evidenceForEvent(event: DemoMissionEvent): string {
     case "approval_decided":
       return event.source === "live"
         ? "Live approval decision"
-        : "SCENE approval — no call executed";
+        : "SCENE approval: no call executed";
     case "presence_other":
       return "Another member present (live)";
     case "doc_edited":
@@ -100,7 +100,7 @@ export function evidenceForEvent(event: DemoMissionEvent): string {
     case "companions_shown":
       return "Simulated companions shown (SCENE, local only)";
     case "replay_restored":
-      return `Reconnected — ${event.replayed} messages restored in ${event.durationSec.toFixed(1)}s`;
+      return `Reconnected: ${event.replayed} messages restored in ${event.durationSec.toFixed(1)}s`;
     case "snippet_copied":
       return "Snippet copied";
     default:
@@ -241,7 +241,7 @@ export function summarizeWireEvent(event: unknown): WireSummary {
   if (lower.includes("tool")) {
     return {
       kind: "tool",
-      label: `Tool call${toolName ? ` ${toolName}` : ""} — waiting for approval`,
+      label: `Tool call${toolName ? ` ${toolName}` : ""}: waiting for approval`,
       detail: type,
     };
   }

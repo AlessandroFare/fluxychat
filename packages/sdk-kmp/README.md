@@ -1,4 +1,4 @@
-# FluxyChat Kotlin Multiplatform SDK — **unpublished stub**
+# FluxyChat Kotlin Multiplatform SDK: **unpublished stub**
 
 > Not a Maven Central product unless a `sdk-v*` publish job actually succeeds.
 > Do not list this in marketing as a shipping SDK. Gold path: `@fluxy-chat/sdk`.

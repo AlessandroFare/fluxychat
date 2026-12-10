@@ -1,9 +1,9 @@
 ---
-title: "WorkflowAgent — durable steps in the SDK"
+title: "WorkflowAgent: durable steps in the SDK"
 description: "createWorkflowAgent runs a step graph with a persisted WorkflowStore: per-step retry/timeout, pause/resume/cancel, and state you can read back. No WorkflowAgent class and no defineContext in @fluxy-chat/sdk."
 ---
 
-# WorkflowAgent — durable steps in the SDK
+# WorkflowAgent: durable steps in the SDK
 
 `@fluxy-chat/sdk` exports a factory, `createWorkflowAgent(options)`, and a `WorkflowStore` interface. There is no `WorkflowAgent` class to construct and no `defineContext` helper. You define steps as data, supply an `executeStep` function that runs one step, and pick a store.
 
@@ -84,8 +84,8 @@ Pitfall: `resume()` needs the workflow definition in the same process instance t
 
 Both are per step, on the step object:
 
-- `retryPolicy: { maxRetries, backoffMs }` — retries with exponential backoff (`backoffMs * 2^attempt`).
-- `timeoutMs` — rejects the step attempt after the budget. Timeout is cooperative: it races your `executeStep` promise, it does not cancel underlying work you started.
+- `retryPolicy: { maxRetries, backoffMs }`: retries with exponential backoff (`backoffMs * 2^attempt`).
+- `timeoutMs`: rejects the step attempt after the budget. Timeout is cooperative: it races your `executeStep` promise, it does not cancel underlying work you started.
 
 There is no `maxSteps` option on the workflow agent; the step list is finite by construction. For per-run agent loop limits in the Worker, see [Loop control](/docs/guides/loop-control).
 
@@ -110,6 +110,6 @@ type WorkflowStore = {
 
 ## See also
 
-- [Loop control](/docs/guides/loop-control) — step/tool budgets for Worker agent runs
-- [Stream Resumption](/docs/guides/stream-resumption) — reconnecting to active AI streams
-- [AI Tool Presets](/docs/guides/ai-tool-presets) — tool governance for agents
+- [Loop control](/docs/guides/loop-control): step/tool budgets for Worker agent runs
+- [Stream Resumption](/docs/guides/stream-resumption): reconnecting to active AI streams
+- [AI Tool Presets](/docs/guides/ai-tool-presets): tool governance for agents

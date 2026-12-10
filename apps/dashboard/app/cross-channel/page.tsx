@@ -226,7 +226,7 @@ export default function CrossChannelPage() {
                   <ul className="max-h-40 space-y-1 overflow-y-auto">
                     {journey.map((step, i) => (
                       <li key={`${step.timestamp}-${i}`} className="text-xs">
-                        {step.channel ?? "—"} · {step.type} · {new Date(step.timestamp).toLocaleTimeString()}
+                        {step.channel ?? "None"} · {step.type} · {new Date(step.timestamp).toLocaleTimeString()}
                       </li>
                     ))}
                   </ul>

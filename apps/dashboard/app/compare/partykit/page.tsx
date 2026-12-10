@@ -36,12 +36,12 @@ export default function ComparePartykitPage() {
         ],
         notes: [...PARTYKIT_STATUS.facts],
         buying: [
-          "PartyKit OSS: you own a Server class (onConnect/onMessage/onRequest) and run it yourself — maximum control, you build auth, history, and reconnect.",
-          "FluxyChat: the room is already built — tenant JWTs, D1 history with SDK replay, presence/cursors, Yjs provider, agents on the timeline, operator console, signed webhooks.",
+          "PartyKit OSS: you own a Server class (onConnect/onMessage/onRequest) and run it yourself, with maximum control. You build auth, history, and reconnect.",
+          "FluxyChat: the room is already built: tenant JWTs, D1 history with SDK replay, presence/cursors, Yjs provider, agents on the timeline, operator console, signed webhooks.",
           "Cloudflare Agents SDK is now the platform's own primitive for durable agents in a Durable Object. It does not replace either choice above; it raises the DIY baseline.",
         ],
         stayWith: [
-          "You already self-deploy PartyKit on your Cloudflare account and it works — keep it. Nothing about the shutdown forces you off your own deployment.",
+          "You already self-deploy PartyKit on your Cloudflare account and it works. Keep it. Nothing about the shutdown forces you off your own deployment.",
           "Your server logic is deeply custom (game rules, trading engines) and a productized room would fight you.",
           "You only used PartyKit for a throwaway multiplayer demo and the free OSS path is enough.",
         ],

@@ -418,7 +418,7 @@ export default function BridgesPage() {
                   deliveries.map((d) => (
                     <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
                       <span className="truncate">
-                        <code>{d.fluxychatMessageId ?? "—"}</code> → <code>{d.externalChannelId}</code>
+                        <code>{d.fluxychatMessageId ?? "None"}</code> → <code>{d.externalChannelId}</code>
                       </span>
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         {d.status === "delivered" ? (

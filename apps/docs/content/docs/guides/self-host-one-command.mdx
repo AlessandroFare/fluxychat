@@ -14,10 +14,10 @@ pnpm run self-host
 Then start services:
 
 ```bash
-# Terminal 1 — Worker API + WebSocket
+# Terminal 1: Worker API + WebSocket
 pnpm --filter @fluxy-chat/worker dev
 
-# Terminal 2 — Dashboard console (optional)
+# Terminal 2: Dashboard console (optional)
 pnpm --filter dashboard dev
 ```
 
@@ -30,8 +30,8 @@ pnpm run first-message
 ## What the script does
 
 1. `pnpm install` (if needed)
-2. `pnpm run dev:setup` — creates `apps/worker/.dev.vars` and `apps/dashboard/.env.local` from templates
-3. `wrangler d1 migrations apply fluxychat --local` — schema + seed data (including `builtin_agent_templates`)
+2. `pnpm run dev:setup`: creates `apps/worker/.dev.vars` and `apps/dashboard/.env.local` from templates
+3. `wrangler d1 migrations apply fluxychat --local`: schema + seed data (including `builtin_agent_templates`)
 
 ## Production deploy
 
@@ -47,5 +47,5 @@ Set secrets via `wrangler secret put` (JWT signing keys, LLM provider keys, webh
 
 ## Related
 
-- [Client setup](/docs/getting-started/client-setup) — SDK integration
-- [Auth JWT](/docs/guides/auth-jwt) — mint member tokens
+- [Client setup](/docs/getting-started/client-setup): SDK integration
+- [Auth JWT](/docs/guides/auth-jwt): mint member tokens

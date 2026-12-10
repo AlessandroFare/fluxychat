@@ -273,7 +273,7 @@ export function RoomInsightsPanel({ roomId, token }: { roomId: string; token: st
           </div>
           <div className="flex items-baseline gap-2">
             <span className="text-2xl font-semibold tabular-nums">
-              {cost ? fmtUsd(cost.estimatedUsd.total) : "—"}
+              {cost ? fmtUsd(cost.estimatedUsd.total) : "None"}
             </span>
             <span className="text-xs text-muted-foreground">
               {cost
@@ -286,7 +286,7 @@ export function RoomInsightsPanel({ roomId, token }: { roomId: string; token: st
         {/* F2 — agent budget circuit breaker */}
         <section aria-label="Agent budget">
           <div className="mb-1 flex items-center justify-between">
-            <span className="text-muted-foreground">Agent tokens ({budget?.monthKey ?? "—"})</span>
+            <span className="text-muted-foreground">Agent tokens ({budget?.monthKey ?? "this month"})</span>
             {budget?.monthlyTokenBudget != null && (
               <Badge variant={budgetPct >= 100 ? "destructive" : budgetPct >= 80 ? "outline" : "secondary"}>
                 {budgetPct}%
@@ -309,7 +309,7 @@ export function RoomInsightsPanel({ roomId, token }: { roomId: string; token: st
               </p>
             </>
           ) : (
-            <p className="text-xs text-muted-foreground">No cap configured — agents uncapped.</p>
+            <p className="text-xs text-muted-foreground">No cap configured, so agents are uncapped.</p>
           )}
           <div className="mt-2 flex gap-2">
             <input
@@ -452,7 +452,7 @@ export function RoomInsightsPanel({ roomId, token }: { roomId: string; token: st
               <p className="break-all">
                 anchor <code className="font-mono">{attestation.attestationHash.slice(0, 16)}…</code>
               </p>
-              <p>Bundle downloaded — verifiable offline via @fluxy-chat/sdk.</p>
+              <p>Bundle downloaded. Verify it offline via @fluxy-chat/sdk.</p>
             </div>
           ) : (
             <p className="text-xs text-muted-foreground">

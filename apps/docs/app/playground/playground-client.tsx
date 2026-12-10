@@ -5,9 +5,9 @@ import { useMemo, useState } from "react";
 type PlaygroundAction = "sendMessage" | "getInbox" | "markRead";
 
 const ACTION_LABELS: Record<PlaygroundAction, string> = {
-  sendMessage: "POST /messages — send a message",
-  getInbox: "GET /inbox — fetch inbox summary",
-  markRead: "POST /rooms/:id/read — mark room read",
+  sendMessage: "POST /messages: send a message",
+  getInbox: "GET /inbox: fetch inbox summary",
+  markRead: "POST /rooms/:id/read: mark room read",
 };
 
 function buildSnippet(options: {

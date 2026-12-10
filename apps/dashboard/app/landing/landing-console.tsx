@@ -81,7 +81,7 @@ export function LandingConsole() {
         ))}
       </div>
       <p className={styles.note}>
-        Simulated preview — illustrative rooms, not live telemetry.{" "}
+        Simulated preview: illustrative rooms, not live telemetry.{" "}
         <Link href="/demo">Open the real room →</Link>
       </p>
     </section>

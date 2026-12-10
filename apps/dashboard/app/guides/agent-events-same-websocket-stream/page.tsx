@@ -7,7 +7,7 @@ import { buildPageMetadata } from "@/lib/site-metadata";
 export const metadata = buildPageMetadata({
   title: "Agent events on the same WebSocket as chat",
   description:
-    "Stream agent tool_call and tool_result on the room WebSocket with user messages — easier debugging, handoffs, and operator observability.",
+    "Stream agent tool_call and tool_result on the room WebSocket with user messages, so debugging, handoffs, and operator observability are easier.",
   path: MARKETING_GUIDE_PATHS.agentEventsSameStream,
 });
 

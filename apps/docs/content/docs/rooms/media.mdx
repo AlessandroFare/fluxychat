@@ -45,7 +45,7 @@ Default allowed content types: JPEG, PNG, GIF, WebP, PDF, plain text, Markdown, 
 | 400 | `mime_type_not_allowed`, `empty_file`, `content_type_required` | Type not allowed, or empty/missing type |
 | 422 | `malware_detected` | Rejected by the scan step |
 | 429 | `rate_limited` | Upload rate limit for your IP (30/minute) |
-| 503 | — | Attachment storage (`ATTACHMENTS`) not configured on the Worker |
+| 503 | - | Attachment storage (`ATTACHMENTS`) not configured on the Worker |
 
 Do not put secrets in filenames. Treat the stored name as untrusted when you render it; the client truncates names to 255 characters.
 

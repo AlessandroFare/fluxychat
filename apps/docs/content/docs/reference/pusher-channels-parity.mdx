@@ -14,7 +14,7 @@ FluxyChat maps [Pusher Channels](https://pusher.com/docs/channels) concepts onto
 | Private channel | Room `type: "group"` or `dm` plus membership |
 | Presence channel | WS presence events on any room |
 | Cache channel | `cache=1` on WS plus DO snapshot |
-| Encrypted channel | Room envelope encryption (`e2eEnabled` + SDK AES-GCM, server-distributed key) — not equivalent, see below |
+| Encrypted channel | Room envelope encryption (`e2eEnabled` + SDK AES-GCM, server-distributed key), not equivalent, see below |
 | User channel | `UserDurableObject` plus `/ws/user/:userId` |
 | `socket_id` | `socketId` on subscribe; `excludeSocketId` on publish |
 | HTTP trigger | `POST /events` (multi-room) |

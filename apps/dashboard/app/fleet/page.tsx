@@ -436,8 +436,8 @@ export default function FleetPage() {
           </Button>
         </div>
         <div className="mb-2 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground">
-          <span>Lat: {newTripPickupLat || "—"}</span>
-          <span>Lng: {newTripPickupLng || "—"}</span>
+          <span>Lat: {newTripPickupLat || "None"}</span>
+          <span>Lng: {newTripPickupLng || "None"}</span>
         </div>
         <AddressSearchField
           label="Dropoff address"
@@ -450,8 +450,8 @@ export default function FleetPage() {
           }}
         />
         <div className="mb-3 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground">
-          <span>Lat: {newTripDropoffLat || "—"}</span>
-          <span>Lng: {newTripDropoffLng || "—"}</span>
+          <span>Lat: {newTripDropoffLat || "None"}</span>
+          <span>Lng: {newTripDropoffLng || "None"}</span>
         </div>
         <div className="flex justify-end gap-2">
           <Button variant="outline" size="sm" onClick={() => setShowCreateTrip(false)}>Cancel</Button>
