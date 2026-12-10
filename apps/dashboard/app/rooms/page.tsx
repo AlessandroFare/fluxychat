@@ -21,7 +21,8 @@ import { readJwtSub } from "@/lib/jwt-claims";
 import { RoomTypeSelect } from "../components/room-type-select";
 import { isRoomType } from "@/lib/room-types";
 import { roomsListEmptyCopy } from "@/lib/rooms-empty-copy";
-import { Banner, Button, Input, Section } from "../components/ui";
+import { Banner, Button, EmptyState, Input, Section, SkeletonCard } from "../components/ui";
+import { ConsoleFeedback } from "../components/console-feedback";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
 import { fetchWorkerJson } from "@/lib/worker-fetch";
@@ -32,13 +33,20 @@ import { FluxyChat } from "@/components/chat";
 import { provisionDecisionRoomPack } from "@/lib/decision-rooms-client";
 import { provisionEnterpriseAgentRoom } from "@/lib/enterprise-agent-room-client";
 import dynamic from "next/dynamic";
-import { FileJson, Lock } from "lucide-react";
+import { FileJson, Lock, MessagesSquare } from "lucide-react";
 
 const SEED_PROMPT_SEEN_KEY = "fluxychat.confidential.seedPromptSeen.v1";
 
 const RoomAdvancedPanels = dynamic(
   () => import("./room-advanced-panels").then((m) => m.RoomAdvancedPanels),
-  { ssr: false, loading: () => <p className="text-sm text-muted-foreground">Loading advanced…</p> },
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading advanced…
+      </p>
+    ),
+  },
 );
 
 const WORKER_URL = getPublicWorkerUrl();
@@ -58,6 +66,7 @@ export default function RoomsPage() {
   /** Prefer member JWT for listing — matches quickstart; admin still used for mutations when needed. */
   const listToken = (memberJwt || adminJwt).trim();
   const [rooms, setRooms] = useState<(FluxyChatRoom & { unreadCount?: number })[]>([]);
+  const [hasLoadedRooms, setHasLoadedRooms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -150,6 +159,7 @@ export default function RoomsPage() {
       setError(messageFromUnknown(e, "Failed to load rooms"));
     } finally {
       setLoading(false);
+      setHasLoadedRooms(true);
     }
   }, [listClient, listToken]);
 
@@ -220,36 +230,52 @@ export default function RoomsPage() {
     }
   }
 
-  const renderRoomButton = (r: FluxyChatRoom & { unreadCount?: number }) => (
-    <button
-      key={r.id}
-      type="button"
-      onClick={() => setSelectedId(r.id)}
-      className={[
-        "w-full rounded-md border px-3 py-2 text-left text-sm transition-colors",
-        selectedId === r.id
-          ? "border-primary/50 bg-primary/10 text-foreground"
-          : "border-border bg-muted/30 text-foreground hover:bg-muted/50",
-      ].join(" ")}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-semibold">
-          {r.encryptionMode === "confidential" ? (
-            <Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
-          ) : null}
-          {r.name}
-        </span>
-        {typeof r.unreadCount === "number" && r.unreadCount > 0 ? (
-          <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">
-            {r.unreadCount > 99 ? "99+" : r.unreadCount}
+  const renderRoomButton = (r: FluxyChatRoom & { unreadCount?: number }) => {
+    const isSelected = selectedId === r.id;
+    const createdDate =
+      r.created_at && !Number.isNaN(Date.parse(r.created_at))
+        ? new Date(r.created_at).toISOString().slice(0, 10)
+        : null;
+    return (
+      <button
+        key={r.id}
+        type="button"
+        aria-current={isSelected ? "true" : undefined}
+        onClick={() => setSelectedId(r.id)}
+        className={[
+          "w-full border-b border-border px-2 py-2.5 text-left text-sm transition-colors last:border-b-0",
+          isSelected
+            ? "bg-muted/60 text-foreground shadow-[inset_3px_0_0_var(--brand-text)]"
+            : "text-foreground shadow-[inset_3px_0_0_transparent] hover:bg-muted/40",
+        ].join(" ")}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className={isSelected ? "font-semibold" : "font-medium"}>
+            {r.encryptionMode === "confidential" ? (
+              <Lock className="mr-1 inline size-3.5 align-[-2px]" aria-hidden />
+            ) : null}
+            {r.name}
+            {isSelected ? <span className="sr-only"> (selected)</span> : null}
           </span>
-        ) : null}
-      </div>
-      <div className="mt-0.5 text-xs text-muted-foreground">
-        {r.id} · {r.type}
-      </div>
-    </button>
-  );
+          {typeof r.unreadCount === "number" && r.unreadCount > 0 ? (
+            <>
+              <span
+                aria-hidden="true"
+                className="shrink-0 rounded-full bg-foreground px-2 py-0.5 text-[10px] font-semibold tabular-nums text-background"
+              >
+                {r.unreadCount > 99 ? "99+" : r.unreadCount}
+              </span>
+              <span className="sr-only">{r.unreadCount} unread messages</span>
+            </>
+          ) : null}
+        </div>
+        <div className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+          {r.type}
+          {createdDate ? ` · Created ${createdDate}` : ""}
+        </div>
+      </button>
+    );
+  };
 
   const createClient = useMemo(
     () =>
@@ -520,6 +546,10 @@ export default function RoomsPage() {
 
   const selected = rooms.find((r) => r.id === selectedId);
   const roomsEmpty = roomsListEmptyCopy(Boolean(token));
+  // Never show the empty copy while the first load is in flight (false-empty).
+  const showRoomListSkeleton =
+    rooms.length === 0 && (loading || (Boolean(token) && !hasLoadedRooms));
+  const showRoomListError = !loading && rooms.length === 0 && Boolean(token) && Boolean(error);
 
   React.useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
@@ -536,8 +566,7 @@ export default function RoomsPage() {
           </>
         }
       />
-      {error ? <Banner variant="error">Error: {error}</Banner> : null}
-      {notice ? <Banner variant="success">{notice}</Banner> : null}
+      <ConsoleFeedback error={error} notice={notice} />
       {seedPromptFingerprint ? (
         <Banner variant="warn">
           <p>
@@ -573,7 +602,11 @@ export default function RoomsPage() {
       />
 
       <Section title="Session">
-        <Button onClick={() => void loadRooms()} disabled={loading || !token}>
+        <Button
+          onClick={() => void loadRooms()}
+          disabled={loading || !token}
+          className="[@media(pointer:coarse)]:min-h-11"
+        >
           {loading ? "Loading…" : "Load rooms"}
         </Button>
       </Section>
@@ -600,39 +633,26 @@ export default function RoomsPage() {
             variant="primary"
             onClick={createRoom}
             disabled={creating || !newName.trim() || !token}
+            className="[@media(pointer:coarse)]:min-h-11"
           >
             {creating ? "Creating…" : "Create"}
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => void createDecisionRoom()}
-            disabled={creatingDecisionRoom || !adminJwt.trim()}
-            title="Quorum, debate, counterfactual replay, and Truth Market preset"
-          >
-            {creatingDecisionRoom ? "Creating…" : "Create Decision Room"}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => void createEnterpriseAgentRoom()}
-            disabled={creatingEnterpriseRoom || !adminJwt.trim()}
-            title="Multi-agent room with audit trail and cross-org flows"
-          >
-            {creatingEnterpriseRoom ? "Creating…" : "Enterprise Agent Room"}
-          </Button>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm text-foreground">
+        <label className="mt-3 flex items-center gap-2 text-sm text-foreground [@media(pointer:coarse)]:min-h-11">
           <input
             type="checkbox"
             checked={newConfidential}
             onChange={(e) => setNewConfidential(e.target.checked)}
             disabled={creating || !token}
+            aria-describedby={newConfidential ? "confidential-room-hint" : undefined}
+            className="size-4 shrink-0"
             data-testid="confidential-room-toggle"
           />
           <Lock className="size-4" aria-hidden />
           Confidential (end-to-end encrypted)
         </label>
         {newConfidential ? (
-          <p className="mt-1 text-xs text-muted-foreground">
+          <p id="confidential-room-hint" className="mt-1 text-xs text-muted-foreground">
             Messages are encrypted on this device before they are sent. Only people you trust
             with a verified fingerprint should join.
           </p>
@@ -665,43 +685,100 @@ export default function RoomsPage() {
             Choose an export you already downloaded.
           </span>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          <strong>Decision Room</strong> seeds templates and links{" "}
-          <Link href="/agents/debate" className="text-primary underline">debate</Link> +{" "}
-          <Link href="/truth-market" className="text-primary underline">Truth Market</Link>.{" "}
-          <strong>Enterprise Agent Room</strong> bundles multi-agent RBAC,{" "}
-          <Link href="/soc2/audit-chain" className="text-primary underline">audit chain</Link>, and{" "}
-          <Link href="/agents/cross-org" className="text-primary underline">cross-org</Link> flows.
-        </p>
+        <div className="mt-4 border-t border-border pt-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Preset rooms
+          </p>
+          <div className="mt-2 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void createDecisionRoom()}
+                disabled={creatingDecisionRoom || !adminJwt.trim()}
+                className="[@media(pointer:coarse)]:min-h-11"
+              >
+                {creatingDecisionRoom ? "Creating…" : "Create Decision Room"}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Use when you need quorum, debate, counterfactual replay, and Truth Market
+                templates. Seeds templates and links{" "}
+                <Link href="/agents/debate" className="text-primary underline">debate</Link> +{" "}
+                <Link href="/truth-market" className="text-primary underline">Truth Market</Link>.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={() => void createEnterpriseAgentRoom()}
+                disabled={creatingEnterpriseRoom || !adminJwt.trim()}
+                className="[@media(pointer:coarse)]:min-h-11"
+              >
+                {creatingEnterpriseRoom ? "Creating…" : "Enterprise Agent Room"}
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                Use for a multi-agent room with audit trail and cross-org flows. Bundles
+                multi-agent RBAC,{" "}
+                <Link href="/soc2/audit-chain" className="text-primary underline">audit chain</Link>, and{" "}
+                <Link href="/agents/cross-org" className="text-primary underline">cross-org</Link> flows.
+              </p>
+            </div>
+          </div>
+        </div>
         </Section>
       </div>
 
       <section className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)] lg:items-start">
-        <div className="rounded-xl bg-white/90 p-4 shadow-[var(--shadow-2)] backdrop-blur-sm">
-          <h2 className="font-heading mb-2 text-lg font-semibold text-foreground">Your rooms</h2>
-          {rooms.length === 0 ? (
-            <div className="rounded-md border border-dashed border-border bg-muted/30 p-3">
-              <p className="text-sm font-medium text-foreground">{roomsEmpty.title}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {roomsEmpty.description}
-              </p>
-              {token ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="mt-2"
-                onClick={() => {
-                  document
-                    .getElementById("create-room-form")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                }}
-              >
-                Create a room
-              </Button>
-              ) : null}
+        <div className="rounded-sm border border-border bg-surface-card p-4">
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <h2 className="font-heading text-lg font-semibold text-foreground">Your rooms</h2>
+            {rooms.length > 0 ? (
+              <span className="text-xs tabular-nums text-muted-foreground">{rooms.length}</span>
+            ) : null}
+          </div>
+          {showRoomListSkeleton ? (
+            <div className="flex flex-col gap-1.5" aria-busy="true" aria-label="Loading rooms">
+              <SkeletonCard />
+              <SkeletonCard />
+              <SkeletonCard />
             </div>
+          ) : rooms.length === 0 ? (
+            showRoomListError ? (
+              <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+                <p className="text-sm font-medium text-foreground">Could not load rooms</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Check the error above, then try again.
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 [@media(pointer:coarse)]:min-h-11"
+                  onClick={() => void loadRooms()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : (
+              <EmptyState
+                compact
+                icon={MessagesSquare}
+                title={roomsEmpty.title}
+                description={roomsEmpty.description}
+                action={
+                  token
+                    ? {
+                        label: "Create a room",
+                        onClick: () => {
+                          document
+                            .getElementById("create-room-form")
+                            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        },
+                      }
+                    : undefined
+                }
+              />
+            )
           ) : folders.length === 0 ? (
-            <div className="flex flex-col gap-1.5">{rooms.map(renderRoomButton)}</div>
+            <div>{rooms.map(renderRoomButton)}</div>
           ) : (
             <div className="flex flex-col gap-3">
               {folders.map((folder) => {
@@ -714,7 +791,7 @@ export default function RoomsPage() {
                       </span>
                       <button
                         type="button"
-                        className="text-muted-foreground hover:text-destructive"
+                        className="inline-flex min-w-6 items-center justify-center px-1 text-muted-foreground hover:text-destructive [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
                         aria-label={`Delete folder ${folder.name}`}
                         disabled={folderBusy}
                         onClick={() => void removeFolder(folder.id)}
@@ -725,9 +802,7 @@ export default function RoomsPage() {
                     {folderRooms.length === 0 ? (
                       <p className="text-xs text-muted-foreground">Empty</p>
                     ) : (
-                      <div className="flex flex-col gap-1.5">
-                        {folderRooms.map(renderRoomButton)}
-                      </div>
+                      <div>{folderRooms.map(renderRoomButton)}</div>
                     )}
                   </div>
                 );
@@ -737,7 +812,7 @@ export default function RoomsPage() {
                   <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     No folder
                   </div>
-                  <div className="flex flex-col gap-1.5">
+                  <div>
                     {rooms
                       .filter((r) => !folders.some((f) => f.roomIds.includes(r.id)))
                       .map(renderRoomButton)}
@@ -747,16 +822,26 @@ export default function RoomsPage() {
             </div>
           )}
           {rooms.length > 0 ? (
-            <div className="mt-3 flex gap-1.5">
-              <Input
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="New folder"
-                data-testid="new-folder-input"
-              />
+            <div className="mt-3 flex items-end gap-1.5">
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor="new-folder-name"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  New folder
+                </label>
+                <Input
+                  id="new-folder-name"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="New folder"
+                  data-testid="new-folder-input"
+                />
+              </div>
               <Button
                 size="sm"
                 variant="outline"
+                className="[@media(pointer:coarse)]:min-h-11"
                 disabled={folderBusy || !newFolderName.trim()}
                 onClick={() => void createFolder()}
               >
@@ -766,7 +851,7 @@ export default function RoomsPage() {
           ) : null}
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-xl bg-white/90 p-4 shadow-[var(--shadow-2)] backdrop-blur-sm">
+        <div className="min-w-0 overflow-hidden rounded-sm border border-border bg-surface-card p-4">
           {!selectedId ? (
             <p className="text-muted-foreground">Select a room.</p>
           ) : (
@@ -780,14 +865,26 @@ export default function RoomsPage() {
                   </span>
                 ) : null}
               </h2>
-              <div className="mb-3 flex flex-wrap gap-2">
-                <Input
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Name"
-                  style={{ flex: "1 1 200px" }}
-                />
-                <Button onClick={saveRoom} disabled={saving || !editName.trim()}>
+              <div className="mb-3 flex flex-wrap items-end gap-2">
+                <div className="min-w-0 flex-[1_1_200px]">
+                  <label
+                    htmlFor="edit-room-name"
+                    className="mb-1 block text-xs font-medium text-muted-foreground"
+                  >
+                    Room name
+                  </label>
+                  <Input
+                    id="edit-room-name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Name"
+                  />
+                </div>
+                <Button
+                  onClick={saveRoom}
+                  disabled={saving || !editName.trim()}
+                  className="[@media(pointer:coarse)]:min-h-11"
+                >
                   {saving ? "Saving…" : "Save name"}
                 </Button>
                 <Button
@@ -795,14 +892,18 @@ export default function RoomsPage() {
                   disabled={!adminJwt.trim()}
                   variant="destructive"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                 >
                   Delete room
                 </Button>
               </div>
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">Folder</span>
+                <label htmlFor="room-folder" className="text-xs font-medium text-muted-foreground">
+                  Folder
+                </label>
                 <select
-                  className="rounded border border-border bg-background px-1.5 py-1 text-xs"
+                  id="room-folder"
+                  className="rounded-sm border border-border bg-background px-1.5 py-1 text-xs [@media(pointer:coarse)]:min-h-11"
                   value={folderSelection}
                   onChange={(e) => setFolderSelection(e.target.value)}
                   data-testid="room-folder-select"
@@ -817,6 +918,7 @@ export default function RoomsPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={folderBusy}
                   onClick={() => void assignFolder(folderSelection)}
                 >
@@ -824,20 +926,24 @@ export default function RoomsPage() {
                 </Button>
               </div>
               {!adminJwt.trim() ? (
-                <p className="mb-2 text-xs text-amber-500">
+                <p className="mb-2 text-xs text-amber-700 dark:text-amber-300">
                   Delete / manage members requires admin JWT in Projects.
                 </p>
               ) : null}
 
-              <div className="mb-4 flex gap-1 rounded-lg border border-border p-1">
+              <div role="tablist" aria-label="Room sections" className="mb-4 flex gap-1 rounded-sm border border-border p-1">
                 {(["chat", "members", "advanced"] as const).map((tab) => (
                   <button
                     key={tab}
                     type="button"
+                    role="tab"
+                    aria-selected={roomTab === tab}
                     onClick={() => setRoomTab(tab)}
                     className={[
-                      "flex-1 rounded-md px-2 py-1.5 text-xs font-medium capitalize",
-                      roomTab === tab ? "bg-primary/10 text-[var(--brand-hover)]" : "text-muted-foreground hover:bg-muted/50",
+                      "flex-1 rounded-sm px-2 py-1.5 text-xs font-medium capitalize [@media(pointer:coarse)]:min-h-11",
+                      roomTab === tab
+                        ? "bg-muted font-semibold text-foreground"
+                        : "text-muted-foreground hover:bg-muted/50",
                     ].join(" ")}
                   >
                     {tab}
@@ -848,15 +954,28 @@ export default function RoomsPage() {
               {roomTab === "members" ? (
                 <>
               <h3 className="mb-2 mt-2 text-sm font-semibold">Members</h3>
-              <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-                <Input
-                  value={memberUserId}
-                  onChange={(e) => setMemberUserId(e.target.value)}
-                  placeholder="userId to add"
-                />
-                <Button onClick={addMember} disabled={memberBusy || !memberUserId.trim()}>
-                  Add
-                </Button>
+              <div className="mb-3">
+                <label
+                  htmlFor="member-user-id"
+                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                >
+                  User ID to add
+                </label>
+                <div className="flex gap-2">
+                  <Input
+                    id="member-user-id"
+                    value={memberUserId}
+                    onChange={(e) => setMemberUserId(e.target.value)}
+                    placeholder="userId to add"
+                  />
+                  <Button
+                    onClick={addMember}
+                    disabled={memberBusy || !memberUserId.trim()}
+                    className="[@media(pointer:coarse)]:min-h-11"
+                  >
+                    Add
+                  </Button>
+                </div>
               </div>
               <MemberList
                 key={`${selectedId}-${memberListKey}`}
@@ -874,7 +993,7 @@ export default function RoomsPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-8 text-xs"
+                  className="h-8 text-xs [@media(pointer:coarse)]:min-h-11"
                   onClick={() => {
                     const url = `${window.location.origin}/agents?room=${encodeURIComponent(selectedId)}&replay=1&replayLimit=100`;
                     void navigator.clipboard?.writeText(url);
@@ -887,7 +1006,7 @@ export default function RoomsPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-8 text-xs"
+                    className="h-8 text-xs [@media(pointer:coarse)]:min-h-11"
                     onClick={async () => {
                       const token = memberJwt.trim() || adminJwt.trim();
                       if (!token) {
@@ -917,7 +1036,7 @@ export default function RoomsPage() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-8 text-xs"
+                  className="h-8 text-xs [@media(pointer:coarse)]:min-h-11"
                   disabled={!adminClient.isAuthenticated()}
                   title={!adminJwt.trim() ? "Admin JWT required (owner/admin/moderator role)" : undefined}
                   onClick={async () => {
@@ -950,7 +1069,7 @@ export default function RoomsPage() {
               {chatClient?.isAuthenticated() ? (
                 <div className="mt-6 min-w-0">
                   <h3 className="mb-2 text-sm font-semibold">Live chat</h3>
-                  <div className="flex min-h-[24rem] min-w-0 flex-col overflow-hidden rounded-lg border border-border p-2 sm:p-3">
+                  <div className="flex min-h-[24rem] min-w-0 flex-col overflow-hidden rounded-sm border border-border p-2 sm:p-3">
                     <FluxyChat
                       roomId={selectedId}
                       client={chatClient}
@@ -1061,7 +1180,12 @@ function MemberList({
       </p>
     );
   }
-  if (loading) return <p className="text-sm text-muted-foreground">Loading members…</p>;
+  if (loading)
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading members…
+      </p>
+    );
   if (members.length === 0) {
     return (
       <div className="rounded-md border border-dashed border-border bg-muted/30 p-3">
@@ -1087,7 +1211,7 @@ function MemberList({
             type="button"
             disabled={memberBusy}
             onClick={() => onRemove(m.userId)}
-            className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-800 disabled:cursor-not-allowed"
+            className="rounded-sm border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs text-destructive disabled:cursor-not-allowed [@media(pointer:coarse)]:min-h-11"
           >
             Remove
           </button>
