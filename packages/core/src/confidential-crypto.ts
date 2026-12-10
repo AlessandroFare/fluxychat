@@ -35,6 +35,8 @@ const SIGN_INFO = "fluxy-confidential/v1/sign";
 const WRAP_INFO = "fluxy-confidential/v1/wrap";
 const WRAP_SALT = "fluxy-confidential/v1/wrap";
 const ROOM_SECRET_BYTES = 32;
+const FILE_KEY_BYTES = 32;
+const FILE_WRAP_SALT = "fluxy-confidential/v1/file-key";
 const IV_BYTES = 12;
 
 export type ConfidentialCryptoErrorCode =
@@ -1087,4 +1089,244 @@ export async function openMessage(
     fail("decrypt_failed", "message decryption failed (wrong room secret or tampered ciphertext)", error);
   }
   return codec(options).decode(new Uint8Array(plaintext));
+}
+
+// ---------------------------------------------------------------------------
+// Encrypted file attachments (design Fase 3): a random 32-byte key per file
+// encrypts the bytes (AES-GCM-256, blob = iv||ciphertext||tag); the file key
+// itself is wrapped under a key derived from the room secret via HKDF, with
+// AAD binding roomId+epoch+fileId. The wrap is a base64url JSON string
+// {v, epoch, iv, c} so the epoch is checkable before any decryption.
+// ---------------------------------------------------------------------------
+
+export interface FileKeyWrapContext {
+  roomId: string;
+  epoch: number;
+  fileId: string;
+}
+
+function assertFileKey(bytes: Uint8Array): Uint8Array {
+  if (!(bytes instanceof Uint8Array) || bytes.byteLength !== FILE_KEY_BYTES) {
+    fail("invalid_key", `file key must be ${FILE_KEY_BYTES} bytes`);
+  }
+  return Uint8Array.from(bytes);
+}
+
+/** 32 random bytes: the per-file key. Fail-closed: no RNG, no key. */
+export function generateFileKey(options?: ConfidentialCryptoOptions): Uint8Array {
+  return randomBytes(FILE_KEY_BYTES, options);
+}
+
+function fileKeyAad(context: FileKeyWrapContext): string {
+  return canonicalJson({
+    v: CONFIDENTIAL_CRYPTO_VERSION,
+    purpose: "file-key",
+    roomId: context.roomId,
+    epoch: context.epoch,
+    fileId: context.fileId,
+  });
+}
+
+async function deriveFileWrapKey(
+  subtle: SubtleCrypto,
+  roomSecret: Uint8Array,
+  aad: string,
+  usage: "encrypt" | "decrypt",
+  options?: ConfidentialCryptoOptions,
+): Promise<CryptoKey> {
+  const derived = await hkdfBits(
+    subtle,
+    roomSecret,
+    utf8(FILE_WRAP_SALT, options),
+    utf8(`fluxy-confidential/v1/file-key\n${aad}`, options),
+  );
+  try {
+    return await subtle.importKey("raw", ab(derived), { name: "AES-GCM" }, false, [usage]);
+  } catch (error) {
+    fail("unsupported_algorithm", "platform subtle cannot import an AES-GCM file wrap key", error);
+  }
+}
+
+/**
+ * Wrap a per-file key under the room secret. Returns an opaque base64url
+ * string for the sealed message plaintext (`keyWrap`).
+ */
+export async function wrapFileKeyWithRoomSecret(
+  roomSecret: Uint8Array,
+  fileKey: Uint8Array,
+  context: FileKeyWrapContext,
+  options?: ConfidentialCryptoOptions,
+): Promise<string> {
+  const secret = assertRoomSecret(roomSecret);
+  const key = assertFileKey(fileKey);
+  const roomId = assertContextString(context?.roomId, "roomId");
+  const epoch = assertEpoch(context?.epoch);
+  const fileId = assertContextString(context?.fileId, "fileId");
+  const subtle = resolveSubtle(options);
+  const aad = fileKeyAad({ roomId, epoch, fileId });
+  const aesKey = await deriveFileWrapKey(subtle, secret, aad, "encrypt", options);
+  const iv = randomBytes(IV_BYTES, options);
+  const wrapped = await subtle.encrypt(
+    { name: "AES-GCM", iv: ab(iv), additionalData: ab(utf8(aad, options)) },
+    aesKey,
+    ab(key),
+  );
+  const payload = JSON.stringify({
+    v: 1,
+    epoch,
+    iv: base64UrlEncode(iv),
+    c: base64UrlEncode(new Uint8Array(wrapped)),
+  });
+  return base64UrlEncode(utf8(payload, options));
+}
+
+interface ParsedFileKeyWrap {
+  epoch: number;
+  iv: Uint8Array;
+  c: Uint8Array;
+}
+
+function parseFileKeyWrap(
+  keyWrap: string,
+  options?: ConfidentialCryptoOptions,
+): ParsedFileKeyWrap {
+  if (typeof keyWrap !== "string" || keyWrap.length === 0) {
+    fail("invalid_envelope", "file key wrap must be a non-empty string");
+  }
+  let text: string;
+  try {
+    text = codec(options).decode(base64UrlDecode(keyWrap));
+  } catch (error) {
+    if (error instanceof ConfidentialCryptoError) throw error;
+    fail("invalid_envelope", "file key wrap is not valid base64url-encoded JSON", error);
+  }
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text!);
+  } catch (error) {
+    fail("invalid_envelope", "file key wrap payload is not valid JSON", error);
+  }
+  if (typeof raw !== "object" || raw === null) {
+    fail("invalid_envelope", "file key wrap payload must be an object");
+  }
+  const env = raw as Record<string, unknown>;
+  if (env.v !== 1) fail("invalid_envelope", "file key wrap v must be 1");
+  const epoch = assertEpoch(env.epoch);
+  if (typeof env.iv !== "string" || env.iv.length === 0) {
+    fail("invalid_envelope", "file key wrap field iv must be a non-empty string");
+  }
+  if (typeof env.c !== "string" || env.c.length === 0) {
+    fail("invalid_envelope", "file key wrap field c must be a non-empty string");
+  }
+  const iv = base64UrlDecode(env.iv);
+  const c = base64UrlDecode(env.c);
+  if (iv.byteLength !== IV_BYTES) {
+    fail("invalid_envelope", `file key wrap iv must be ${IV_BYTES} bytes`);
+  }
+  return { epoch, iv, c };
+}
+
+/** Epoch a file key wrap was sealed under (checked before any decryption). */
+export function fileKeyWrapEpoch(
+  keyWrap: string,
+  options?: ConfidentialCryptoOptions,
+): number {
+  return parseFileKeyWrap(keyWrap, options).epoch;
+}
+
+/**
+ * Unwrap a per-file key with the room secret. Epoch mismatch is explicit
+ * (`epoch_mismatch`); wrong secret, wrong room/fileId (AAD) or a tampered
+ * wrap fail as `decrypt_failed`.
+ */
+export async function unwrapFileKey(
+  roomSecret: Uint8Array,
+  keyWrap: string,
+  context: FileKeyWrapContext,
+  options?: ConfidentialCryptoOptions,
+): Promise<Uint8Array> {
+  const secret = assertRoomSecret(roomSecret);
+  const roomId = assertContextString(context?.roomId, "roomId");
+  const epoch = assertEpoch(context?.epoch);
+  const fileId = assertContextString(context?.fileId, "fileId");
+  const parsed = parseFileKeyWrap(keyWrap, options);
+  if (parsed.epoch !== epoch) {
+    fail("epoch_mismatch", `file key wrap epoch ${parsed.epoch} does not match expected epoch ${epoch}`);
+  }
+  const subtle = resolveSubtle(options);
+  const aad = fileKeyAad({ roomId, epoch, fileId });
+  const aesKey = await deriveFileWrapKey(subtle, secret, aad, "decrypt", options);
+  let plaintext: ArrayBuffer;
+  try {
+    plaintext = await subtle.decrypt(
+      { name: "AES-GCM", iv: ab(parsed.iv), additionalData: ab(utf8(aad, options)) },
+      aesKey,
+      ab(parsed.c),
+    );
+  } catch (error) {
+    fail("decrypt_failed", "file key unwrap failed (wrong room secret or tampered wrap)", error);
+  }
+  const key = new Uint8Array(plaintext!);
+  if (key.byteLength !== FILE_KEY_BYTES) {
+    fail("decrypt_failed", "unwrapped file key has the wrong length");
+  }
+  return key;
+}
+
+async function importFileKey(
+  subtle: SubtleCrypto,
+  fileKey: Uint8Array,
+  usages: KeyUsage[],
+): Promise<CryptoKey> {
+  try {
+    return await subtle.importKey("raw", ab(fileKey), { name: "AES-GCM" }, false, usages);
+  } catch (error) {
+    fail("unsupported_algorithm", "platform subtle cannot import an AES-GCM file key", error);
+  }
+}
+
+/**
+ * Encrypt file bytes with the per-file key. Blob format (single payload):
+ * `iv(12) || ciphertext || tag(16)`.
+ */
+export async function encryptFileBytes(
+  fileKey: Uint8Array,
+  plaintext: Uint8Array,
+  options?: ConfidentialCryptoOptions,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const key = assertFileKey(fileKey);
+  if (!(plaintext instanceof Uint8Array)) fail("invalid_envelope", "file plaintext must be bytes");
+  const subtle = resolveSubtle(options);
+  const aesKey = await importFileKey(subtle, key, ["encrypt"]);
+  const iv = randomBytes(IV_BYTES, options);
+  const ciphertext = new Uint8Array(
+    await subtle.encrypt({ name: "AES-GCM", iv: ab(iv) }, aesKey, ab(plaintext)),
+  );
+  const blob = new Uint8Array(IV_BYTES + ciphertext.byteLength);
+  blob.set(iv, 0);
+  blob.set(ciphertext, IV_BYTES);
+  return blob;
+}
+
+/** Decrypt a blob produced by {@link encryptFileBytes}. Fail-closed. */
+export async function decryptFileBytes(
+  fileKey: Uint8Array,
+  blobBytes: Uint8Array,
+  options?: ConfidentialCryptoOptions,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const key = assertFileKey(fileKey);
+  if (!(blobBytes instanceof Uint8Array) || blobBytes.byteLength < IV_BYTES + 16) {
+    fail("decrypt_failed", "encrypted file blob is too short to be valid");
+  }
+  const subtle = resolveSubtle(options);
+  const aesKey = await importFileKey(subtle, key, ["decrypt"]);
+  const iv = blobBytes.subarray(0, IV_BYTES);
+  const ciphertext = blobBytes.subarray(IV_BYTES);
+  try {
+    return new Uint8Array(
+      await subtle.decrypt({ name: "AES-GCM", iv: ab(iv) }, aesKey, ab(ciphertext)),
+    );
+  } catch (error) {
+    fail("decrypt_failed", "encrypted file decryption failed (wrong file key or tampered blob)", error);
+  }
 }

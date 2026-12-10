@@ -3,6 +3,7 @@ import { FluxyChatClient, type FluxyChatEvent, type FluxyChatRoomConnection } fr
 import {
   ConfidentialRoomClient,
   ConfidentialRoomError,
+  buildConfidentialMessagePayload,
   createConfidentialRoom,
   parsePairingPayload,
   type ConfidentialWrapRecord,
@@ -26,6 +27,7 @@ class FakeConfidentialServer {
   epochs = new Map<string, Map<number, ConfidentialWrapRecord[]>>();
   latest = new Map<string, number | null>();
   sentContents: string[] = [];
+  sentAttachments: unknown[] = [];
   private seq = 0;
 
   fetch = async (input: unknown, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
@@ -143,6 +145,7 @@ class FakeConfidentialServer {
 
     if (path === "/messages" && method === "POST") {
       this.sentContents.push(String(body.content ?? ""));
+      this.sentAttachments.push(body.attachments ?? []);
       return json({
         message: {
           id: 1000 + this.sentContents.length,
@@ -415,6 +418,81 @@ describe("room-session confidential integration", () => {
       const msg = store.getState().messages.find((m) => m.id === 43);
       expect(msg?.content).toBe("sealed hello");
     });
+
+    stop();
+  });
+
+  it("sends encrypted attachments inside the sealed payload only, and opens them on receipt", async () => {
+    const alice = makeUser(server, "alice");
+    const created = await createConfidentialRoom(
+      alice.client,
+      { name: "vault", type: "group" },
+      { platform: { storage: alice.storage } },
+    );
+    const fake = makeFakeConnection();
+    vi.spyOn(alice.client, "connectRoom").mockReturnValue(fake);
+    const { store, stop } = createFluxyRoomSession({
+      roomId: created.room.id,
+      client: alice.client,
+      confidential: created.client,
+      replay: "connect",
+    });
+
+    // Sender side: encrypt bytes, wrap the file key for the storage locator
+    // the upload endpoint will return, then send via the session.
+    const fileBytes = new TextEncoder().encode("quarterly numbers (secret)");
+    const fileId = "http://127.0.0.1:8787/attachments/proj-1/alice/2026_encrypted.bin";
+    const { fileKey, blob } = await created.client.encryptAttachmentBytes(fileBytes);
+    expect(new TextDecoder().decode(blob)).not.toContain("quarterly numbers");
+    const keyWrap = await created.client.wrapAttachmentKey(fileKey, fileId);
+
+    store.getState().sendMessage("see attached", null, [
+      {
+        kind: "file",
+        url: fileId,
+        name: "numbers-2026.txt",
+        sizeBytes: fileBytes.length,
+        contentType: "text/plain",
+        confidential: { keyWrap },
+      },
+    ]);
+    await vi.waitFor(() => expect(server.sentContents.length).toBeGreaterThan(0));
+    const wire = server.sentContents[server.sentContents.length - 1];
+    // Envelope only: no plaintext text, filename or file bytes on the wire,
+    // and no server-side attachment metadata at all.
+    expect(JSON.parse(wire).e2e).toBe(2);
+    expect(wire).not.toContain("see attached");
+    expect(wire).not.toContain("numbers-2026");
+    expect(wire).not.toContain("quarterly numbers");
+    expect(server.sentAttachments[server.sentAttachments.length - 1] ?? []).toHaveLength(0);
+
+    // Receiver side: a sealed payload payload opens to text + attachments,
+    // and the blob decrypts with the unwrapped file key.
+    const sealed = await created.client.sealContent(
+      buildConfidentialMessagePayload("doc inside", [
+        { fileId, name: "numbers-2026.txt", size: fileBytes.length, mime: "text/plain", keyWrap },
+      ]),
+      "msg-att-inbound",
+    );
+    const sealedEvent: FluxyChatEvent = {
+      type: "message",
+      id: 44,
+      roomId: created.room.id,
+      userId: "alice",
+      content: sealed,
+      createdAt: new Date().toISOString(),
+      clientMessageId: "msg-att-inbound",
+    } as FluxyChatEvent;
+    for (const listener of fake.listeners) listener(sealedEvent);
+    await vi.waitFor(() => {
+      const msg = store.getState().messages.find((m) => m.id === 44);
+      expect(msg?.content).toBe("doc inside");
+      expect(msg?.attachments).toHaveLength(1);
+      expect(msg?.attachments?.[0].name).toBe("numbers-2026.txt");
+      expect(msg?.attachments?.[0].confidential?.keyWrap).toBe(keyWrap);
+    });
+    const opened = await created.client.decryptAttachmentBytes(keyWrap, fileId, blob);
+    expect(opened).toEqual(fileBytes);
 
     stop();
   });

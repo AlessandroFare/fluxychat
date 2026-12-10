@@ -15,6 +15,7 @@ import { expireRehearsalRooms } from "./rehearsal-rooms.js";
 import { purgeTableRetention } from "./table-retention.js";
 import { evaluateAllOperationalAlerts } from "./operational-alerts.js";
 import { recordHealthSnapshot } from "./health-snapshot.js";
+import { refreshDueProjectBlocklists } from "./project-blocklists.js";
 
 export const SCHEDULED_CRON_DIGEST = "0 8 * * *";
 export const SCHEDULED_CRON_NOTIFICATION_BATCH = "*/15 * * * *";
@@ -197,6 +198,15 @@ export async function runScheduledCronJob(env, cron) {
       await runEscalationScan(env).catch(() => ({ scanned: 0, escalated: 0 }));
       const { tickAmbientCronPolicies } = await import("./ambient-agents.js");
       await tickAmbientCronPolicies(env).catch(() => ({ scanned: 0, fired: 0 }));
+      // Blocklist URL subscriptions: this */5 tick picks up subscribed
+      // lists whose last fetch attempt is at least 1 hour old (batch
+      // capped inside refreshDueProjectBlocklists, fail-open per list),
+      // so each subscribed list is checked about once an hour.
+      const blocklistRefresh = await refreshDueProjectBlocklists(env).catch((err) => {
+        logError("blocklist_subscription.scheduled_failed", err, { cron: normalized });
+        return { attempted: 0, updated: 0, failed: 0 };
+      });
+      logInfo("blocklist_subscription.scheduled_refresh", blocklistRefresh);
       return { job: "webhook_flush" };
     case SCHEDULED_CRON_MODELS_SYNC:
       await syncModelsCatalog(env);

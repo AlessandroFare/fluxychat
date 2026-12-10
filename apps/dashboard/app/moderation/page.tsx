@@ -59,6 +59,15 @@ interface ProjectBlocklist {
   isActive: boolean;
   createdAt?: string;
   updatedAt?: string;
+  sourceUrl?: string | null;
+  lastFetchedAt?: string | null;
+  lastFetchError?: string | null;
+}
+
+interface BlocklistSourceFetch {
+  attempted: boolean;
+  ok: boolean;
+  error: string | null;
 }
 
 function parseBlocklistEntriesText(text: string): string[] {
@@ -105,6 +114,8 @@ export default function ModerationPage() {
   const [blImportText, setBlImportText] = useState("");
   const [editingBlId, setEditingBlId] = useState<string | null>(null);
   const [blEditText, setBlEditText] = useState("");
+  const [blSourceUrl, setBlSourceUrl] = useState("");
+  const [blEditSourceUrl, setBlEditSourceUrl] = useState("");
   const [pendingBlDelete, setPendingBlDelete] = useState<ProjectBlocklist | null>(null);
   const [blBusy, setBlBusy] = useState(false);
 
@@ -217,16 +228,33 @@ export default function ModerationPage() {
     const jwt = adminJwt.trim();
     if (!jwt || !blName.trim()) return;
     setBlBusy(true);
+    const createdName = blName.trim();
     try {
       setError(null);
-      await fetchWorkerJson(`${WORKER_URL}/admin/project-blocklists`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
-        body: JSON.stringify({ name: blName.trim(), entries: parseBlocklistEntriesText(blEntriesText) }),
-      });
+      const result = await fetchWorkerJson<{ sourceFetch?: BlocklistSourceFetch | null }>(
+        `${WORKER_URL}/admin/project-blocklists`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+          body: JSON.stringify({
+            name: createdName,
+            entries: parseBlocklistEntriesText(blEntriesText),
+            sourceUrl: blSourceUrl.trim() || undefined,
+          }),
+        },
+      );
       setBlName("");
       setBlEntriesText("");
-      setNotice(`Created blocklist "${blName.trim()}".`);
+      setBlSourceUrl("");
+      if (result.sourceFetch?.attempted && !result.sourceFetch.ok) {
+        setNotice(
+          `Created blocklist "${createdName}", but fetching its source URL failed (${result.sourceFetch.error ?? "unknown error"}). The entries entered above were kept.`,
+        );
+      } else if (result.sourceFetch?.attempted) {
+        setNotice(`Created blocklist "${createdName}" and fetched its source URL.`);
+      } else {
+        setNotice(`Created blocklist "${createdName}".`);
+      }
       await loadBlocklists();
     } catch (err: unknown) {
       setError(messageFromUnknown(err, "Failed to create blocklist"));
@@ -235,21 +263,63 @@ export default function ModerationPage() {
     }
   }
 
-  async function updateBlocklist(bl: ProjectBlocklist, patch: { entries?: string[]; isActive?: boolean }) {
+  async function updateBlocklist(
+    bl: ProjectBlocklist,
+    patch: { entries?: string[]; isActive?: boolean; sourceUrl?: string | null },
+  ) {
     const jwt = adminJwt.trim();
     if (!jwt) return;
     setBlBusy(true);
     try {
       setError(null);
-      await fetchWorkerJson(`${WORKER_URL}/admin/project-blocklists/${bl.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
-        body: JSON.stringify(patch),
-      });
-      setNotice(`Updated blocklist "${bl.name}".`);
+      const result = await fetchWorkerJson<{ sourceFetch?: BlocklistSourceFetch | null }>(
+        `${WORKER_URL}/admin/project-blocklists/${bl.id}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${jwt}` },
+          body: JSON.stringify(patch),
+        },
+      );
+      if (result.sourceFetch?.attempted && !result.sourceFetch.ok) {
+        setNotice(
+          `Updated blocklist "${bl.name}", but fetching its source URL failed (${result.sourceFetch.error ?? "unknown error"}). The previous entries stay active.`,
+        );
+      } else if (result.sourceFetch?.attempted) {
+        setNotice(`Updated blocklist "${bl.name}" and fetched its source URL.`);
+      } else {
+        setNotice(`Updated blocklist "${bl.name}".`);
+      }
       await loadBlocklists();
     } catch (err: unknown) {
       setError(messageFromUnknown(err, "Failed to update blocklist"));
+    } finally {
+      setBlBusy(false);
+    }
+  }
+
+  async function refreshBlocklist(bl: ProjectBlocklist) {
+    const jwt = adminJwt.trim();
+    if (!jwt) return;
+    setBlBusy(true);
+    try {
+      setError(null);
+      const result = await fetchWorkerJson<{ sourceFetch?: BlocklistSourceFetch | null }>(
+        `${WORKER_URL}/admin/project-blocklists/${bl.id}/refresh`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${jwt}` },
+        },
+      );
+      if (result.sourceFetch && !result.sourceFetch.ok) {
+        setNotice(
+          `Refresh failed for "${bl.name}" (${result.sourceFetch.error ?? "unknown error"}). The previous list stays active.`,
+        );
+      } else {
+        setNotice(`Refreshed "${bl.name}" from its source URL.`);
+      }
+      await loadBlocklists();
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Failed to refresh blocklist"));
     } finally {
       setBlBusy(false);
     }
@@ -528,6 +598,17 @@ export default function ModerationPage() {
                 {bl.entries.length > 0 ? (
                   <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{bl.entries.join(", ")}</p>
                 ) : null}
+                {bl.sourceUrl ? (
+                  <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                    <p className="break-all">
+                      Source: <span className="font-mono">{bl.sourceUrl}</span>
+                    </p>
+                    <p>Last checked: {bl.lastFetchedAt ? formatDateTime(bl.lastFetchedAt) : "Not yet"}</p>
+                    {bl.lastFetchError ? (
+                      <p className="text-red-600 dark:text-red-400">Last fetch error: {bl.lastFetchError}</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {editingBlId === bl.id ? (
                   <div className="mt-3 space-y-2">
                     <Textarea
@@ -536,8 +617,26 @@ export default function ModerationPage() {
                       placeholder="One user ID per line (or comma separated)"
                       className="min-h-[80px]"
                     />
+                    <Input
+                      value={blEditSourceUrl}
+                      onChange={(e) => setBlEditSourceUrl(e.target.value)}
+                      placeholder="Source URL (optional, HTTPS only)"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Leave the source URL empty to unsubscribe. Changing the URL fetches it immediately and replaces
+                      the entries only if the fetch succeeds.
+                    </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" disabled={blBusy} onClick={() => void updateBlocklist(bl, { entries: parseBlocklistEntriesText(blEditText) })}>
+                      <Button
+                        size="sm"
+                        disabled={blBusy}
+                        onClick={() =>
+                          void updateBlocklist(bl, {
+                            entries: parseBlocklistEntriesText(blEditText),
+                            sourceUrl: blEditSourceUrl.trim() || null,
+                          })
+                        }
+                      >
                         Save entries
                       </Button>
                       <Button size="sm" variant="neutral" onClick={() => setEditingBlId(null)}>
@@ -550,6 +649,11 @@ export default function ModerationPage() {
                   <Button size="sm" variant="outline" disabled={blBusy} onClick={() => void updateBlocklist(bl, { isActive: !bl.isActive })}>
                     {bl.isActive ? "Deactivate" : "Activate"}
                   </Button>
+                  {bl.sourceUrl ? (
+                    <Button size="sm" variant="outline" disabled={blBusy} onClick={() => void refreshBlocklist(bl)}>
+                      Refresh now
+                    </Button>
+                  ) : null}
                   <Button size="sm" variant="neutral" onClick={() => void exportBlocklist(bl)}>
                     Export JSON
                   </Button>
@@ -559,6 +663,7 @@ export default function ModerationPage() {
                     onClick={() => {
                       setEditingBlId(editingBlId === bl.id ? null : bl.id);
                       setBlEditText(bl.entries.join("\n"));
+                      setBlEditSourceUrl(bl.sourceUrl ?? "");
                     }}
                   >
                     Edit entries
@@ -581,6 +686,15 @@ export default function ModerationPage() {
             placeholder="User IDs, one per line (or comma separated)"
             className="min-h-[80px]"
           />
+          <Input
+            value={blSourceUrl}
+            onChange={(e) => setBlSourceUrl(e.target.value)}
+            placeholder="Source URL (optional, HTTPS only)"
+          />
+          <p className="text-xs text-muted-foreground">
+            Optional URL subscription: accepts fluxychat-blocklist/v1 JSON or one user ID per line. It is fetched on
+            save, then about once an hour. If the URL is down, the last good list stays active.
+          </p>
           <div>
             <Button disabled={!adminJwt.trim() || !blName.trim() || blBusy} onClick={() => void createBlocklist()}>
               Create blocklist
@@ -602,7 +716,8 @@ export default function ModerationPage() {
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Importing a file with a name that already exists updates that list in place. URL subscriptions are not supported; import and export are manual.
+            Importing a file with a name that already exists updates that list in place. To keep a list updated
+            automatically, set a source URL on it instead of importing.
           </p>
         </div>
       </Section>

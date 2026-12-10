@@ -34,6 +34,7 @@ import { assertSecretApiKey } from "../lib/api-key-kind.js";
 import { base64urlToBytes } from "../lib/jwt-auth.js";
 import { queryModelsCatalog, getModelById, listModelProviders, syncModelsCatalog } from "../lib/llm-models-catalog.js";
 import { getHealthStatusSummary } from "../lib/health-snapshot.js";
+import { getRoomEncryptionMode } from "../lib/confidential-rooms.js";
 
 /**
  * Validate an attachment file key for R2 storage.
@@ -487,11 +488,24 @@ export async function dispatchPublicRoutes(request, url, h) {
       fileData.set(chunk, writeOffset);
       writeOffset += chunk.byteLength;
     }
-    const validation = validateMediaUpload(mediaSettings, {
-      contentType,
-      sizeBytes: fileData.byteLength,
-      fileBytes: fileData,
-    });
+    // Confidential-room attachment blobs are opaque ciphertext: the client
+    // encrypts before upload and sends application/octet-stream. Allow that
+    // type only when the target room is in confidential mode; the size cap
+    // enforced above (and in validateMediaUpload) still applies.
+    const isConfidentialOctetStream =
+      contentType === "application/octet-stream" &&
+      Boolean(roomId) &&
+      (await getRoomEncryptionMode(env, auth.projectId, roomId)).mode === "confidential";
+    const validation = validateMediaUpload(
+      isConfidentialOctetStream
+        ? { ...mediaSettings, allowedMimeTypes: [...mediaSettings.allowedMimeTypes, contentType] }
+        : mediaSettings,
+      {
+        contentType,
+        sizeBytes: fileData.byteLength,
+        fileBytes: fileData,
+      },
+    );
     if (!validation.valid) {
       const status = validation.error === "malware_detected" ? 422 : 400;
       return json({ error: validation.error, detail: validation.detail, limitBytes: validation.limitBytes }, { status });

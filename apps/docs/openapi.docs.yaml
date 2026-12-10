@@ -5248,6 +5248,90 @@ paths:
               schema:
                 type: object
 
+  /admin/project-blocklists:
+    get:
+      tags:
+        - Admin
+      summary: List project blocklists (owner/admin)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Blocklists for the caller's project
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  blocklists:
+                    type: array
+                    items:
+                      type: object
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden (owner/admin only)
+    post:
+      tags:
+        - Admin
+      summary: Create a project blocklist (owner/admin)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                entries:
+                  type: array
+                  items:
+                    type: string
+                isActive:
+                  type: boolean
+                sourceUrl:
+                  type: string
+      responses:
+        "201":
+          description: Created blocklist
+        "400":
+          description: Validation failed
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden (owner/admin only)
+        "409":
+          description: A blocklist with this name already exists
+
+  /admin/project-blocklists/import:
+    post:
+      tags:
+        - Admin
+      summary: Import a blocklist (owner/admin)
+      description: Imports the fluxychat-blocklist/v1 export format. Upsert by blocklist name, idempotent.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Imported (existing blocklist updated)
+        "201":
+          description: Imported (new blocklist created)
+        "400":
+          description: Invalid import payload
+        "401":
+          description: Unauthorized
+        "403":
+          description: Forbidden (owner/admin only)
+
   /admin/projects/{projectId}/plan:
     parameters:
       - name: projectId

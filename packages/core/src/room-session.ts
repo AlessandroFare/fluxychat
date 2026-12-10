@@ -59,10 +59,28 @@ import {
   encryptRoomContent,
   isRoomContentEnvelope,
 } from "./room-e2e";
-import type { ConfidentialRoomClient } from "./confidential-room";
+import {
+  buildConfidentialMessagePayload,
+  parseConfidentialMessagePayload,
+  type ConfidentialAttachmentRef,
+  type ConfidentialRoomClient,
+} from "./confidential-room";
 
 /** Shown instead of plaintext when a confidential message cannot be verified. */
 const CONFIDENTIAL_UNREADABLE_CONTENT = "[Encrypted message could not be verified]";
+
+/** Display attachment for one ref inside a sealed confidential payload. */
+function confidentialAttachmentFromRef(ref: ConfidentialAttachmentRef): FluxyChatAttachment {
+  const mime = ref.mime.toLowerCase();
+  return {
+    kind: mime.startsWith("image/") ? "image" : mime.startsWith("audio/") ? "audio" : "file",
+    url: ref.fileId,
+    name: ref.name,
+    sizeBytes: ref.size,
+    contentType: ref.mime,
+    confidential: { keyWrap: ref.keyWrap },
+  };
+}
 import { scheduleSessionTokenRefresh } from "./session-token-refresh";
 import { createOfflineSyncController, type OfflineSyncController } from "./offline-sync";
 import {
@@ -269,10 +287,22 @@ export function startFluxyRoomSession(
     }
   }
 
-  async function decryptMessagesForDisplay<T extends { content?: string }>(list: T[]): Promise<T[]> {
+  async function decryptMessagesForDisplay<
+    T extends { content?: string; attachments?: FluxyChatAttachment[] },
+  >(list: T[]): Promise<T[]> {
     if (!confidentialActive() && !e2eKeyRef) return list;
     return Promise.all(
-      list.map(async (m) => ({ ...m, content: await maybeDecryptContent(m.content ?? "") })),
+      list.map(async (m) => {
+        const plaintext = await maybeDecryptContent(m.content ?? "");
+        if (!confidentialActive()) return { ...m, content: plaintext };
+        const payload = parseConfidentialMessagePayload(plaintext);
+        if (!payload) return { ...m, content: plaintext };
+        return {
+          ...m,
+          content: payload.text,
+          attachments: payload.attachments.map(confidentialAttachmentFromRef),
+        };
+      }),
     );
   }
 
@@ -447,8 +477,8 @@ export function startFluxyRoomSession(
         };
       });
     } else if (data.type === "message") {
-      const ingestInboundMessage = (content: string) => {
-        const payload = { ...data, content };
+      const ingestInboundMessage = (content: string, attachments?: FluxyChatAttachment[]) => {
+        const payload = { ...data, content, ...(attachments ? { attachments } : {}) };
         setState((s) => {
           const normalized = {
             ...payload,
@@ -518,7 +548,14 @@ export function startFluxyRoomSession(
       };
       const rawContent = data.content ?? "";
       if (confidentialActive()) {
-        void maybeDecryptContent(rawContent).then(ingestInboundMessage);
+        void maybeDecryptContent(rawContent).then((plaintext) => {
+          const parsed = parseConfidentialMessagePayload(plaintext);
+          if (parsed) {
+            ingestInboundMessage(parsed.text, parsed.attachments.map(confidentialAttachmentFromRef));
+          } else {
+            ingestInboundMessage(plaintext);
+          }
+        });
       } else if (!e2eKeyRef || !isRoomContentEnvelope(rawContent)) {
         ingestInboundMessage(rawContent);
       } else {
@@ -1083,9 +1120,29 @@ export function startFluxyRoomSession(
       const displayContent = options?.templateId
         ? content || `[template:${options.templateId}]`
         : content;
+      // Confidential attachments travel inside the sealed plaintext only:
+      // the wire frame carries no server-side attachment metadata at all.
+      const confidentialRefs =
+        confidentialActive() && attachments?.some((a) => a.confidential?.keyWrap)
+          ? attachments
+              .filter((a) => a.confidential?.keyWrap)
+              .map(
+                (a): ConfidentialAttachmentRef => ({
+                  fileId: a.url,
+                  name: a.name,
+                  size: a.sizeBytes ?? 0,
+                  mime: a.contentType ?? "application/octet-stream",
+                  keyWrap: a.confidential!.keyWrap,
+                }),
+              )
+          : null;
+      const wireAttachments = confidentialRefs ? undefined : attachments;
       let outboundContent: string;
       try {
-        outboundContent = await maybeEncryptContent(content, clientMessageId);
+        outboundContent = await maybeEncryptContent(
+          confidentialRefs ? buildConfidentialMessagePayload(content, confidentialRefs) : content,
+          clientMessageId,
+        );
       } catch (err) {
         // Fail-closed: sealing failed (e.g. no confidential key), send nothing.
         const failedOptimistic = createOptimisticMessage({
@@ -1137,7 +1194,7 @@ export function startFluxyRoomSession(
             content: outboundContent,
             replyTo: replyTo ?? null,
             clientMessageId,
-            attachments: attachments ?? [],
+            attachments: wireAttachments ?? [],
             options: options ?? {},
           },
         });
@@ -1153,7 +1210,7 @@ export function startFluxyRoomSession(
             trimmedRoomId,
             outboundContent,
             replyTo,
-            attachments,
+            wireAttachments,
             clientMessageId,
             options,
           );
@@ -1178,7 +1235,7 @@ export function startFluxyRoomSession(
               content: outboundContent,
               clientMessageId,
               parentId: replyTo ?? null,
-              attachments: attachments ?? [],
+              attachments: wireAttachments ?? [],
               ...(options?.quotedMessageId != null ? { quotedMessageId: options.quotedMessageId } : {}),
               ...(options?.alsoSendToChannel ? { alsoSendToChannel: true } : {}),
               ...(options?.metadata ? { metadata: options.metadata } : {}),
@@ -1208,7 +1265,7 @@ export function startFluxyRoomSession(
           content: outboundContent,
           clientMessageId,
           parentId: replyTo ?? null,
-          attachments: attachments ?? [],
+          attachments: wireAttachments ?? [],
           ...(options?.alsoSendToChannel ? { alsoSendToChannel: true } : {}),
           ...(options?.expiresInSeconds != null
             ? { expiresInSeconds: options.expiresInSeconds }
@@ -1833,12 +1890,7 @@ export function startFluxyRoomSession(
       .fetchMessages(trimmedRoomId, { limit: historyLimit })
       .then(async (initial) => {
         if (!active) return;
-        const decrypted = await Promise.all(
-          initial.map(async (m) => ({
-            ...m,
-            content: await maybeDecryptContent(m.content ?? ""),
-          })),
-        );
+        const decrypted = await decryptMessagesForDisplay(initial);
         const merged = await mergeHistoryWithYjs(decrypted);
         // Merge reactions from REST response into state
         const restReactions = client?.lastFetchReactions ?? {};

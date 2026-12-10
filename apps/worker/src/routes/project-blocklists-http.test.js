@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { dispatchProjectBlocklistsRoutes } from "./project-blocklists-http.js";
 import { isUserProjectBlocklisted } from "../lib/project-blocklists.js";
 
@@ -18,6 +18,8 @@ vi.mock("../lib/admin-route-context.js", () => ({
 function makeEnv() {
   const store = [];
   return {
+    // Public example.com hosts pass the SSRF guard; private ones still block.
+    REQUIRE_SSRF_HOST_ALLOWLIST: "false",
     DB: {
       prepare: (sql) => ({
         bind: (...params) => ({
@@ -50,16 +52,31 @@ function makeEnv() {
                 created_by: params[5],
                 created_at: params[6],
                 updated_at: params[7],
+                source_url: params[8] ?? null,
+                last_fetched_at: params[9] ?? null,
+                last_fetch_error: params[10] ?? null,
               });
               return { meta: { changes: 1 } };
             }
             if (norm.startsWith("UPDATE project_blocklists SET name")) {
-              const row = store.find((r) => r.id === params[4] && r.project_id === params[5]);
+              const row = store.find((r) => r.id === params[7] && r.project_id === params[8]);
               if (!row) return { meta: { changes: 0 } };
               row.name = params[0];
               row.entries_json = params[1];
               row.is_active = params[2];
-              row.updated_at = params[3];
+              row.source_url = params[3];
+              row.last_fetched_at = params[4];
+              row.last_fetch_error = params[5];
+              row.updated_at = params[6];
+              return { meta: { changes: 1 } };
+            }
+            if (norm.startsWith("UPDATE project_blocklists SET entries_json") && norm.includes("last_fetched_at")) {
+              const row = store.find((r) => r.id === params[3] && r.project_id === params[4]);
+              if (!row) return { meta: { changes: 0 } };
+              row.entries_json = params[0];
+              row.last_fetched_at = params[1];
+              row.last_fetch_error = null;
+              row.updated_at = params[2];
               return { meta: { changes: 1 } };
             }
             if (norm.startsWith("UPDATE project_blocklists SET entries_json")) {
@@ -67,6 +84,14 @@ function makeEnv() {
               if (!row) return { meta: { changes: 0 } };
               row.entries_json = params[0];
               row.updated_at = params[1];
+              return { meta: { changes: 1 } };
+            }
+            if (norm.startsWith("UPDATE project_blocklists SET last_fetched_at")) {
+              const row = store.find((r) => r.id === params[3] && r.project_id === params[4]);
+              if (!row) return { meta: { changes: 0 } };
+              row.last_fetched_at = params[0];
+              row.last_fetch_error = params[1];
+              row.updated_at = params[2];
               return { meta: { changes: 1 } };
             }
             if (norm.startsWith("DELETE FROM project_blocklists")) {
@@ -99,6 +124,10 @@ async function call(path, { method = "GET", project = "proj_a", body } = {}) {
 describe("project blocklists routes", () => {
   beforeEach(() => {
     globalThis.__pblEnv = makeEnv();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("CRUD: create dedupes, list, update, delete", async () => {
@@ -240,5 +269,123 @@ describe("project blocklists routes", () => {
       body: { isActive: false },
     });
     expect(await isUserProjectBlocklisted(env, "proj_a", "u1")).toBe(false);
+  });
+
+  it("source URL: create fetches immediately and replaces manual entries (JSON)", async () => {
+    const fetchStub = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ format: "fluxychat-blocklist/v1", name: "Remote", entries: ["u1", "u2", "u1"] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchStub);
+
+    const created = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Sub", entries: ["manual"], sourceUrl: "https://example.com/list.json" },
+    });
+    expect(created.status).toBe(201);
+    expect(created.json.blocklist.entries).toEqual(["u1", "u2"]);
+    expect(created.json.blocklist.sourceUrl).toBe("https://example.com/list.json");
+    expect(typeof created.json.blocklist.lastFetchedAt).toBe("string");
+    expect(created.json.blocklist.lastFetchError).toBe(null);
+    expect(created.json.sourceFetch).toEqual({ attempted: true, ok: true, error: null });
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+  });
+
+  it("source URL: failed fetch keeps entries, refresh endpoint replaces on text success", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("nope", { status: 503 })));
+
+    const created = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Sub2", entries: ["manual"], sourceUrl: "https://example.com/list.txt" },
+    });
+    expect(created.status).toBe(201);
+    expect(created.json.blocklist.entries).toEqual(["manual"]);
+    expect(created.json.blocklist.lastFetchError).toContain("source_http_503");
+    expect(created.json.sourceFetch.ok).toBe(false);
+    const id = created.json.blocklist.id;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("u9\nu10\n# comment\n\n", { status: 200 })),
+    );
+    const refreshed = await call(`/admin/project-blocklists/${id}/refresh`, { method: "POST" });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.json.blocklist.entries).toEqual(["u9", "u10"]);
+    expect(refreshed.json.blocklist.lastFetchError).toBe(null);
+    expect(refreshed.json.sourceFetch.ok).toBe(true);
+
+    const manual = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Plain", entries: ["u1"] },
+    });
+    const noSource = await call(`/admin/project-blocklists/${manual.json.blocklist.id}/refresh`, { method: "POST" });
+    expect(noSource.status).toBe(400);
+    expect(noSource.json.error).toBe("blocklist_no_source_url");
+
+    expect(
+      (await call(`/admin/project-blocklists/${id}/refresh`, { method: "POST", project: "proj_b" })).status,
+    ).toBe(404);
+  });
+
+  it("source URL: http and private targets are rejected before any fetch", async () => {
+    const fetchStub = vi.fn(async () => new Response("x", { status: 200 }));
+    vi.stubGlobal("fetch", fetchStub);
+
+    const http = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Http", sourceUrl: "http://example.com/list.txt" },
+    });
+    expect(http.status).toBe(400);
+    expect(http.json.error).toBe("source_url_https_required");
+
+    const metadata = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Meta", sourceUrl: "https://169.254.169.254/latest/meta-data" },
+    });
+    expect(metadata.status).toBe(400);
+    expect(metadata.json.error).toBe("source_url_ssrf_blocked");
+
+    const loopback = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Loop", sourceUrl: "https://127.0.0.1/list.txt" },
+    });
+    expect(loopback.status).toBe(400);
+    expect(loopback.json.error).toBe("source_url_ssrf_blocked");
+
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+
+  it("source URL: redirect to a private target keeps previous entries and records the error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(JSON.stringify({ format: "fluxychat-blocklist/v1", name: "R", entries: ["u1"] }), { status: 200 }),
+      ),
+    );
+    const created = await call("/admin/project-blocklists", {
+      method: "POST",
+      body: { name: "Redir", sourceUrl: "https://example.com/list.json" },
+    });
+    const id = created.json.blocklist.id;
+    expect(created.json.blocklist.entries).toEqual(["u1"]);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        new Response(null, { status: 302, headers: { location: "http://127.0.0.1/secret" } }),
+      ),
+    );
+    const updated = await call(`/admin/project-blocklists/${id}`, {
+      method: "PUT",
+      body: { sourceUrl: "https://example.com/redirect.json" },
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.json.blocklist.entries).toEqual(["u1"]);
+    expect(updated.json.blocklist.sourceUrl).toBe("https://example.com/redirect.json");
+    expect(updated.json.blocklist.lastFetchError).toContain("ssrf_blocked");
+    expect(updated.json.sourceFetch.ok).toBe(false);
+    expect(updated.json.sourceFetch.error).toContain("ssrf_blocked");
   });
 });

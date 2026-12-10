@@ -19,7 +19,11 @@ export class FluxyRoomConnection extends CoreFluxyRoomConnection {
   ) {
     super(client, roomId, {
       ...options,
-      platform: { ...rnPlatform, ...options.platform },
+      platform: {
+        ...rnPlatform,
+        ...options.platform,
+        crypto: { ...rnPlatform.crypto, ...options.platform?.crypto },
+      },
     });
   }
 }

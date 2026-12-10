@@ -186,6 +186,13 @@ export interface FluxyChatAttachment {
   contentType?: string;
   /** AI summary of a text-like file attachment (Wave E, best-effort). */
   aiSummary?: string;
+  /**
+   * Present only on attachments inside a confidential room: `keyWrap`
+   * unwraps the per-file key that decrypts the (ciphertext) blob at `url`.
+   * Name/size/mime then live inside the sealed message plaintext, never in
+   * server-side attachment metadata.
+   */
+  confidential?: { keyWrap: string };
 }
 
 const AUDIO_FILE_SUFFIXES = [".webm", ".m4a", ".mp3", ".wav", ".ogg"];
@@ -3899,6 +3906,22 @@ export class FluxyChatClient {
       sizeBytes: typeof f.size === "number" ? f.size : file.size,
       contentType,
     };
+  }
+
+  /**
+   * Download the raw bytes of an uploaded attachment (`GET /attachments/...`,
+   * JWT required). For confidential-room attachments these bytes are the
+   * ciphertext blob; decryption is the caller's job (see
+   * `ConfidentialRoomClient.decryptAttachmentBytes`).
+   */
+  async downloadFileBytes(url: string): Promise<Uint8Array> {
+    this.requireToken("JWT is required to download attachments");
+    const target = url.startsWith("http") ? url : new URL(url, this.baseUrl).toString();
+    const res = await this.request(target, { headers: this.authHeaders() });
+    if (!res.ok) {
+      throw new Error(`Download failed: ${res.status}`);
+    }
+    return new Uint8Array(await res.arrayBuffer());
   }
 
   /**

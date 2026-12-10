@@ -71,6 +71,7 @@ import {
   evaluateDemoMessage,
   shouldHideDemoMessage,
 } from "@/lib/demo-message-moderation";
+import { searchLoadedMessagesLocally } from "@/lib/confidential-local-search";
 import {
   AgentRoomTemplatePicker,
   type AgentRoomTemplateSelection,
@@ -1821,6 +1822,13 @@ export function FluxyChat({
     try {
       if (tool?.type === "image") {
         if (!fluxyClient) return;
+        if (confidentialClient) {
+          setInputError(
+            "Image generation is not available in confidential rooms: a generated image would be stored unencrypted on the server.",
+          );
+          setRunPending(false);
+          return;
+        }
         if (!text) {
           setInputError("Enter an image description before sending.");
           setRunPending(false);
@@ -2036,7 +2044,30 @@ export function FluxyChat({
       },
     ]);
     try {
-      const attachment = await fluxyClient.uploadFile(trimmedRoomId, file);
+      let attachment: FluxyChatAttachment;
+      if (confidentialClient) {
+        // Confidential room: encrypt before upload so only ciphertext ever
+        // reaches the server. The stored blob gets a generic name/type;
+        // the original name/size/mime travel inside the sealed message.
+        const { fileKey, blob } = await confidentialClient.encryptAttachmentBytes(
+          new Uint8Array(await file.arrayBuffer()),
+        );
+        const uploaded = await fluxyClient.uploadFile(
+          trimmedRoomId,
+          new File([blob], "encrypted-blob", { type: "application/octet-stream" }),
+        );
+        const keyWrap = await confidentialClient.wrapAttachmentKey(fileKey, uploaded.url);
+        attachment = {
+          kind: kindHint,
+          url: uploaded.url,
+          name: file.name,
+          sizeBytes: file.size,
+          contentType: file.type || "application/octet-stream",
+          confidential: { keyWrap },
+        };
+      } else {
+        attachment = await fluxyClient.uploadFile(trimmedRoomId, file);
+      }
       setPendingAttachments((prev) =>
         prev.map((p) => (p.localId === localId ? { ...p, attachment, uploading: false } : p)),
       );
@@ -2046,6 +2077,23 @@ export function FluxyChat({
         prev.map((p) => (p.localId === localId ? { ...p, uploading: false, error: msg } : p)),
       );
     }
+  }
+
+  /** Download + decrypt a confidential attachment blob; returns an object URL for the plaintext. */
+  async function openConfidentialAttachment(attachment: FluxyChatAttachment): Promise<string> {
+    if (!confidentialClient || !attachment.confidential?.keyWrap) {
+      throw new Error("This attachment is not encrypted for this confidential room.");
+    }
+    if (!fluxyClient) throw new Error("Not connected.");
+    const blobBytes = await fluxyClient.downloadFileBytes(attachment.url);
+    const plaintext = await confidentialClient.decryptAttachmentBytes(
+      attachment.confidential.keyWrap,
+      attachment.url,
+      blobBytes,
+    );
+    return URL.createObjectURL(
+      new Blob([plaintext], { type: attachment.contentType || "application/octet-stream" }),
+    );
   }
 
   function removePendingAttachment(idx: number) {
@@ -2125,7 +2173,21 @@ export function FluxyChat({
     return formatTypingCaption(names);
   })();
 
+  // Confidential rooms: the server only holds ciphertext, so its search
+  // snippets come back empty. Filter the already-decrypted loaded messages
+  // locally instead; handleSearch below must never fetch for these rooms.
+  const localSearchResults = useMemo(
+    () =>
+      confidentialMode === true
+        ? searchLoadedMessagesLocally(messages, searchQuery)
+        : null,
+    [confidentialMode, messages, searchQuery],
+  );
+  const displayedSearchResults: typeof searchResults =
+    localSearchResults ?? searchResults;
+
   const handleSearch = useCallback(async (q: string) => {
+    if (confidentialMode === true) return;
     if (!q.trim() || !trimmedRoomId) { setSearchResults([]); return; }
     setSearching(true);
     try {
@@ -2161,7 +2223,7 @@ export function FluxyChat({
       setSearchResults(json.results ?? []);
     } catch { setSearchResults([]); }
     finally { setSearching(false); }
-  }, [trimmedRoomId, adminJwt, searchMode, semanticSearchAvailable]);
+  }, [trimmedRoomId, adminJwt, searchMode, semanticSearchAvailable, confidentialMode]);
 
   // ─── Render ───
 
@@ -2406,7 +2468,15 @@ export function FluxyChat({
               </button>
             )}
           </div>
-          {semanticSearchAvailable ? (
+          {confidentialMode === true ? (
+            <p
+              className="mt-2 text-[10px] text-muted-foreground"
+              data-testid="confidential-local-search-note"
+            >
+              Only loaded messages are searched here.
+            </p>
+          ) : null}
+          {semanticSearchAvailable && confidentialMode !== true ? (
             <div className="mt-2 flex items-center gap-2 text-[10px] text-muted-foreground">
               <label className="inline-flex cursor-pointer items-center gap-1">
                 <input
@@ -2428,13 +2498,13 @@ export function FluxyChat({
               </label>
             </div>
           ) : null}
-          {searching ? (
+          {searching && confidentialMode !== true ? (
             <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="size-3 animate-spin" /> Searching...
             </div>
-          ) : searchResults.length > 0 ? (
+          ) : displayedSearchResults.length > 0 ? (
             <div className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-              {searchResults.map((r) => (
+              {displayedSearchResults.map((r) => (
                 <button
                   key={r.id}
                   type="button"
@@ -2463,7 +2533,11 @@ export function FluxyChat({
               ))}
             </div>
           ) : searchQuery && !searching ? (
-            <div className="mt-2 text-xs text-muted-foreground">No results found.</div>
+            <div className="mt-2 text-xs text-muted-foreground">
+              {confidentialMode === true
+                ? "No results found. Only loaded messages are searched here."
+                : "No results found."}
+            </div>
           ) : null}
         </div>
       ) : null}
@@ -3261,6 +3335,9 @@ export function FluxyChat({
                                             attachment={a}
                                             mediaBaseUrl={WORKER_URL}
                                             authToken={adminJwt.trim() || memberJwt.trim() || null}
+                                            onOpenConfidentialAttachment={
+                                              confidentialClient ? openConfidentialAttachment : undefined
+                                            }
                                           />
                                         ))}
                                       </div>
@@ -4670,17 +4747,113 @@ function ImagePreviewDialog({
   );
 }
 
+/**
+ * Confidential-room attachment: the stored blob is ciphertext, so nothing is
+ * fetched or rendered until the user asks. Opening downloads the blob,
+ * decrypts it with the unwrapped file key and shows/downloads the plaintext
+ * via a local object URL. Failures surface as a clear error — the raw blob
+ * is never presented as the file.
+ */
+function ConfidentialAttachment({
+  attachment,
+  onOpen,
+}: {
+  attachment: FluxyChatAttachment;
+  onOpen?: (attachment: FluxyChatAttachment) => Promise<string>;
+}) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isImage = (attachment.kind as string) === "image";
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  async function handleOpen() {
+    if (previewUrl) {
+      window.open(previewUrl, "_blank", "noopener");
+      return;
+    }
+    if (!onOpen || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const url = await onOpen(attachment);
+      setPreviewUrl(url);
+      if (!isImage) {
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = attachment.name || "download";
+        anchor.click();
+      }
+    } catch (err: unknown) {
+      setError(messageFromUnknown(err, "Could not decrypt this attachment"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Attachment size="sm" orientation="horizontal" state={error ? "error" : "done"} className="mt-2">
+        <AttachmentMedia>
+          <Paperclip aria-hidden />
+        </AttachmentMedia>
+        <AttachmentContent>
+          <AttachmentTitle>
+            <button
+              type="button"
+              onClick={() => void handleOpen()}
+              disabled={!onOpen || busy}
+              className="hover:underline disabled:no-underline"
+            >
+              {busy ? "Decrypting…" : attachment.name}
+            </button>
+          </AttachmentTitle>
+          {error ? (
+            <AttachmentDescription className="text-destructive">{error}</AttachmentDescription>
+          ) : !onOpen ? (
+            <AttachmentDescription>
+              Encrypted attachment — decryption unavailable in this session
+            </AttachmentDescription>
+          ) : attachment.sizeBytes ? (
+            <AttachmentDescription>{formatFileSize(attachment.sizeBytes)}</AttachmentDescription>
+          ) : null}
+        </AttachmentContent>
+      </Attachment>
+      {previewUrl && isImage ? (
+        <img
+          src={previewUrl}
+          alt={attachment.name}
+          className="mt-2 max-h-64 max-w-xs rounded-lg object-cover"
+        />
+      ) : null}
+    </>
+  );
+}
+
 function FluxyAttachment({
   attachment,
   mediaBaseUrl,
   authToken,
+  onOpenConfidentialAttachment,
 }: {
   attachment: FluxyChatAttachment;
   mediaBaseUrl?: string;
   authToken?: string | null;
+  onOpenConfidentialAttachment?: (attachment: FluxyChatAttachment) => Promise<string>;
 }) {
   const kind = attachment.kind as string;
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  if (attachment.confidential?.keyWrap) {
+    return (
+      <ConfidentialAttachment attachment={attachment} onOpen={onOpenConfidentialAttachment} />
+    );
+  }
 
   if (kind === "image") {
     const src = attachment.url;

@@ -6,6 +6,7 @@ import {
   getProjectBlocklist,
   importProjectBlocklist,
   listProjectBlocklists,
+  refreshProjectBlocklist,
   updateProjectBlocklist,
 } from "../lib/project-blocklists.js";
 
@@ -46,6 +47,7 @@ export async function dispatchProjectBlocklistsRoutes(request, url, h) {
       name: body.name,
       entries: body.entries,
       isActive: body.isActive,
+      sourceUrl: body.sourceUrl,
       createdBy: userId,
     });
     if (result.error) return respond(result, h, statusFor(result.error));
@@ -62,6 +64,16 @@ export async function dispatchProjectBlocklistsRoutes(request, url, h) {
     return respond(buildBlocklistExport(blocklist), h);
   }
 
+  const refreshMatch = path.match(/^\/admin\/project-blocklists\/([^/]+)\/refresh$/);
+  if (request.method === "POST" && refreshMatch) {
+    const result = await refreshProjectBlocklist(env, {
+      projectId,
+      id: decodeURIComponent(refreshMatch[1]),
+    });
+    if (result.error) return respond(result, h, statusFor(result.error));
+    return respond(result, h);
+  }
+
   const itemMatch = path.match(/^\/admin\/project-blocklists\/([^/]+)$/);
   if (itemMatch && request.method === "PUT") {
     const body = await request.json().catch(() => ({}));
@@ -71,6 +83,7 @@ export async function dispatchProjectBlocklistsRoutes(request, url, h) {
       name: body.name,
       entries: body.entries,
       isActive: body.isActive,
+      sourceUrl: body.sourceUrl,
     });
     if (result.error) return respond(result, h, statusFor(result.error));
     return respond(result, h);

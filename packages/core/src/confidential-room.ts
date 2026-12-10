@@ -2,12 +2,18 @@ import {
   ConfidentialCryptoError,
   base64UrlDecode,
   base64UrlEncode,
+  decryptFileBytes,
+  encryptFileBytes,
+  fileKeyWrapEpoch,
   fingerprintForSpki,
+  generateFileKey,
   generateIdentityFromSeed,
   generateRoomSecret,
   openMessage,
   sealMessage,
+  unwrapFileKey,
   unwrapRoomSecret,
+  wrapFileKeyWithRoomSecret,
   wrapRoomSecret,
   type ConfidentialCryptoOptions,
   type ConfidentialIdentity,
@@ -315,6 +321,79 @@ export function isConfidentialMessageEnvelope(content: string | null | undefined
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Encrypted attachments: the sealed message plaintext is a JSON payload
+// `{text, attachments}` where each ref carries the storage locator (`fileId`,
+// the uploaded blob URL), the original name/size/mime and `keyWrap` (the
+// per-file key wrapped under the room secret). Name/size/mime never leave
+// the envelope: the server only stores the ciphertext blob and the sealed
+// message.
+// ---------------------------------------------------------------------------
+
+export interface ConfidentialAttachmentRef {
+  fileId: string;
+  name: string;
+  size: number;
+  mime: string;
+  keyWrap: string;
+}
+
+export interface ConfidentialMessagePayload {
+  text: string;
+  attachments: ConfidentialAttachmentRef[];
+}
+
+/** Serialize the plaintext of a confidential message carrying attachments. */
+export function buildConfidentialMessagePayload(
+  text: string,
+  attachments: ConfidentialAttachmentRef[],
+): string {
+  return JSON.stringify({ text, attachments });
+}
+
+/**
+ * Parse a decrypted confidential plaintext as an attachment payload. Returns
+ * `null` for ordinary text (including JSON that is not a well-formed payload
+ * with at least one fully-shaped attachment ref).
+ */
+export function parseConfidentialMessagePayload(
+  plaintext: string,
+): ConfidentialMessagePayload | null {
+  if (typeof plaintext !== "string" || !plaintext.startsWith("{")) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(plaintext);
+  } catch {
+    return null;
+  }
+  if (typeof raw !== "object" || raw === null) return null;
+  const record = raw as Record<string, unknown>;
+  if (typeof record.text !== "string") return null;
+  if (!Array.isArray(record.attachments) || record.attachments.length === 0) return null;
+  const attachments: ConfidentialAttachmentRef[] = [];
+  for (const item of record.attachments) {
+    if (typeof item !== "object" || item === null) return null;
+    const ref = item as Record<string, unknown>;
+    if (
+      typeof ref.fileId !== "string" || ref.fileId.length === 0 ||
+      typeof ref.name !== "string" || ref.name.length === 0 ||
+      typeof ref.size !== "number" || !Number.isFinite(ref.size) || ref.size < 0 ||
+      typeof ref.mime !== "string" || ref.mime.length === 0 ||
+      typeof ref.keyWrap !== "string" || ref.keyWrap.length === 0
+    ) {
+      return null;
+    }
+    attachments.push({
+      fileId: ref.fileId,
+      name: ref.name,
+      size: ref.size,
+      mime: ref.mime,
+      keyWrap: ref.keyWrap,
+    });
+  }
+  return { text: record.text, attachments };
 }
 
 export class ConfidentialRoomClient {
@@ -724,6 +803,68 @@ export class ConfidentialRoomClient {
   /** Seal a plaintext into the JSON string stored/sent as message content. */
   async sealContent(plaintext: string, clientMessageId: string): Promise<string> {
     return JSON.stringify(await this.seal(plaintext, clientMessageId));
+  }
+
+  /**
+   * Encrypt attachment bytes under a fresh per-file key. The caller uploads
+   * `blob` through the existing upload endpoint, then wraps `fileKey` for
+   * the returned storage locator with {@link wrapAttachmentKey}.
+   */
+  async encryptAttachmentBytes(
+    bytes: Uint8Array,
+  ): Promise<{ fileKey: Uint8Array; blob: Uint8Array<ArrayBuffer> }> {
+    const fileKey = generateFileKey(this.cryptoOpts());
+    const blob = await encryptFileBytes(fileKey, bytes, this.cryptoOpts());
+    return { fileKey, blob };
+  }
+
+  /** Wrap a per-file key for `fileId` (storage locator) under the current epoch secret. */
+  async wrapAttachmentKey(fileKey: Uint8Array, fileId: string): Promise<string> {
+    const { epoch, secret } = this.currentSecret();
+    return wrapFileKeyWithRoomSecret(secret, fileKey, {
+      roomId: this.roomId,
+      epoch,
+      fileId,
+    }, this.cryptoOpts());
+  }
+
+  /**
+   * Unwrap a per-file key. The epoch comes from the wrap itself; a missing
+   * epoch secret triggers one `joinExisting` refresh (catch-up), then fails
+   * closed with `no_room_secret`.
+   */
+  async unwrapAttachmentKey(keyWrap: string, fileId: string): Promise<Uint8Array> {
+    const epoch = fileKeyWrapEpoch(keyWrap, this.cryptoOpts());
+    let secret = this.secrets.get(epoch);
+    if (!secret) {
+      try {
+        await this.joinExisting();
+      } catch {
+        /* fall through to the typed failure below */
+      }
+      secret = this.secrets.get(epoch);
+    }
+    if (!secret) {
+      roomFail(
+        "no_room_secret",
+        `This device holds no secret for confidential epoch ${epoch}; the attachment cannot be opened here.`,
+      );
+    }
+    return unwrapFileKey(secret!, keyWrap, {
+      roomId: this.roomId,
+      epoch,
+      fileId,
+    }, this.cryptoOpts());
+  }
+
+  /** Unwrap `keyWrap` for `fileId` and decrypt an uploaded blob under it. */
+  async decryptAttachmentBytes(
+    keyWrap: string,
+    fileId: string,
+    blob: Uint8Array,
+  ): Promise<Uint8Array<ArrayBuffer>> {
+    const fileKey = await this.unwrapAttachmentKey(keyWrap, fileId);
+    return decryptFileBytes(fileKey, blob, this.cryptoOpts());
   }
 
   /**

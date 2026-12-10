@@ -2,11 +2,16 @@ import { describe, expect, it, vi } from "vitest";
 import {
   SCHEDULED_CRON_DIGEST,
   SCHEDULED_CRON_RETENTION,
+  SCHEDULED_CRON_WEBHOOK_FLUSH,
   runScheduledCronJob,
 } from "./scheduled-runners.js";
 
 vi.mock("./daily-digest.js", () => ({
   runDailyDigest: vi.fn(async () => ({ ok: true })),
+}));
+
+vi.mock("./project-blocklists.js", () => ({
+  refreshDueProjectBlocklists: vi.fn(async () => ({ attempted: 0, updated: 0, failed: 0, errors: [] })),
 }));
 
 describe("scheduled-runners", () => {
@@ -65,5 +70,35 @@ describe("scheduled-runners", () => {
     const snapshotAgeMs = Date.now() - Date.parse(snapshots.params[0]);
     expect(snapshotAgeMs).toBeGreaterThanOrEqual(90 * 86400000 - 1000);
     expect(snapshotAgeMs).toBeLessThan(90 * 86400000 + 60000);
+  });
+
+  it("runs the due blocklist subscription refresh from the */5 cron", async () => {
+    const { refreshDueProjectBlocklists } = await import("./project-blocklists.js");
+    refreshDueProjectBlocklists.mockClear();
+    const env = {
+      DB: {
+        prepare() {
+          return {
+            bind() {
+              return this;
+            },
+            async run() {
+              return { meta: { changes: 0 } };
+            },
+            async all() {
+              return { results: [] };
+            },
+            async first() {
+              return null;
+            },
+          };
+        },
+      },
+    };
+
+    const result = await runScheduledCronJob(env, SCHEDULED_CRON_WEBHOOK_FLUSH);
+    expect(result.job).toBe("webhook_flush");
+    expect(refreshDueProjectBlocklists).toHaveBeenCalledTimes(1);
+    expect(refreshDueProjectBlocklists).toHaveBeenCalledWith(env);
   });
 });

@@ -3,13 +3,19 @@ import {
   ConfidentialCryptoError,
   base64UrlDecode,
   base64UrlEncode,
+  decryptFileBytes,
+  encryptFileBytes,
+  fileKeyWrapEpoch,
+  generateFileKey,
   generateIdentityFromSeed,
   generateRoomSecret,
   openMessage,
   exportSeedBackupCode,
   importSeedBackupCode,
   sealMessage,
+  unwrapFileKey,
   unwrapRoomSecret,
+  wrapFileKeyWithRoomSecret,
   wrapRoomSecret,
   type ConfidentialIdentity,
   type ConfidentialMessageEnvelope,
@@ -316,5 +322,82 @@ describe("generateRoomSecret", () => {
     expect(a).toHaveLength(32);
     expect(b).toHaveLength(32);
     expect(base64UrlEncode(a)).not.toBe(base64UrlEncode(b));
+  });
+});
+
+describe("encrypted file attachments", () => {
+  const FILE_CTX = { roomId: ROOM.roomId, epoch: ROOM.epoch, fileId: "https://worker.example/attachments/p1/u1/blob.bin" };
+  const plaintext = new TextEncoder().encode("secret file bytes 🔐\nsecond line");
+
+  it("encrypts/decrypts file bytes (blob = iv||ciphertext||tag, no plaintext inside)", async () => {
+    const fileKey = generateFileKey();
+    expect(fileKey).toHaveLength(32);
+    const blob = await encryptFileBytes(fileKey, plaintext);
+    expect(blob.byteLength).toBe(plaintext.byteLength + 12 + 16);
+    // The blob is opaque: plaintext bytes never appear verbatim.
+    const blobText = new TextDecoder().decode(blob);
+    expect(blobText).not.toContain("secret file bytes");
+    const opened = await decryptFileBytes(fileKey, blob);
+    expect(opened).toEqual(plaintext);
+    // Fresh IV per encryption of the same plaintext.
+    const again = await encryptFileBytes(fileKey, plaintext);
+    expect(again.subarray(0, 12)).not.toEqual(blob.subarray(0, 12));
+  });
+
+  it("wraps/unwraps the file key under the room secret, bound to room+epoch+fileId", async () => {
+    const fileKey = generateFileKey();
+    const keyWrap = await wrapFileKeyWithRoomSecret(roomSecret, fileKey, FILE_CTX);
+    expect(fileKeyWrapEpoch(keyWrap)).toBe(ROOM.epoch);
+    const unwrapped = await unwrapFileKey(roomSecret, keyWrap, FILE_CTX);
+    expect(unwrapped).toEqual(fileKey);
+    // AAD binding: wrong fileId or room fails; wrong epoch is explicit.
+    await expectCode(
+      unwrapFileKey(roomSecret, keyWrap, { ...FILE_CTX, fileId: "other-file" }),
+      "decrypt_failed",
+    );
+    await expectCode(
+      unwrapFileKey(roomSecret, keyWrap, { ...FILE_CTX, roomId: "other-room" }),
+      "decrypt_failed",
+    );
+    await expectCode(
+      unwrapFileKey(roomSecret, keyWrap, { ...FILE_CTX, epoch: ROOM.epoch + 1 }),
+      "epoch_mismatch",
+    );
+    // Wrong room secret (valid wrap, outsider secret) fails closed.
+    await expectCode(unwrapFileKey(generateRoomSecret(), keyWrap, FILE_CTX), "decrypt_failed");
+  });
+
+  it("rejects tampered keyWrap ciphertext and tampered file blobs", async () => {
+    const fileKey = generateFileKey();
+    const keyWrap = await wrapFileKeyWithRoomSecret(roomSecret, fileKey, FILE_CTX);
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(keyWrap))) as {
+      v: number;
+      epoch: number;
+      iv: string;
+      c: string;
+    };
+    const tamperedWrap = base64UrlEncode(
+      new TextEncoder().encode(JSON.stringify({ ...payload, c: flipFirstChar(payload.c) })),
+    );
+    await expectCode(unwrapFileKey(roomSecret, tamperedWrap, FILE_CTX), "decrypt_failed");
+    await expectCode(unwrapFileKey(roomSecret, "not-a-wrap", FILE_CTX), "invalid_envelope");
+
+    const blob = await encryptFileBytes(fileKey, plaintext);
+    const tamperedBlob = Uint8Array.from(blob);
+    tamperedBlob[tamperedBlob.length - 1] ^= 0xff;
+    await expectCode(decryptFileBytes(fileKey, tamperedBlob), "decrypt_failed");
+    await expectCode(decryptFileBytes(fileKey, blob.subarray(0, 20)), "decrypt_failed");
+    await expectCode(
+      decryptFileBytes(generateFileKey(), blob),
+      "decrypt_failed",
+    );
+  });
+
+  it("enforces 32-byte file keys", async () => {
+    await expectCode(encryptFileBytes(new Uint8Array(16), plaintext), "invalid_key");
+    await expectCode(
+      wrapFileKeyWithRoomSecret(roomSecret, new Uint8Array(16), FILE_CTX),
+      "invalid_key",
+    );
   });
 });

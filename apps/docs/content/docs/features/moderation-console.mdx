@@ -45,7 +45,7 @@ Moderation routes are under `/admin/moderation/*` and room-scoped moderation act
 
 ## Project blocklists
 
-Project admins can curate named, shareable blocklists of user IDs from the Moderation page in the dashboard. A blocklist is a human decision: membership changes only when an admin creates, imports, edits, or deletes a list. There is no automatic moderation claim and no automatic unban.
+Project admins can curate named, shareable blocklists of user IDs from the Moderation page in the dashboard. A blocklist is a human decision: membership changes only when an admin creates, imports, edits, or deletes a list, refreshes it manually, or a source URL the admin subscribed to is refreshed. There is no automatic moderation claim and no automatic unban.
 
 While a list is **active**, a listed user cannot join the project's rooms (the WebSocket join is refused) and cannot send messages or start streams there (rejected with the same typed ban state used for room bans). What a blocklist does not do:
 
@@ -73,21 +73,35 @@ Import accepts exactly this format and validates it strictly: the format string 
 | Route | Purpose |
 |-------|---------|
 | `GET /admin/project-blocklists` | List the project's blocklists |
-| `POST /admin/project-blocklists` | Create a list (`name`, `entries`) |
-| `PUT /admin/project-blocklists/:id` | Update name, entries, or active state |
+| `POST /admin/project-blocklists` | Create a list (`name`, `entries`, optional `sourceUrl`) |
+| `PUT /admin/project-blocklists/:id` | Update name, entries, active state, or `sourceUrl` |
 | `DELETE /admin/project-blocklists/:id` | Delete a list |
 | `GET /admin/project-blocklists/:id/export` | Download the list as `fluxychat-blocklist/v1` JSON |
 | `POST /admin/project-blocklists/import` | Import a `fluxychat-blocklist/v1` document |
+| `POST /admin/project-blocklists/:id/refresh` | Refetch the list's subscribed `sourceUrl` now |
 
-All routes require an admin JWT and are scoped to the caller's project.
+All routes require an admin JWT and are scoped to the caller's project. Create and update responses include a `sourceFetch` outcome when a fetch was attempted, so an admin sees whether the first fetch succeeded instead of an opaque error.
 
 ### Appeals and removal
 
 Removal from a list is manual: a project admin edits the entries or deletes the list. There is no auto-unban and no AI-driven removal. A blocked user who believes the listing is wrong should contact the project admins through the project's usual support channel and ask for a human review.
 
-### Not supported yet
+### URL subscriptions
 
-URL subscriptions are not supported in this version. Import and export are manual file transfers only, because fetching a remote URL on a schedule is a separate SSRF surface that needs its own review.
+A list can subscribe to a shared source URL instead of being updated by hand. Set `sourceUrl` when creating the list, or when editing it in the dashboard (clearing the field unsubscribes). Manual entries and URL subscriptions can coexist: a successful fetch replaces the entries, while a failed fetch leaves the entries in place.
+
+Accepted source formats, and nothing else:
+
+- A `fluxychat-blocklist/v1` JSON document, validated exactly like an import (the remote name is ignored; duplicates are removed; at most 5000 entries).
+- A plain text list with one user ID per line. Blank lines and lines starting with `#` are ignored.
+
+An empty body, any other format, an invalid user ID, or more than 5000 entries is rejected without touching the stored entries.
+
+Refresh behaviour:
+
+- Fetching happens immediately when a list is created with a `sourceUrl` or its URL changes, on demand with the Refresh now button (`POST /admin/project-blocklists/:id/refresh`), and on a schedule: the worker's five minute scheduled tick picks up subscribed lists whose last fetch attempt is at least 1 hour old, oldest first, up to 10 lists per tick. Each list is therefore checked about once an hour, and a manual edit between fetches is overwritten by the next successful fetch.
+- URLs must be HTTPS. Plain HTTP is accepted only for a loopback host in a development or test environment. Every fetch goes through the worker SSRF guard: private and loopback targets are blocked, redirects are re-validated hop by hop, and subscription hosts are subject to the same operator allowlist (`ALLOWED_SSRF_HOSTS`) as other tenant supplied URLs. Credentials embedded in the URL are rejected. Each request times out after 5 seconds and bodies are capped at 256KB.
+- If the URL is down, returns an error, or serves an invalid document, the last good list stays active and unchanged. The failed attempt time and a truncated error are stored on the list (`lastFetchedAt` and `lastFetchError` in the dashboard and API) and the next attempt happens at the next hourly slot. Nothing is silently dropped: a subscription only ever replaces a list with a newer valid document.
 
 ## Related
 

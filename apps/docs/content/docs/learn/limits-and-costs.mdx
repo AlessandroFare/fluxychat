@@ -34,6 +34,26 @@ Cloudflare publishes a maximum size of 10 GB per SQLite-backed Durable Object an
 - [D1 limits](https://developers.cloudflare.com/d1/platform/limits/)
 - [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/)
 
+## Self-hosted workerd (experimental)
+
+Cloudflare announced self-hosted clustering on 2026-12-03: several `workerd` instances can share one object-storage bucket, each Durable Object runs on one leader instance, and any instance forwards requests to it. It is explicitly experimental — every instance needs `--experimental`. See Cloudflare's [announcement](https://developers.cloudflare.com/changelog/post/2026-12-03-workerd-self-hosted-durable-objects/) and the [workerd cluster guide](https://workerd.dev/docs/cluster/).
+
+What was verified locally on 2026-12-10, with `workerd` 1.20261209.1 (the binary bundled with this repo's Wrangler, 1.20261012.1, predates clustering and has no `--cluster-addr`):
+
+- `node apps/worker/scripts/workerd-smoke.mjs` boots the existing Worker under a direct `workerd` binary (not `wrangler dev`, not Miniflare), with SQLite Durable Object storage on a local `--data-dir`, and completes one room cycle: `GET /health` ok, `POST /dev/provision`, `POST /auth/token`, `POST /rooms`, WebSocket send over `/ws/room/:id` echoed live, disconnect, reconnect with `replay=connect` returning the message, and the message present in `GET /api/messages`.
+- `workerd` reads `wrangler.json`/`wrangler.jsonc`, never `wrangler.toml`. In the tested version, `ai` and `browser` configuration fields are startup errors (`unknown field ai`), while `routes` and `observability` are ignored with a warning.
+- `workerd` applies no D1 migrations. The smoke harness therefore applies `apps/worker/db/*.sql` directly to the local D1 SQLite file before the second boot (276 files applied, 461 tables in the test run); without that step `/dev/provision` fails with `no such table: projects`.
+- Workers AI and Browser Rendering bindings are not available in self-hosted `workerd` (vendor compatibility list), so features that need them stay unavailable in this mode.
+
+What was **not** verified: a real multi-machine cluster. The cluster store must be an `s3://`, `gs://`, or `az://` bucket with conditional writes plus credentials (`AWS_*` for S3/R2); a local directory is rejected by `workerd` itself ("expected s3://bucket[/prefix], gs://bucket[/prefix] or az://container[/prefix]"). This machine had no S3 endpoint or bucket credentials and no local S3 server, so cluster boot stops at loading deployments from the bucket. Leader movement, cross-instance forwarding, and behaviour during an instance failure are therefore unverified here. Do not read the local smoke result as "works in a cluster". Pass `--cluster-bucket s3://bucket/prefix` with real `AWS_*` credentials to attempt a cluster boot with the same script (exit code 3, with the exact `workerd` error, when the bucket cannot be loaded).
+
+Vendor caveats that apply regardless of this test:
+
+- A cluster runs a single application whose code you trust. `workerd` is not a hardened sandbox (vendor security docs).
+- Cluster traffic is not encrypted; instances must sit on a private network, and the bucket credentials plus the cluster key (at least 32 bytes, same on every instance) effectively control the cluster.
+- Vendor docs state that KV and Queues do not join a cluster yet: a cluster configuration must omit `kv_namespaces` (and queues), so rate limiting that relies on KV needs its fallback or a Durable Object limiter in that mode.
+- A WebSocket cannot move to a new leader: when an instance stops and hands its objects over, sockets close and clients must reconnect (which is what the room replay path above is for).
+
 ## What drives cost
 
 Durable Objects pricing used by the in-product room cost ledger (`room-cost-ledger.js`, sourced from the Cloudflare pricing page, Aug 2026): $0.15 per million requests after the first 1 million included per month, and $12.50 per million GB-s of duration with each object metered at 128 MB, after 400000 GB-s included per month. Inbound WebSocket frames bill at a 20-to-1 ratio (20 frames count as 1 request). D1 bills rows read, rows written, and storage: current rates live on the D1 pricing page linked above.
