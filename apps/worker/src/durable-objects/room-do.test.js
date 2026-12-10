@@ -873,6 +873,86 @@ describe("RoomDurableObject message handlers", () => {
     expect(storage.has("lastCacheEvent")).toBe(true);
   });
 
+  it("records last-known agent status from broadcast frames and persists it", async () => {
+    const storage = new Map();
+    const { roomDo } = createRoomDo();
+    roomDo.state = {
+      storage: {
+        put: async (k, v) => storage.set(k, v),
+        get: async (k) => storage.get(k),
+        delete: async (k) => storage.delete(k),
+      },
+    };
+
+    await roomDo.broadcast({
+      type: "tool_call",
+      roomId,
+      runId: "run_1",
+      agentId: "bot_1",
+      toolCallId: "call_1",
+      name: "search_docs",
+    });
+    await roomDo.broadcast({
+      type: "approval_requested",
+      roomId,
+      runId: "run_1",
+      agentId: "bot_1",
+      approvalRequestId: "appr_1",
+      toolCallId: "call_2",
+      toolName: "refund_order",
+    });
+    expect(roomDo.getAgentStatusesSnapshot().bot_1).toMatchObject({
+      status: "waiting_approval",
+      runId: "run_1",
+      currentTool: "refund_order",
+    });
+
+    await roomDo.persistAgentStatusesToStorage();
+    const stored = storage.get("_agent_statuses");
+    expect(stored.bot_1).toMatchObject({ status: "waiting_approval", runId: "run_1" });
+    expect(typeof stored.bot_1.updatedAt).toBe("number");
+    expect(typeof stored.bot_1.since).toBe("number");
+
+    // A failed run clears run identity; the following typing stop keeps `error`.
+    await roomDo.broadcast({
+      type: "agentRun",
+      roomId,
+      agentId: "bot_1",
+      run: { id: "run_1", status: "failed", agentId: "bot_1" },
+    });
+    await roomDo.broadcast({ type: "agentTyping", agentId: "bot_1", isTyping: false });
+    const afterFail = roomDo.getAgentStatusesSnapshot().bot_1;
+    expect(afterFail.status).toBe("error");
+    expect(afterFail.runId).toBeUndefined();
+  });
+
+  it("hydrates agent statuses from storage and drops invalid entries", async () => {
+    const storage = new Map([
+      [
+        "_agent_statuses",
+        {
+          bot_1: { status: "idle", since: 1000, updatedAt: 1000 },
+          bot_2: { status: "bogus", since: 1000, updatedAt: 1000 },
+          bot_3: "nope",
+        },
+      ],
+    ]);
+    const { roomDo } = createRoomDo();
+    roomDo.state = {
+      storage: {
+        put: async (k, v) => storage.set(k, v),
+        get: async (k) => storage.get(k),
+        delete: async (k) => storage.delete(k),
+      },
+    };
+
+    await roomDo.loadEphemeralFromStorage();
+
+    expect(roomDo.getAgentStatusesSnapshot()).toEqual({
+      bot_1: { status: "idle", since: 1000, updatedAt: 1000 },
+    });
+  });
+
   it("consumeWsRateLimit blocks after limit within window", () => {
     const { roomDo } = createRoomDo();
     const key = "ws-msg:test";

@@ -330,7 +330,8 @@ export default function PrivacyPage() {
             <li><strong>Session storage:</strong> JWT for Worker calls (cleared when you close the tab)</li>
             <li><strong>Local storage:</strong> cookie consent choice on marketing pages</li>
             <li><strong>Clerk (if enabled):</strong> session cookies for dashboard sign-in; see Clerk&apos;s policy</li>
-            <li><strong>No ad tracking:</strong> we do not run analytics or ad pixels in this app</li>
+            <li><strong>No ad tracking:</strong> we do not run ad pixels or third-party analytics in this app</li>
+            <li><strong>Demo playground metrics only:</strong> on the public /demo page, first-party counters record ids and buckets only (mission completed, time-to-first-decision bucket, replay restored count and duration, snippet copied, CTA clicks, scenario selected). No message content and no user identifier beyond the guest session already issued to your browser are sent, the Worker endpoint discards payloads without storing them, and the same counters are kept in your browser local storage</li>
           </ul>
           {consentGiven && (
             <Banner variant="success">

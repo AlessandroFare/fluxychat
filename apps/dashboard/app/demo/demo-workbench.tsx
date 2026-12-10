@@ -13,7 +13,9 @@ import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { DemoMissionProvider, useDemoMissions } from "./mission-engine";
 import { MissionPanel } from "./mission-panel";
 import { DemoEventInspector } from "./demo-event-inspector";
-import type { MissionId } from "./missions";
+import { ScenarioRail } from "./scenario-rail";
+import { SessionCountdown } from "./session-countdown";
+import type { MissionId, ScenarioId } from "./missions";
 
 const NPX = "npx @fluxy-chat/create-fluxy-chat@latest my-bot";
 const REPO = "https://github.com/AlessandroFare/fluxychat";
@@ -28,6 +30,13 @@ interface DemoWorkbenchProps {
   token: string;
   workerUrl?: string;
   expiresInSec?: number;
+  /** Absolute session expiry (ms). Resolved by the page from the worker
+   * `expiresAt` when present, else mint time plus `expiresIn`. */
+  expiresAtMs?: number | null;
+  /** Re-mint the guest session with the same deviceId. Progress persists. */
+  onExtendSession?: () => void;
+  scenarioId?: ScenarioId;
+  onScenarioChange?: (scenarioId: ScenarioId) => void;
   readOnly?: boolean;
   initialMissionId?: MissionId | null;
   children: ReactNode;
@@ -39,6 +48,7 @@ export function DemoWorkbench(props: DemoWorkbenchProps) {
       roomId={props.roomId}
       readOnly={props.readOnly ?? false}
       initialMissionId={props.initialMissionId ?? null}
+      workerUrl={props.workerUrl}
     >
       <DemoWorkbenchInner {...props} />
     </DemoMissionProvider>
@@ -51,6 +61,10 @@ function DemoWorkbenchInner({
   token,
   workerUrl,
   expiresInSec,
+  expiresAtMs = null,
+  onExtendSession,
+  scenarioId,
+  onScenarioChange,
   readOnly = false,
   initialMissionId = null,
   children,
@@ -86,24 +100,47 @@ function Chat() {
 
   function copyNpx() {
     void navigator.clipboard.writeText(NPX);
+    missions?.trackCta("npx");
     setCopiedNpx(true);
     setTimeout(() => setCopiedNpx(false), 2000);
   }
 
+  function scrollToDemoSection(id: string) {
+    document.getElementById(id)?.scrollIntoView?.({ block: "start" });
+  }
+
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">
-        Guest playground. Rate-limited. Session expires after{" "}
-        {Math.max(1, Math.round((expiresInSec ?? 3600) / 60))} minutes. Simulated elements are
-        labeled SCENE; everything else on this page talks to the live room.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          Guest playground. Rate-limited. Simulated elements are labeled SCENE; everything else
+          on this page talks to the live room.
+          {expiresAtMs == null ? (
+            <>
+              {" "}
+              Session expires after {Math.max(1, Math.round((expiresInSec ?? 3600) / 60))} minutes;
+              reload for a new one.
+            </>
+          ) : null}
+        </p>
+        <SessionCountdown expiresAtMs={expiresAtMs} onExtend={onExtendSession} />
+      </div>
+
+      {scenarioId && onScenarioChange ? (
+        <ScenarioRail scenarioId={scenarioId} onSelect={onScenarioChange} />
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)_19rem]">
         <div className="order-2 min-w-0 lg:order-1">
-          <MissionPanel roomId={roomId} />
+          <MissionPanel roomId={roomId} scenarioId={scenarioId ?? null} />
         </div>
-        <div className="order-1 min-w-0 lg:order-2">{children}</div>
-        <aside className="order-3 self-start space-y-3 rounded-xl border border-border p-3">
+        <div id="demo-room-panel" className="order-1 min-w-0 scroll-mt-28 lg:order-2">
+          {children}
+        </div>
+        <aside
+          id="demo-inspector-panel"
+          className="order-3 scroll-mt-28 self-start space-y-3 rounded-xl border border-border p-3"
+        >
           <div className="flex gap-1 text-xs" role="tablist" aria-label="Playground panels">
             {(
               [
@@ -117,7 +154,7 @@ function Chat() {
                 type="button"
                 role="tab"
                 aria-selected={tab === id}
-                className={`rounded-md px-2 py-1 ${tab === id ? "bg-muted font-medium" : "text-muted-foreground"}`}
+                className={`min-h-11 rounded-md px-3 py-1 lg:min-h-0 ${tab === id ? "bg-muted font-medium" : "text-muted-foreground"}`}
                 onClick={() => setTab(id)}
               >
                 {label}
@@ -169,23 +206,69 @@ function Chat() {
         </aside>
       </div>
 
+      {/* Mobile section nav: static below the stack (never fixed/sticky), so
+          it can never cover the composer. Buttons are at least 44px tall. */}
+      <nav aria-label="Playground sections" className="flex border-t border-border lg:hidden">
+        <button
+          type="button"
+          className="min-h-11 min-w-11 flex-1 px-2 text-xs font-medium text-foreground"
+          onClick={() => scrollToDemoSection("demo-room-panel")}
+        >
+          Room
+        </button>
+        <button
+          type="button"
+          className="min-h-11 min-w-11 flex-1 px-2 text-xs text-muted-foreground"
+          onClick={() => scrollToDemoSection("demo-missions-panel")}
+        >
+          Missions
+        </button>
+        <button
+          type="button"
+          className="min-h-11 min-w-11 flex-1 px-2 text-xs text-muted-foreground"
+          onClick={() => {
+            setTab("events");
+            scrollToDemoSection("demo-inspector-panel");
+          }}
+        >
+          Events
+        </button>
+        <button
+          type="button"
+          className="min-h-11 min-w-11 flex-1 px-2 text-xs text-muted-foreground"
+          onClick={() => {
+            setTab("code");
+            scrollToDemoSection("demo-inspector-panel");
+          }}
+        >
+          Code
+        </button>
+      </nav>
+
       <div className="flex flex-wrap gap-2 text-sm">
         <button
           type="button"
-          className="rounded-lg border border-border px-3 py-2"
+          className="min-h-11 rounded-lg border border-border px-3 py-2 lg:min-h-0"
           onClick={copyNpx}
         >
           {copiedNpx ? "Copied" : "Copy npx"}
         </button>
         <a
           href={DEPLOY}
-          className="rounded-lg border border-border px-3 py-2"
+          className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 lg:min-h-0"
           target="_blank"
           rel="noreferrer"
+          onClick={() => missions?.trackCta("deploy")}
         >
           Deploy to Cloudflare
         </a>
-        <a href={REPO} className="rounded-lg border border-border px-3 py-2" target="_blank" rel="noreferrer">
+        <a
+          href={REPO}
+          className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 py-2 lg:min-h-0"
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => missions?.trackCta("fork")}
+        >
           Fork on GitHub
         </a>
       </div>

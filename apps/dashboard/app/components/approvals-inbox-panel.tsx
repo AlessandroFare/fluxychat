@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Inbox, Loader2, X } from "lucide-react";
+import { Check, Download, Inbox, Loader2, X } from "lucide-react";
 import Link from "next/link";
 import { Button, Section } from "./ui";
 import { Badge } from "~/components/ui/badge";
 import {
+  fetchHitlDecisionsExport,
   fetchPendingApprovalsForMe,
   fetchHitlEvidence,
   fetchHitlMetrics,
@@ -14,13 +15,16 @@ import {
   type HitlApprovalRequest,
 } from "@/lib/hitl-approval-client";
 import { routeHitlRisk } from "@/lib/hitl-risk-route";
+import { downloadBlob } from "@/lib/download-blob";
 import { messageFromUnknown } from "@/lib/error-message";
 
 interface ApprovalsInboxPanelProps {
   memberJwt: string;
+  /** Owner or admin token for the decisions export; falls back to memberJwt. */
+  adminJwt?: string;
 }
 
-export function ApprovalsInboxPanel({ memberJwt }: ApprovalsInboxPanelProps) {
+export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanelProps) {
   const [pending, setPending] = useState<HitlApprovalRequest[]>([]);
   const [metrics, setMetrics] = useState<{
     pending: number;
@@ -32,6 +36,12 @@ export function ApprovalsInboxPanel({ memberJwt }: ApprovalsInboxPanelProps) {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
+  const [exportStatus, setExportStatus] = useState("");
+  const [exportFormat, setExportFormat] = useState<"json" | "csv">("json");
+  const [exportStart, setExportStart] = useState("");
+  const [exportEnd, setExportEnd] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!memberJwt.trim()) return;
@@ -94,6 +104,36 @@ export function ApprovalsInboxPanel({ memberJwt }: ApprovalsInboxPanelProps) {
     }
   }
 
+  async function exportDecisions() {
+    const token = (adminJwt?.trim() || memberJwt).trim();
+    if (!token) return;
+    setExporting(true);
+    setError(null);
+    setExportNotice(null);
+    try {
+      const blob = await fetchHitlDecisionsExport(token, {
+        format: exportFormat,
+        status: exportStatus || undefined,
+        startTime: exportStart ? `${exportStart}T00:00:00.000Z` : undefined,
+        endTime: exportEnd ? `${exportEnd}T23:59:59.999Z` : undefined,
+      });
+      downloadBlob(blob, `hitl-decisions-${new Date().toISOString().slice(0, 10)}.${exportFormat}`);
+      setExportNotice("Decisions export downloaded.");
+    } catch (err) {
+      setError(
+        messageFromUnknown(
+          err,
+          "Decisions export failed (owner or admin token required).",
+        ),
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const exportControlClass =
+    "rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground";
+
   return (
     <Section
       title="Approvals inbox"
@@ -114,6 +154,65 @@ export function ApprovalsInboxPanel({ memberJwt }: ApprovalsInboxPanelProps) {
           </span>
         ) : null}
       </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <select
+          aria-label="Decision status"
+          className={exportControlClass}
+          value={exportStatus}
+          onChange={(e) => setExportStatus(e.target.value)}
+        >
+          <option value="">Any status</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+          <option value="expired">Expired</option>
+          <option value="pending">Pending</option>
+          <option value="cancelled">Cancelled</option>
+        </select>
+        <input
+          aria-label="Export from date"
+          type="date"
+          className={exportControlClass}
+          value={exportStart}
+          onChange={(e) => setExportStart(e.target.value)}
+        />
+        <input
+          aria-label="Export to date"
+          type="date"
+          className={exportControlClass}
+          value={exportEnd}
+          onChange={(e) => setExportEnd(e.target.value)}
+        />
+        <select
+          aria-label="Export format"
+          className={exportControlClass}
+          value={exportFormat}
+          onChange={(e) => setExportFormat(e.target.value === "csv" ? "csv" : "json")}
+        >
+          <option value="json">JSON</option>
+          <option value="csv">CSV</option>
+        </select>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={exporting || !(adminJwt?.trim() || memberJwt.trim())}
+          onClick={() => void exportDecisions()}
+        >
+          {exporting ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Export decisions
+        </Button>
+        <span className="text-xs text-muted-foreground">
+          Owner or admin token required.
+        </span>
+      </div>
+      {exportNotice ? (
+        <p className="mt-2 text-xs text-muted-foreground">{exportNotice}</p>
+      ) : null}
 
       {pending.length === 0 && !loading ? (
         <p className="mt-3 text-sm text-muted-foreground">No pending approvals for your user id.</p>

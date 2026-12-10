@@ -58,7 +58,7 @@ This is the written availability target for hosted FluxyChat. It is a target pub
 - **Self-host is not covered.** When you self-host, the Worker runs on your own Cloudflare account and you operate it, so there is no hosted SLO to credit against.
 - **Service credits live in the contract, not on this page.** Credits follow the table in the signed MSA for your plan; no credit percentage is promised here. Without a signed MSA there is no enforceable SLA, only this written target. The DPA Liability clause says the same: written SLA only in a signed MSA.
 
-`/health` answers whether the Worker is up right now. It is not a multi-region SLO measurement, and we do not publish measured uptime numbers on this page.
+`/health` answers whether the Worker is up right now. Measured history is published at [/status](https://fluxychat.com/status): one snapshot every 5 minutes from the scheduled recorder, uptime counted only over samples present with coverage and gaps shown. History starts at the first snapshot after the recorder shipped (earlier periods are not reconstructed), and it is a single-Worker measurement, not a multi-region SLO measurement.
 
 ## Not shipped yet (priority)
 

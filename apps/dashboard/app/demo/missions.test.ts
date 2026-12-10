@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEMO_SCENARIOS,
+  EXPIRING_SOON_MS,
   MISSIONS,
   doneMissionCount,
   evidenceForEvent,
+  firstDecisionBucket,
+  formatCountdown,
+  isExpiringSoon,
   isRelevantWireEvent,
   missionIdsForEvent,
   nextMissionId,
   parseMissionParam,
   parseMissionProgress,
+  parseScenarioId,
   redactForInspector,
   reduceMissionProgress,
+  remainingMs,
+  resolveSessionExpiresAtMs,
+  scenarioById,
   serializeMissionProgress,
   shouldShowSceneApprovalCard,
   storageKeyForRoom,
@@ -192,6 +201,101 @@ describe("shouldShowSceneApprovalCard", () => {
     expect(
       shouldShowSceneApprovalCard({ fallbackElapsed: true, liveApprovalPending: false, decided: true }),
     ).toBe(false);
+  });
+});
+
+describe("scenario catalog", () => {
+  it("has the five scenarios in order, each with prompts and a valid spotlight", () => {
+    expect(DEMO_SCENARIOS.map((s) => s.id)).toEqual([
+      "support",
+      "operations",
+      "community",
+      "live",
+      "fleet",
+    ]);
+    const missionIds = new Set(MISSIONS.map((m) => m.id));
+    for (const scenario of DEMO_SCENARIOS) {
+      expect(scenario.prompts.length).toBeGreaterThan(0);
+      expect(scenario.watchLine.length).toBeGreaterThan(0);
+      expect(missionIds.has(scenario.spotlightMissionId)).toBe(true);
+    }
+  });
+
+  it("labels only the live/games and fleet framings as simulated locally", () => {
+    expect(DEMO_SCENARIOS.filter((s) => s.scene).map((s) => s.id)).toEqual(["live", "fleet"]);
+    for (const scenario of DEMO_SCENARIOS.filter((s) => s.scene)) {
+      expect(scenario.watchLine).toContain("SCENE");
+      expect(scenario.watchLine).toContain("no live");
+    }
+  });
+
+  it("spotlights the mission each scenario is built around", () => {
+    expect(scenarioById("support").spotlightMissionId).toBe("approve");
+    expect(scenarioById("community").spotlightMissionId).toBe("presence-doc");
+    expect(scenarioById("fleet").spotlightMissionId).toBe("replay");
+  });
+
+  it("parses stored scenario ids strictly and defaults to support", () => {
+    expect(parseScenarioId("fleet")).toBe("fleet");
+    expect(parseScenarioId("nope")).toBe("support");
+    expect(parseScenarioId(null)).toBe("support");
+    expect(parseScenarioId("")).toBe("support");
+    expect(scenarioById(null).id).toBe("support");
+    expect(scenarioById("nope" as never).id).toBe("support");
+  });
+});
+
+describe("session countdown helpers", () => {
+  const mintedAtMs = Date.parse("2026-12-09T10:00:00.000Z");
+
+  it("prefers the worker expiresAt over expiresIn arithmetic", () => {
+    expect(
+      resolveSessionExpiresAtMs({
+        expiresAt: "2026-12-09T10:30:00.000Z",
+        expiresInSec: 1800,
+        mintedAtMs,
+      }),
+    ).toBe(Date.parse("2026-12-09T10:30:00.000Z"));
+  });
+
+  it("falls back to mint time plus expiresIn when expiresAt is absent or invalid", () => {
+    expect(resolveSessionExpiresAtMs({ expiresInSec: 300, mintedAtMs })).toBe(mintedAtMs + 300_000);
+    expect(
+      resolveSessionExpiresAtMs({ expiresAt: "not-a-date", expiresInSec: 60, mintedAtMs }),
+    ).toBe(mintedAtMs + 60_000);
+  });
+
+  it("returns null when neither expiry source is usable", () => {
+    expect(resolveSessionExpiresAtMs({ mintedAtMs })).toBeNull();
+    expect(resolveSessionExpiresAtMs({ expiresInSec: 0, mintedAtMs })).toBeNull();
+    expect(resolveSessionExpiresAtMs({ expiresInSec: -5, mintedAtMs })).toBeNull();
+  });
+
+  it("computes remaining time clamped at zero and the under-two-minutes warning", () => {
+    const expiry = mintedAtMs + 90_000;
+    expect(remainingMs(expiry, mintedAtMs)).toBe(90_000);
+    expect(remainingMs(expiry, expiry + 5_000)).toBe(0);
+    expect(remainingMs(null, mintedAtMs)).toBe(0);
+    expect(isExpiringSoon(90_000)).toBe(true);
+    expect(isExpiringSoon(EXPIRING_SOON_MS)).toBe(false);
+    expect(isExpiringSoon(EXPIRING_SOON_MS - 1)).toBe(true);
+  });
+
+  it("formats countdowns as m:ss, h:mm:ss above an hour, and 0:00 when spent", () => {
+    expect(formatCountdown(0)).toBe("0:00");
+    expect(formatCountdown(-1000)).toBe("0:00");
+    expect(formatCountdown(47_000)).toBe("0:47");
+    expect(formatCountdown(1_700_000)).toBe("28:20");
+    expect(formatCountdown(3_661_000)).toBe("1:01:01");
+  });
+
+  it("bucketizes first-decision timing without exact values", () => {
+    expect(firstDecisionBucket(0)).toBe("<30s");
+    expect(firstDecisionBucket(29_999)).toBe("<30s");
+    expect(firstDecisionBucket(30_000)).toBe("30-90s");
+    expect(firstDecisionBucket(89_999)).toBe("30-90s");
+    expect(firstDecisionBucket(90_000)).toBe("90-180s");
+    expect(firstDecisionBucket(180_000)).toBe(">180s");
   });
 });
 

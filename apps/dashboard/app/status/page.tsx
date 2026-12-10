@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { fetchWorkerHealth } from "@/lib/worker-health";
+import { fetchWorkerStatus } from "@/lib/worker-status";
 import { loadStatusIncidents } from "@/lib/status-incidents";
+import { StatusHistorySection } from "./status-history";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
@@ -9,7 +11,7 @@ import styles from "../landing/landing-c.module.css";
 export const metadata: Metadata = buildPageMetadata({
   title: "System status: FluxyChat",
   description:
-    "Public health endpoint for the FluxyChat chat API. Check operational status, bindings, and feature modes.",
+    "Public status history for FluxyChat: live Worker health plus measured uptime over the last 90 days, with sample coverage shown.",
   path: "/status",
 });
 
@@ -30,7 +32,7 @@ function statusColor(ok: boolean | undefined, degraded?: boolean): string {
 }
 
 export default async function StatusPage() {
-  const health = await fetchWorkerHealth();
+  const [health, history] = await Promise.all([fetchWorkerHealth(), fetchWorkerStatus()]);
   const incidents = loadStatusIncidents();
   const ok = health.data?.ok;
   const degraded = health.data?.degraded;
@@ -45,8 +47,11 @@ export default async function StatusPage() {
             System status.
           </h1>
           <p className={styles.pageLede}>
-            Live <code>GET /health</code> for this Worker. Hosted is open beta. This page is not a
-            published fleet SLO. Cloudflare PoP RTT is Cloudflare&apos;s.
+            Live <code>GET /health</code> plus measured history: the Worker records one health
+            snapshot every 5 minutes, and the uptime below is calculated only from samples
+            actually present. History starts at the first snapshot after that recorder shipped;
+            earlier periods are not reconstructed. Hosted is open beta. Cloudflare PoP RTT is
+            Cloudflare&apos;s.
           </p>
         </div>
         <div className={styles.pageMeta}>
@@ -61,6 +66,8 @@ export default async function StatusPage() {
           </span>
         </div>
       </header>
+
+      <StatusHistorySection summary={history.data} error={history.error} />
 
       <section className={styles.pageSection}>
         <div className={styles.pageSectionHead}>

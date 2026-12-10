@@ -15,7 +15,15 @@ import { cn } from "@/lib/utils";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { DemoWavesBackground } from "./demo-waves-background";
 import { DemoWorkbench } from "./demo-workbench";
-import { parseMissionParam } from "./missions";
+import {
+  parseMissionParam,
+  parseScenarioId,
+  resolveSessionExpiresAtMs,
+  scenarioById,
+  SCENARIO_STORAGE_KEY,
+  type ScenarioId,
+} from "./missions";
+import { sendDemoMetric } from "./demo-metrics";
 import { LandingFooter } from "../landing/landing-chrome";
 import { getOrCreateDemoDeviceId } from "@/lib/demo-device-id";
 
@@ -25,6 +33,8 @@ interface DemoSession {
   userId: string;
   token: string;
   expiresIn: number;
+  /** Absolute expiry (ISO) from newer workers; same instant as JWT exp. */
+  expiresAt?: string;
   readOnly?: boolean;
   agentId?: string | null;
   agentName?: string | null;
@@ -158,6 +168,16 @@ function DemoRoomPageContent() {
   const [session, setSession] = useState<DemoSession | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showSimulated, setShowSimulated] = useState(false);
+  const [sessionMintedAtMs, setSessionMintedAtMs] = useState(() => Date.now());
+  // Scenario scripts live over the same guest room; the selection is a
+  // local preference only (prompts + spotlight), persisted per browser.
+  const [scenarioId, setScenarioIdState] = useState<ScenarioId>(() => {
+    try {
+      return parseScenarioId(window.localStorage.getItem(SCENARIO_STORAGE_KEY));
+    } catch {
+      return "support";
+    }
+  });
 
   const [loadingTimeout, setLoadingTimeout] = useState(false);
   const sessionLoadedRef = useRef(false);
@@ -212,6 +232,7 @@ function DemoRoomPageContent() {
           setError(body.error ?? "demo_unavailable");
           return;
         }
+        setSessionMintedAtMs(Date.now());
         setSession(body as DemoSession);
       } catch (err) {
         console.error("[demo] session request failed", err);
@@ -219,6 +240,35 @@ function DemoRoomPageContent() {
       }
     },
     [workerUrl, roomHint],
+  );
+
+  // Extend: re-mint with the same per-device id. Mission progress and the
+  // scenario selection live in localStorage, so they survive the swap. In
+  // read-only sessions this works too and never changes the `ro` claim.
+  // With a client Turnstile widget the refresh needs a fresh check, so the
+  // session clears back to the widget instead of failing silently.
+  const extendSession = useCallback(() => {
+    if (isDemoTurnstileEnabled()) {
+      setSession(null);
+      setError(null);
+      setShowSimulated(false);
+      return;
+    }
+    void loadDemoSession();
+  }, [loadDemoSession]);
+
+  const handleScenarioChange = useCallback(
+    (next: ScenarioId) => {
+      if (next === scenarioId) return;
+      setScenarioIdState(next);
+      try {
+        window.localStorage.setItem(SCENARIO_STORAGE_KEY, next);
+      } catch {
+        // Non-fatal: selection just will not persist.
+      }
+      sendDemoMetric(workerUrl, { event: "scenario_selected", scenarioId: next });
+    },
+    [workerUrl, scenarioId],
   );
 
   useEffect(() => {
@@ -265,6 +315,14 @@ function DemoRoomPageContent() {
   }, [session, workerUrl]);
 
   const readOnly = session?.readOnly === true;
+  const sessionExpiresAtMs = session
+    ? resolveSessionExpiresAtMs({
+        expiresAt: session.expiresAt,
+        expiresInSec: session.expiresIn,
+        mintedAtMs: sessionMintedAtMs,
+      })
+    : null;
+  const scenario = scenarioById(scenarioId);
 
   return (
     <>
@@ -355,6 +413,10 @@ function DemoRoomPageContent() {
                 token={session.token}
                 workerUrl={workerUrl}
                 expiresInSec={session.expiresIn}
+                expiresAtMs={sessionExpiresAtMs}
+                onExtendSession={extendSession}
+                scenarioId={scenarioId}
+                onScenarioChange={handleScenarioChange}
                 readOnly={readOnly}
                 initialMissionId={initialMissionId}
               >
@@ -382,7 +444,7 @@ function DemoRoomPageContent() {
                     client={client}
                     variant="demo"
                     coPilotConfirm={false}
-                    suggestedPrompts={SUGGESTED_PROMPTS}
+                    suggestedPrompts={[...scenario.prompts]}
                     className="min-h-[520px]"
                   />
                 )}

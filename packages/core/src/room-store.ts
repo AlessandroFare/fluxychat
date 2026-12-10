@@ -29,6 +29,48 @@ export interface FluxyAgentStatus {
 /** Per-agent participant status for this room session, keyed by agentId. */
 export type FluxyAgentStatusMap = Record<string, FluxyAgentStatus>;
 
+/** Wire snapshot entry (Room DO `subscription_succeeded`): `since` plus server `updatedAt`. */
+export type FluxyAgentStatusSnapshotEntry = Omit<FluxyAgentStatus, "since"> & {
+  since?: number;
+  updatedAt?: number;
+};
+
+export type FluxyAgentStatusSnapshot = Record<string, FluxyAgentStatusSnapshotEntry>;
+
+const AGENT_STATUS_KINDS: ReadonlySet<string> = new Set([
+  "running",
+  "idle",
+  "waiting_approval",
+  "error",
+]);
+
+/**
+ * Merge a server snapshot into live statuses. An entry wins only when its
+ * `since` (or `updatedAt`) is newer than the live one; agents absent from
+ * the snapshot are kept. Returns the input map unchanged when nothing wins.
+ */
+export function mergeAgentStatusesSnapshot(
+  current: FluxyAgentStatusMap,
+  snapshot: FluxyAgentStatusSnapshot | null | undefined,
+): FluxyAgentStatusMap {
+  if (!snapshot || typeof snapshot !== "object") return current;
+  let next: FluxyAgentStatusMap | null = null;
+  for (const [agentId, raw] of Object.entries(snapshot)) {
+    if (!agentId.trim() || !raw || typeof raw !== "object") continue;
+    if (!AGENT_STATUS_KINDS.has(raw.status)) continue;
+    const sinceRaw = Number(raw.since ?? raw.updatedAt);
+    const since = Number.isFinite(sinceRaw) ? sinceRaw : 0;
+    const existing = (next ?? current)[agentId];
+    if (existing && existing.since >= since) continue;
+    const entry: FluxyAgentStatus = { status: raw.status, since };
+    if (typeof raw.runId === "string" && raw.runId) entry.runId = raw.runId;
+    if (typeof raw.currentTool === "string" && raw.currentTool) entry.currentTool = raw.currentTool;
+    if (!next) next = { ...current };
+    next[agentId] = entry;
+  }
+  return next ?? current;
+}
+
 /** Normalized agent lifecycle events the room session derives `agentStatuses` from. */
 export type FluxyAgentStatusEvent =
   | { kind: "run_started"; agentId: string; runId?: string }

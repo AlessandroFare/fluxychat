@@ -10,6 +10,8 @@ export const TABLE_RETENTION_DEFAULTS = Object.freeze({
   room_message_events: { column: "created_at", days: 30 },
   operational_metrics: { column: "updated_at", days: 30 },
   webhook_deliveries: { column: "created_at", days: 7, where: "status = 'delivered'" },
+  // Public status history: keep exactly the window GET /status aggregates.
+  health_snapshots: { column: "created_at", days: 90 },
 });
 
 export const TABLE_RETENTION_BATCH = 500;

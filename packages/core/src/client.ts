@@ -742,6 +742,8 @@ export type FluxyChatEvent =
       members: Array<{ userId: string; userInfo?: Record<string, unknown> }>;
       derived?: Record<string, unknown>;
       derivedSeq?: number;
+      /** Last-known per-agent statuses from the Room DO (late-joiner snapshot). */
+      agentStatuses?: import("./room-store").FluxyAgentStatusSnapshot;
     }
   | {
       type: "derived";

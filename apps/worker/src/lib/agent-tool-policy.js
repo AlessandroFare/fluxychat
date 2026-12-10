@@ -126,6 +126,26 @@ export async function getProjectToolPolicy(env, projectId) {
   }
 }
 
+/**
+ * Version of the tool policy in force for a project: the enabled policy
+ * document version, or the built-in default (1) when no policy is enabled.
+ * Null when the lookup cannot run (no DB or a pre-migration schema), so
+ * callers can fail open and leave the value unset instead of stamping a
+ * made-up number. Used by the HITL store at request creation time.
+ * @param {*} env
+ * @param {string} projectId
+ * @returns {Promise<number | null>}
+ */
+export async function getCurrentToolPolicyVersion(env, projectId) {
+  if (!env?.DB || !projectId) return null;
+  try {
+    const policy = await getProjectToolPolicy(env, projectId);
+    return policy ? normalizePolicyDocument(policy).version : DEFAULT_POLICY.version;
+  } catch {
+    return null;
+  }
+}
+
 export async function upsertProjectToolPolicy(env, { projectId, policy, enabled = true }) {
   const normalized = normalizePolicyDocument(policy);
   const now = new Date().toISOString();

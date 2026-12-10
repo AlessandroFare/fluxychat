@@ -156,6 +156,8 @@ describe("GET /demo/session", () => {
     // No deviceId sent: server falls back to a random per-session guest.
     expect(body.userId).toMatch(/^demo-guest:[0-9a-f-]{36}$/);
     expect(body.token).toBe("demo.jwt.token");
+    expect(typeof body.expiresAt).toBe("string");
+    expect(Number.isFinite(Date.parse(body.expiresAt))).toBe(true);
     expect(body.agentId).toBe("builtin-assistant-proj-demo");
     expect(body.agentName).toBe("FluxyBot");
   });
@@ -180,6 +182,24 @@ describe("GET /demo/session", () => {
     expect(captured.payload.sub).toBe(`demo-guest:${deviceId}`);
     expect(captured.payload.roles).toEqual(["member"]);
     expect(captured.payload.ro).toBeUndefined();
+  });
+
+  it("expiresAt matches the JWT exp claim exactly", async () => {
+    const captured = {};
+    const deps = buildDemoHandlerDeps({
+      signJwtHs256: async (_secret, payload) => {
+        captured.payload = payload;
+        return "demo.jwt.token";
+      },
+    });
+    const request = new Request("https://api.example.com/demo/session", {
+      headers: { Origin: "https://api.example.com" },
+    });
+    const response = await dispatchPublicRoutes(request, new URL(request.url), deps);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(Date.parse(body.expiresAt)).toBe(captured.payload.exp * 1000);
+    expect(captured.payload.exp - captured.payload.iat).toBe(body.expiresIn);
   });
 
   it("two different deviceIds mint two different guest identities", async () => {
@@ -253,6 +273,115 @@ describe("GET /demo/session", () => {
     const body = await response.json();
     expect(body.readOnly).toBe(true);
     expect(captured.payload.ro).toBe(true);
+  });
+});
+
+describe("POST /demo/events", () => {
+  function postEvent(body, { deps, headers } = {}) {
+    const request = new Request("https://api.example.com/demo/events", {
+      method: "POST",
+      headers: {
+        Origin: "https://api.example.com",
+        "Content-Type": "application/json",
+        ...headers,
+      },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+    return dispatchPublicRoutes(request, new URL(request.url), deps || buildDemoHandlerDeps());
+  }
+
+  it("accepts a valid mission_complete event with 204 and saves nothing", async () => {
+    const deps = buildDemoHandlerDeps();
+    let dbCalls = 0;
+    const originalPrepare = deps.env.DB.prepare.bind(deps.env.DB);
+    deps.env.DB.prepare = (...args) => {
+      dbCalls += 1;
+      return originalPrepare(...args);
+    };
+    const response = await postEvent(
+      { event: "mission_complete", missionId: "approve" },
+      { deps },
+    );
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
+    expect(dbCalls).toBe(0);
+  });
+
+  it("accepts every allowlisted event shape", async () => {
+    const valid = [
+      { event: "first_decision_ms", bucket: "30-90s" },
+      { event: "replay_done", restored: 0, durationSec: 0 },
+      { event: "replay_done", restored: 42, durationSec: 1.8 },
+      { event: "snippet_copied" },
+      { event: "cta_click", cta: "npx" },
+      { event: "scenario_selected", scenarioId: "fleet" },
+    ];
+    for (const body of valid) {
+      const response = await postEvent(body);
+      expect(response.status, JSON.stringify(body)).toBe(204);
+    }
+  });
+
+  it("rejects unknown events, extra content fields, and bad values with 400", async () => {
+    const invalid = [
+      { event: "page_view" },
+      { event: "mission_complete", missionId: "nope" },
+      { event: "mission_complete" },
+      { event: "mission_complete", missionId: "enter", text: "message body must never be saved" },
+      { event: "first_decision_ms", bucket: "12345" },
+      { event: "replay_done", restored: -1, durationSec: 1 },
+      { event: "replay_done", restored: 1.5, durationSec: 1 },
+      { event: "replay_done", restored: 1, durationSec: -2 },
+      { event: "cta_click", cta: "buy_stuff" },
+      { event: "scenario_selected", scenarioId: "mars" },
+      { event: "snippet_copied", userId: "demo-guest:abc" },
+      "null",
+      "{not json",
+      "[1,2]",
+    ];
+    for (const body of invalid) {
+      const response = await postEvent(body);
+      expect(response.status, typeof body === "string" ? body : JSON.stringify(body)).toBe(400);
+    }
+  });
+
+  it("returns 404 when DEMO_METRICS_ENABLED=false", async () => {
+    const deps = buildDemoHandlerDeps();
+    deps.env.DEMO_METRICS_ENABLED = "false";
+    const response = await postEvent({ event: "snippet_copied" }, { deps });
+    expect(response.status).toBe(404);
+    const body = await response.json();
+    expect(body.error).toBe("demo_metrics_disabled");
+  });
+
+  it("returns 403 for a disallowed origin", async () => {
+    const deps = buildDemoHandlerDeps();
+    deps.env.DEMO_ALLOWED_ORIGINS = "https://allowed.example";
+    const response = await postEvent(
+      { event: "snippet_copied" },
+      { deps, headers: { Origin: "https://evil.example" } },
+    );
+    expect(response.status).toBe(403);
+  });
+
+  it("returns 429 with Retry-After when the IP rate limiter refuses", async () => {
+    const deps = buildDemoHandlerDeps();
+    deps.env.IP_RATE_LIMITER = {
+      idFromName: () => ({}),
+      get: () => ({
+        fetch: async () => ({
+          ok: true,
+          json: async () => ({ allowed: false, retryAfterSeconds: 7 }),
+        }),
+      }),
+    };
+    const response = await postEvent({ event: "snippet_copied" }, { deps });
+    expect(response.status).toBe(429);
+    const body = await response.json();
+    expect(body.error).toBe("rate_limit_exceeded");
+    // The test harness json() drops Response headers; Retry-After is set
+    // from this same value in the route.
+    expect(body.retryAfterSeconds).toBe(7);
   });
 });
 

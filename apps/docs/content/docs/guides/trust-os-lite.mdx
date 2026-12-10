@@ -23,9 +23,13 @@ Owner or admin JWT only, always scoped to the caller's project. Parameters:
 - `startTime` / `endTime`: ISO dates matched against the decision time, falling back to creation time while a request is pending.
 - `limit`: rows returned, capped at 10000 like the GDPR export. The JSON response carries `truncated: true` when more rows match than the limit returned, so page by narrowing the date range.
 
-Each row carries: id, project, room, agent, tool name and call id, run id, a summary of the tool input (truncated at 500 characters), the stored status and the outcome (`approved`, `rejected`, `expired`, `pending`), the requester (maker), who decided (checker), whether maker and checker are the same person when both are known, the approval chain flags from the request snapshot including `policyVersion` when the snapshot has one, the decision note, and the started, created, expiry and decided timestamps.
+Each row carries: id, project, room, agent, tool name and call id, run id, a summary of the tool input (truncated at 500 characters), the stored status and the outcome (`approved`, `rejected`, `expired`, `pending`), the requester (maker), who decided (checker), whether maker and checker are the same person when both are known, the approval chain flags from the request snapshot including `policyVersion`, the decision note, and the started, created, expiry and decided timestamps.
+
+`policyVersion` is written into the approval chain snapshot when the request is created. It is the version of the project tool policy in force at that moment, or `1` for the built-in default policy when no enabled policy document exists. Requests created before this stamp existed keep `policyVersion: null` in the export; the value is not backfilled.
 
 Two honest limits. The bulk rows are plain export rows, not individually sealed; for one decision you can get a hashed evidence pack at `GET /api/hitl/approvals/:id/evidence`. And the input is a truncated summary here on purpose: keep full inputs in the evidence pack, not in a spreadsheet.
+
+In the dashboard, the Approvals inbox panel on the Inbox page has an Export decisions control with status and date filters and a JSON or CSV choice. It downloads from the same endpoint, so it needs an owner or admin token.
 
 ## Per-agent kill-switch
 
@@ -41,6 +45,8 @@ Content-Type: application/json
 ```
 
 `GET` is any project member. `PUT` is owner or admin and writes an `agent.kill_switch` audit event. The flag lives in `bots.disabled` (migration `0266_agent_disabled.sql`; run the D1 migrations as usual).
+
+In the dashboard, the Agent safety panel on the agent detail page shows the current flag for the selected agent. Turning the switch on asks for confirmation first; turning it back off re-enables the agent on the invoke and mention paths.
 
 While disabled, the agent is refused before any LLM call on the two user-triggered paths:
 

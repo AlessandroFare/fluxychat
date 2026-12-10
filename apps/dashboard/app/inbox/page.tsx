@@ -148,7 +148,7 @@ export default function InboxPage() {
 
       {token ? (
         <div className="mb-8 space-y-6">
-          <ApprovalsInboxPanel memberJwt={token} />
+          <ApprovalsInboxPanel memberJwt={token} adminJwt={adminJwt} />
           <OpsInboxPanel memberJwt={token} />
         </div>
       ) : null}

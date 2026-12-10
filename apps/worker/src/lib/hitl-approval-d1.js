@@ -10,6 +10,7 @@ import {
 import { appendRoomTimelineEvent } from "./room-timeline-events.js";
 import { createInAppNotification } from "./in-app-notifications.js";
 import { assertMakerCheckerDecision } from "./maker-checker.js";
+import { getCurrentToolPolicyVersion } from "./agent-tool-policy.js";
 
 function nowIso() {
   return new Date().toISOString();
@@ -71,6 +72,15 @@ export function createD1ApprovalStore(env) {
       const id = crypto.randomUUID();
       const now = nowIso();
       const chainSnapshot = snapshotApprovalChain(request.approvalChainSnapshot ?? { steps: [] });
+      // Trust OS-lite: stamp the tool-policy version in force at creation so
+      // the decision export (hitl-decision-export.js) carries it for new
+      // rows. Rows created before this stamp keep policyVersion null.
+      if (chainSnapshot.policyVersion == null && chainSnapshot.version != null) {
+        chainSnapshot.policyVersion = chainSnapshot.version;
+      } else if (chainSnapshot.policyVersion == null && request.projectId) {
+        const currentPolicyVersion = await getCurrentToolPolicyVersion(env, request.projectId);
+        if (currentPolicyVersion != null) chainSnapshot.policyVersion = currentPolicyVersion;
+      }
       const steps = chainSnapshot.steps ?? [];
       const resolved = resolveApproverAtStep(steps, 0);
       const expiresAt = computeStepExpiry(chainSnapshot, 0);

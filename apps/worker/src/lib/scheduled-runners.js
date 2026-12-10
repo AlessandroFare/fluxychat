@@ -14,6 +14,7 @@ import { purgeExpiredWebAuthnChallenges } from "./webauthn-passkeys.js";
 import { expireRehearsalRooms } from "./rehearsal-rooms.js";
 import { purgeTableRetention } from "./table-retention.js";
 import { evaluateAllOperationalAlerts } from "./operational-alerts.js";
+import { recordHealthSnapshot } from "./health-snapshot.js";
 
 export const SCHEDULED_CRON_DIGEST = "0 8 * * *";
 export const SCHEDULED_CRON_NOTIFICATION_BATCH = "*/15 * * * *";
@@ -174,6 +175,13 @@ export async function runScheduledCronJob(env, cron) {
       await purgeExpiredData(env);
       return { job: "retention_purge" };
     case SCHEDULED_CRON_WEBHOOK_FLUSH:
+      // Status-page history: one snapshot per */5 tick (real granularity
+      // declared in lib/health-snapshot.js). Recorded first so a later job
+      // failure in this tick cannot skip the sample; fail-open.
+      await recordHealthSnapshot(env).catch((err) => {
+        logError("health_snapshot.scheduled_failed", err, { cron: normalized });
+        return { recorded: false };
+      });
       await processPendingWebhookDeliveries(env);
       const { processPendingBridgeDeliveries } = await import("./bridge-delivery.js");
       await processPendingBridgeDeliveries(env).catch(() => ({ processed: 0 }));

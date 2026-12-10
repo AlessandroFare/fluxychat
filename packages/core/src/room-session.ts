@@ -4,6 +4,7 @@ import { warnIfPointerOnClientEvent } from "./client-event-guard";
 import { mergeDebateSteps, type AgentDebateStep } from "./agent-debate";
 import {
   createFluxyRoomStore,
+  mergeAgentStatusesSnapshot,
   reduceAgentStatuses,
   syncRoomConnectionState,
   type FluxyAgentStatusEvent,
@@ -432,7 +433,7 @@ export function startFluxyRoomSession(
         derivedSeq: typeof data.seq === "number" ? data.seq : 0,
       });
     } else if (data.type === "subscription_succeeded") {
-      setState({
+      setState((s) => ({
         subscriptionCount: data.subscriptionCount,
         presenceKind: data.kind === "aggregate" ? "aggregate" : "detailed",
         presenceCount:
@@ -446,7 +447,11 @@ export function startFluxyRoomSession(
         derivedState:
           data.derived && typeof data.derived === "object" ? data.derived : {},
         derivedSeq: typeof data.derivedSeq === "number" ? data.derivedSeq : 0,
-      });
+        // Late-joiner snapshot: seeds statuses, newer live entries win.
+        ...(data.agentStatuses
+          ? { agentStatuses: mergeAgentStatusesSnapshot(s.agentStatuses, data.agentStatuses) }
+          : {}),
+      }));
     } else if (data.type === "subscription_count") {
       setState({ subscriptionCount: data.subscriptionCount });
     } else if (data.type === "occupancy") {

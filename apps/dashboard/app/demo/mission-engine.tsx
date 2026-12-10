@@ -21,12 +21,15 @@ import {
   type DemoReplayMarker,
 } from "@/components/chat/demo-scene-context";
 import type { SceneApprovalDecision } from "@/components/chat/scene-approval-card";
+import { sendDemoMetric, type DemoMetricEvent } from "./demo-metrics";
 import {
   doneMissionCount,
   isRelevantWireEvent,
   nextMissionId,
   parseMissionProgress,
   redactForInspector,
+  firstDecisionBucket,
+  missionIdsForEvent,
   reduceMissionProgress,
   serializeMissionProgress,
   shouldShowSceneApprovalCard,
@@ -58,6 +61,8 @@ interface DemoMissionValue {
   mode: DemoMode;
   setMode: (mode: DemoMode) => void;
   dispatch: (event: DemoMissionEvent) => void;
+  /** Fire-and-forget CTA metric (local counter + worker beacon, never throws). */
+  trackCta: (cta: Extract<DemoMetricEvent, { event: "cta_click" }>["cta"]) => void;
   /** Panel-originated send through the registered chat sender. In read-only
    * sessions nothing is sent; the mission event is recorded as a local scene. */
   sendPrompt: (text: string, opts?: { mentionsAgent?: boolean }) => void;
@@ -101,6 +106,8 @@ interface DemoMissionProviderProps {
   roomId: string;
   readOnly?: boolean;
   initialMissionId?: MissionId | null;
+  /** Worker base URL for metric beacons. Omit to keep counters local only. */
+  workerUrl?: string;
   children: ReactNode;
 }
 
@@ -108,6 +115,7 @@ export function DemoMissionProvider({
   roomId,
   readOnly = false,
   initialMissionId = null,
+  workerUrl,
   children,
 }: DemoMissionProviderProps) {
   const [progress, setProgress] = useState<MissionProgress>(() =>
@@ -135,10 +143,47 @@ export function DemoMissionProvider({
   const [wireEvents, setWireEvents] = useState<InspectorEvent[]>([]);
   const [relevantWireCount, setRelevantWireCount] = useState(0);
   const wireSeqRef = useRef(0);
+  // Synchronous mirror of progress so dispatch can emit a metric only for
+  // the event that first completes a mission (idempotent under replays).
+  const progressRef = useRef<MissionProgress>(progress);
+  const startedAtRef = useRef<number>(Date.now());
 
-  const dispatch = useCallback((event: DemoMissionEvent) => {
-    setProgress((prev) => reduceMissionProgress(prev, event));
-  }, []);
+  const dispatch = useCallback(
+    (event: DemoMissionEvent) => {
+      const prev = progressRef.current;
+      const next = reduceMissionProgress(prev, event);
+      const newlyCompleted = missionIdsForEvent(event).filter((id) => !prev[id] && next[id]);
+      progressRef.current = next;
+      setProgress(next);
+      for (const missionId of newlyCompleted) {
+        sendDemoMetric(workerUrl, { event: "mission_complete", missionId });
+      }
+      if (newlyCompleted.includes("approve")) {
+        sendDemoMetric(workerUrl, {
+          event: "first_decision_ms",
+          bucket: firstDecisionBucket(Date.now() - startedAtRef.current),
+        });
+      }
+      if (event.type === "replay_restored" && newlyCompleted.includes("replay")) {
+        sendDemoMetric(workerUrl, {
+          event: "replay_done",
+          restored: event.replayed,
+          durationSec: Math.round(event.durationSec * 10) / 10,
+        });
+      }
+      if (event.type === "snippet_copied") {
+        sendDemoMetric(workerUrl, { event: "snippet_copied" });
+      }
+    },
+    [workerUrl],
+  );
+
+  const trackCta = useCallback(
+    (cta: Extract<DemoMetricEvent, { event: "cta_click" }>["cta"]) => {
+      sendDemoMetric(workerUrl, { event: "cta_click", cta });
+    },
+    [workerUrl],
+  );
 
   useEffect(() => {
     try {
@@ -273,6 +318,7 @@ export function DemoMissionProvider({
   }, []);
 
   const resetProgress = useCallback(() => {
+    progressRef.current = {};
     setProgress({});
     try {
       window.localStorage.removeItem(storageKeyForRoom(roomId));
@@ -332,6 +378,7 @@ export function DemoMissionProvider({
       mode,
       setMode,
       dispatch,
+      trackCta,
       sendPrompt,
       companionsOn,
       setCompanionsOn,
@@ -364,6 +411,7 @@ export function DemoMissionProvider({
       sendPrompt,
       setCompanionsOn,
       setMode,
+      trackCta,
       wireEvents,
     ],
   );

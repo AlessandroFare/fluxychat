@@ -15,7 +15,10 @@ export function quotaResetInfo(now = new Date()) {
 }
 
 export function extractMentions(content) {
-  const regex = /@([a-zA-Z0-9_:]+)/g;
+  // Boundary: `@` must start a token (string start or non-word/`@` before it),
+  // so email and URL userinfo (`nome@handle.it`, `user@host`) never mention.
+  // Colon stays in the charset for `@role:*` / `@group:*` tokens.
+  const regex = /(?<![A-Za-z0-9_@])@([A-Za-z0-9_:-]+)/g;
   const mentions = new Set();
   let m;
   while ((m = regex.exec(content))) {

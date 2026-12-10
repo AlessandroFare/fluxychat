@@ -8,8 +8,12 @@ The public demo at [fluxychat.com/demo](https://fluxychat.com/demo) is a live Fl
 ## How you get in
 
 1. Open the demo page. It asks the Worker for demo status (`GET /demo/status`).
-2. If the deployment has the demo enabled and configured, the browser requests a session (`/demo/session`). The Worker mints a short-lived guest JWT for the demo room on the server side and returns `{ roomId, userId, token, expiresIn, readOnly?, agentId?, agentName? }`. The server key used for minting never reaches the browser.
-3. The chat opens on that room with an AI agent in it. Sessions expire: `expiresIn` is 1800 s by default (the Worker clamps it between 300 and 3600 s).
+2. If the deployment has the demo enabled and configured, the browser requests a session (`/demo/session`). The Worker mints a short-lived guest JWT for the demo room on the server side and returns `{ roomId, userId, token, expiresIn, expiresAt?, readOnly?, agentId?, agentName? }`. The server key used for minting never reaches the browser.
+3. The chat opens on that room with an AI agent in it. Sessions expire: `expiresIn` is 1800 s by default (the Worker clamps it between 300 and 3600 s), and `expiresAt` carries the same instant as the JWT `exp` claim when the Worker provides it.
+
+## Session countdown and extending
+
+The workbench shows the time left in your guest session. Under two minutes left it warns you and offers **Extend session**. Extending re-mints a session for the same per-device guest identity, so your completed missions, which are stored only in your browser, carry over. In read-only sessions extending works the same way and does not change the read-only status of the new token. On deployments that require a Turnstile check, extending asks you to complete that check again.
 
 Depending on the deployment, you may first complete a Turnstile check. If the live demo is unavailable on that deployment, the page shows a simulated preview instead: everything simulated is labeled **SCENE** and nothing is sent.
 
@@ -26,10 +30,22 @@ The demo workbench tracks six missions (progress is kept in your browser only, p
 | Fall over and get back up | Use "Disconnect, then replay": the socket really detaches and re-attaches, and history is restored into the timeline. |
 | Look under the hood and copy the code | Open the Events tab to watch wire activity summarized in plain words, then copy the `useChat` snippet. |
 
+## Scenario rail
+
+Five scenario scripts sit above the room: Support, Operations, Community/doc, Live/games, and Fleet. They all run in the same guest room. Picking one changes the suggested prompt chips in the composer, the spotlight hint on the current mission, and one line describing what to watch. Your choice is kept in your browser only.
+
+An honest boundary: there is no separate room per scenario and no live feed behind the Live/games or Fleet framing. Those two are labeled **SCENE** in the rail, their prompts are real chat messages only if you click them, and nothing simulated is sent over the socket as faked traffic.
+
+## What the demo measures
+
+The demo sends a small set of first-party metric events to `POST /demo/events` on the Worker. Payloads contain ids, enums, and buckets only: `mission_complete {missionId}`, `first_decision_ms {bucket}` (bucketed as under 30 s, 30 to 90 s, 90 to 180 s, or over 180 s), `replay_done {restored, durationSec}`, `snippet_copied`, `cta_click {cta}`, and `scenario_selected {scenarioId}`. No message content, no free text, and no user identifier beyond the guest session already issued to your browser are included.
+
+The Worker validates those payloads against an allowlist, rate-limits them by IP like the other demo endpoints, and stores nothing server-side. The same counters are also kept in your browser local storage. Sending is fire-and-forget: if metrics are turned off on the deployment (`DEMO_METRICS_ENABLED=false`) or the endpoint is unavailable, the demo keeps working and the events simply stay local. No third-party analytics is used.
+
 ## Limits
 
 - The demo room is shared and public. Treat anything you type as visible to other visitors.
-- Your session is a guest JWT with an expiry (see above). When it expires, reload the page for a new one; there is no account or persistent identity.
+- Your session is a guest JWT with an expiry (see above). Use **Extend session** before it runs out, or reload the page for a new one; there is no account or persistent identity.
 - The deployment can run the demo read-only (`DEMO_READ_ONLY`): the room then opens as a guided read-only scene and backend actions are disabled.
 - Requests are rate-limited by the demo guard; if limited, the Worker responds with a `Retry-After` hint: wait and retry.
 - A deployment without the demo configured (`DEMO_ENABLED`, demo room, and demo API key) returns `demo_disabled` / `demo_not_configured`, and the page offers the simulated preview instead.

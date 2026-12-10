@@ -22,6 +22,7 @@ import {
   resolveModelCapabilities,
 } from "@/lib/llm-registry-ui";
 import { useAgentsConsole } from "../agents-console-context";
+import { AgentSafetyPanel } from "./agent-safety-panel";
 
 export default function AgentDetailPage() {
   const params = useParams<{ id: string }>();
@@ -36,6 +37,7 @@ export default function AgentDetailPage() {
     deleting,
     loadingAgents,
     loadAgents,
+    sessionToken,
   } = useAgentsConsole();
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
@@ -215,6 +217,8 @@ export default function AgentDetailPage() {
           />
         </div>
       </div>
+
+      <AgentSafetyPanel agentId={agentId} token={sessionToken} />
 
       {selectedAgent.systemPrompt ? (
         <div className="mt-6 rounded-xl border border-dashed border-border/80 p-4">

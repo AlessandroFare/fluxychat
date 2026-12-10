@@ -4,6 +4,8 @@
 import { resolveDemoAgent } from "./resolve-demo-agent.js";
 import { ensureDemoRoomSeeded } from "./demo-room-seed.js";
 import { ensureDemoSceneExtras } from "./demo-scene-extras.js";
+import { parseAllowedOrigins, isDemoOriginAllowed } from "./demo-guard.js";
+import { checkAndConsumeIpRateLimit } from "./ip-rate-limit.js";
 
 const DEMO_DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const DEMO_USER_SEGMENT_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -120,6 +122,8 @@ export async function issueDemoSession(env, deps, options = {}) {
     3600,
     Math.max(300, Number(env.DEMO_TOKEN_TTL_SECONDS || 1800)),
   );
+  const issuedAtSec = Math.floor(Date.now() / 1000);
+  const expiresAtSec = issuedAtSec + ttlSeconds;
   const token = await signJwtHs256(row.jwt_secret, {
     sub: demoUserId,
     tid: demoProjectId,
@@ -128,8 +132,8 @@ export async function issueDemoSession(env, deps, options = {}) {
     // isReadOnlyAuth) and gated on WS frames, message REST writes, agent
     // invoke/AG-UI and HITL decisions. Absent on writable tokens.
     ...(readOnly ? { ro: true } : {}),
-    iat: Math.floor(Date.now() / 1000),
-    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+    iat: issuedAtSec,
+    exp: expiresAtSec,
   });
 
   const agentDisplayName = (env.DEMO_AGENT_NAME || "FluxyBot").trim() || "FluxyBot";
@@ -143,10 +147,107 @@ export async function issueDemoSession(env, deps, options = {}) {
       userId: demoUserId,
       token,
       expiresIn: ttlSeconds,
+      // Additive: absolute expiry so the dashboard can show a countdown
+      // without guessing mint time. Same instant as the JWT `exp` claim.
+      expiresAt: new Date(expiresAtSec * 1000).toISOString(),
       readOnly,
       agentId: demoAgent?.id ?? null,
       agentName: agentDisplayName,
       agentHandle: demoAgent?.handle ?? null,
     },
   };
+}
+
+// --- Demo metrics events (POST /demo/events) --------------------------------
+// Privacy contract: only allowlisted ids/enums/buckets ever accepted. Any
+// extra field (message bodies, free text, tokens, user ids) rejects the
+// event. Nothing is persisted server-side: the route validates, rate-limits
+// and discards. Local browser counters are the fallback record.
+
+export const DEMO_MISSION_IDS = ["enter", "agent", "approve", "presence-doc", "replay", "code"];
+export const DEMO_SCENARIO_IDS = ["support", "operations", "community", "live", "fleet"];
+export const DEMO_FIRST_DECISION_BUCKETS = ["<30s", "30-90s", "90-180s", ">180s"];
+export const DEMO_CTA_IDS = ["signup", "npx", "deploy", "fork", "create_room"];
+
+const DEMO_EVENT_FIELDS = {
+  mission_complete: ["missionId"],
+  first_decision_ms: ["bucket"],
+  replay_done: ["restored", "durationSec"],
+  snippet_copied: [],
+  cta_click: ["cta"],
+  scenario_selected: ["scenarioId"],
+};
+
+/**
+ * Validate one metrics payload, returning a normalized copy with only the
+ * allowlisted fields. Unknown events, unknown/missing fields, out-of-range
+ * numbers and any extra key are rejected.
+ * @param {*} body
+ * @returns {{ ok: true, event: Record<string, unknown> } | { ok: false, error: string }}
+ */
+export function validateDemoEvent(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { ok: false, error: "invalid_event" };
+  }
+  const name = body.event;
+  if (typeof name !== "string" || !(name in DEMO_EVENT_FIELDS)) {
+    return { ok: false, error: "invalid_event" };
+  }
+  const allowed = DEMO_EVENT_FIELDS[name];
+  const keys = Object.keys(body);
+  if (keys.some((k) => k !== "event" && !allowed.includes(k)) || allowed.some((f) => !(f in body))) {
+    return { ok: false, error: "invalid_event" };
+  }
+  const event = { event: name };
+  if (name === "mission_complete") {
+    if (!DEMO_MISSION_IDS.includes(body.missionId)) return { ok: false, error: "invalid_event" };
+    event.missionId = body.missionId;
+  } else if (name === "first_decision_ms") {
+    if (!DEMO_FIRST_DECISION_BUCKETS.includes(body.bucket)) return { ok: false, error: "invalid_event" };
+    event.bucket = body.bucket;
+  } else if (name === "replay_done") {
+    const { restored, durationSec } = body;
+    if (!Number.isInteger(restored) || restored < 0 || restored > 10000) return { ok: false, error: "invalid_event" };
+    if (typeof durationSec !== "number" || !Number.isFinite(durationSec) || durationSec < 0 || durationSec > 3600) {
+      return { ok: false, error: "invalid_event" };
+    }
+    event.restored = restored;
+    event.durationSec = durationSec;
+  } else if (name === "cta_click") {
+    if (!DEMO_CTA_IDS.includes(body.cta)) return { ok: false, error: "invalid_event" };
+    event.cta = body.cta;
+  } else if (name === "scenario_selected") {
+    if (!DEMO_SCENARIO_IDS.includes(body.scenarioId)) return { ok: false, error: "invalid_event" };
+    event.scenarioId = body.scenarioId;
+  }
+  return { ok: true, event };
+}
+
+/**
+ * Gate for /demo/events: same origin allowlist as the session mint plus an
+ * IP rate limit, but no Turnstile (a metric beacon is not a credential mint)
+ * and no JWT: beacons carry no user identifier at all.
+ * @param {*} env
+ * @param {Request} request
+ */
+export async function guardDemoEventsRequest(env, request) {
+  if (!isDemoOriginAllowed(request, parseAllowedOrigins(env.DEMO_ALLOWED_ORIGINS), env)) {
+    return { ok: false, status: 403, error: "demo_origin_forbidden" };
+  }
+  const ipLimit = Number(env.RATE_LIMIT_DEMO_EVENTS_PER_MINUTE || 60);
+  const ipRate = await checkAndConsumeIpRateLimit(env, {
+    request,
+    scope: "demo-events",
+    limit: ipLimit,
+    windowSeconds: 60,
+  });
+  if (!ipRate.allowed) {
+    return {
+      ok: false,
+      status: 429,
+      error: "rate_limit_exceeded",
+      retryAfterSeconds: ipRate.retryAfterSeconds,
+    };
+  }
+  return { ok: true };
 }

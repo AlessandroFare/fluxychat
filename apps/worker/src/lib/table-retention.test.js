@@ -98,6 +98,7 @@ describe("table retention", () => {
       "room_message_events",
       "operational_metrics",
       "webhook_deliveries",
+      "health_snapshots",
     ]);
   });
 });

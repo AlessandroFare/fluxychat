@@ -5,7 +5,11 @@
  */
 import { pickRouteDeps } from "./route-http-deps.js";
 import { guardDemoSessionRequest } from "../lib/demo-guard.js";
-import { issueDemoSession } from "../lib/demo-session.js";
+import {
+  issueDemoSession,
+  validateDemoEvent,
+  guardDemoEventsRequest,
+} from "../lib/demo-session.js";
 import { getDemoStatus } from "../lib/demo-room-seed.js";
 import { issueAnonymousToken } from "../lib/anonymous-token.js";
 import { linkGuestToAccount } from "../lib/guest-link.js";
@@ -29,6 +33,7 @@ import { parseAuthTokenBody } from "../lib/http-body.js";
 import { assertSecretApiKey } from "../lib/api-key-kind.js";
 import { base64urlToBytes } from "../lib/jwt-auth.js";
 import { queryModelsCatalog, getModelById, listModelProviders, syncModelsCatalog } from "../lib/llm-models-catalog.js";
+import { getHealthStatusSummary } from "../lib/health-snapshot.js";
 
 /**
  * Validate an attachment file key for R2 storage.
@@ -358,6 +363,24 @@ export async function dispatchPublicRoutes(request, url, h) {
       },
     };
     return json(healthData, { status: criticalOk ? 200 : 503 });
+  }
+
+  // Public status history (90 days of recorder snapshots). No auth: only
+  // aggregate state/counts leave here — no raw IPs, no per-request data.
+  if (url.pathname === "/status" && request.method === "GET") {
+    const limited = await checkAndConsumeIpRateLimit(env, {
+      request,
+      scope: "public-status",
+      limit: 60,
+      windowSeconds: 60,
+    }).catch(() => ({ allowed: true }));
+    if (limited && limited.allowed === false) {
+      return json({ ok: false, error: "rate_limited" }, { status: 429, headers: corsHeaders });
+    }
+    const summary = await getHealthStatusSummary(env);
+    return json(summary, {
+      headers: { ...corsHeaders, "Cache-Control": "public, max-age=60" },
+    });
   }
 
   if (url.pathname === "/benchmark" && request.method === "POST") {
@@ -804,6 +827,34 @@ export async function dispatchPublicRoutes(request, url, h) {
       return json(issued.body, { status: issued.status });
     }
     return json(issued.body);
+  }
+
+  if (url.pathname === "/demo/events" && request.method === "POST") {
+    // Minimal first-party demo metrics. Retention: none server-side. The
+    // payload is validated against an allowlist (ids/enums only, never
+    // message content or user identifiers), rate-limited by IP, then
+    // discarded. DEMO_METRICS_ENABLED=false turns the endpoint off (404);
+    // dashboard beacons are fire-and-forget and degrade silently either way.
+    if (env.DEMO_ENABLED !== "true" || env.DEMO_METRICS_ENABLED === "false") {
+      return json({ enabled: false, error: "demo_metrics_disabled" }, { status: 404 });
+    }
+    const guard = await guardDemoEventsRequest(env, request);
+    if (!guard.ok) {
+      const headers =
+        guard.retryAfterSeconds != null
+          ? { "Retry-After": String(guard.retryAfterSeconds) }
+          : undefined;
+      return json({ error: guard.error, retryAfterSeconds: guard.retryAfterSeconds }, {
+        status: guard.status,
+        headers,
+      });
+    }
+    const body = await request.json().catch(() => null);
+    const validated = validateDemoEvent(body);
+    if (!validated.ok) {
+      return json({ error: validated.error }, { status: 400 });
+    }
+    return new Response(null, { status: 204, headers: corsHeaders });
   }
 
   const guestSessionMatch = url.pathname.match(/^\/public\/rooms\/([^/]+)\/guest-session$/);

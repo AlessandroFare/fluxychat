@@ -186,6 +186,8 @@ export const EPHEMERAL_MODERATION_CACHE_KEY = "_ephemeral_moderation_cache";
  * `lib/do-ws-sessions.js`.
  */
 export const EPHEMERAL_ROOM_STATE_KEY = "_ephemeral_room_state";
+/** Last-known per-agent status for late joiners (`subscription_succeeded`). */
+export const AGENT_STATUSES_STORAGE_KEY = "_agent_statuses";
 
 /**
  * Consecutive incomplete boots (see `lib/do-crash-guard.js`) before the room
@@ -369,6 +371,8 @@ export class RoomDurableObject {
     this.maxStageSpeakers = 5;
     /** Ephemeral last-known foreground location per track. */
     this.locationTracks = new Map();
+    /** @type {Map<string, { status: string, runId?: string, currentTool?: string, since: number, updatedAt: number }>} */
+    this.agentStatuses = new Map();
     /** JSON bag sent on connect so late joiners render without replaying the log. */
     this.derivedState = {};
     this.derivedSeq = 0;
@@ -474,6 +478,23 @@ export class RoomDurableObject {
       }
       if (typeof roomRaw.derivedSeq === "number" && Number.isFinite(roomRaw.derivedSeq)) {
         this.derivedSeq = roomRaw.derivedSeq;
+      }
+    }
+    const agentRaw = await this.state.storage.get(AGENT_STATUSES_STORAGE_KEY);
+    if (agentRaw && typeof agentRaw === "object" && !Array.isArray(agentRaw)) {
+      for (const [agentId, entry] of Object.entries(agentRaw)) {
+        if (!agentId || !entry || typeof entry !== "object") continue;
+        if (!["running", "idle", "waiting_approval", "error"].includes(entry.status)) continue;
+        const since = Number(entry.since ?? entry.updatedAt);
+        const updatedAt = Number(entry.updatedAt ?? entry.since);
+        const clean = {
+          status: entry.status,
+          since: Number.isFinite(since) ? since : 0,
+          updatedAt: Number.isFinite(updatedAt) ? updatedAt : Number.isFinite(since) ? since : 0,
+        };
+        if (typeof entry.runId === "string" && entry.runId) clean.runId = entry.runId;
+        if (typeof entry.currentTool === "string" && entry.currentTool) clean.currentTool = entry.currentTool;
+        this.agentStatuses.set(agentId, clean);
       }
     }
   }
@@ -605,6 +626,169 @@ export class RoomDurableObject {
 
   getStageSnapshot() {
     return buildStageSnapshot(this.stageByUserId, this.activeSpeakerUserId);
+  }
+
+  getAgentStatusesSnapshot() {
+    return Object.fromEntries(
+      [...this.agentStatuses.entries()].map(([agentId, entry]) => [agentId, { ...entry }]),
+    );
+  }
+
+  async persistAgentStatusesToStorage() {
+    if (!this.state.storage) return;
+    if (this.agentStatuses.size === 0) {
+      await this.state.storage.delete(AGENT_STATUSES_STORAGE_KEY);
+      return;
+    }
+    await this.state.storage.put(AGENT_STATUSES_STORAGE_KEY, this.getAgentStatusesSnapshot());
+  }
+
+  /**
+   * Last-known per-agent status for late joiners, updated from the frames
+   * broadcast to the room (agentTyping, tool, approval, agentRun) so no new
+   * emission is required from agent-runtime. Semantics mirror the core
+   * `reduceAgentStatuses` reducer; storage is best-effort and namespaced.
+   */
+  recordAgentStatusFromBroadcast(message) {
+    const type = message?.type;
+    if (
+      !["agentTyping", "tool_call", "tool_result", "tool_error", "approval_requested", "approval_decision", "agentRun"].includes(type)
+    ) {
+      return;
+    }
+    try {
+      const now = Date.now();
+      const idOf = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+      const runIdOf = (v) => idOf(v) ?? undefined;
+      const textOf = (v) => (typeof v === "string" && v ? v : undefined);
+      const eventRunId = runIdOf(message.runId) ?? runIdOf(message.run?.id);
+      let agentId =
+        idOf(message.agentId) ??
+        (type === "agentRun" ? idOf(message.run?.agentId) ?? idOf(message.run?.agent_id) : null);
+      if (!agentId && eventRunId) {
+        for (const [id, st] of this.agentStatuses) {
+          if (st.runId === eventRunId) { agentId = id; break; }
+        }
+      }
+      if (!agentId && type === "agentRun") {
+        const active = [...this.agentStatuses.entries()].filter(
+          ([, st]) => st.status === "running" || st.status === "waiting_approval",
+        );
+        if (active.length === 1) agentId = active[0][0];
+      }
+      if (!agentId) return;
+      const prev = this.agentStatuses.get(agentId);
+      const sameRun = !prev?.runId || !eventRunId || prev.runId === eventRunId;
+      // Stale-run guard, mirroring core (agentTyping/run_started is exempt).
+      if (prev?.runId && eventRunId && !sameRun && type !== "agentTyping") return;
+      const put = (next) => {
+        if (
+          prev &&
+          prev.status === next.status &&
+          prev.runId === next.runId &&
+          prev.currentTool === next.currentTool &&
+          prev.since === next.since
+        ) {
+          return;
+        }
+        const entry = { status: next.status, since: next.since, updatedAt: now };
+        if (next.runId) entry.runId = next.runId;
+        if (next.currentTool) entry.currentTool = next.currentTool;
+        this.agentStatuses.set(agentId, entry);
+        void this.persistAgentStatusesToStorage().catch((err) =>
+          logError("do.agent_status_persist_failed", err, {
+            roomId: this.roomId || undefined,
+            agentId,
+          }),
+        );
+      };
+      switch (type) {
+        case "agentTyping": {
+          if (message.isTyping) {
+            const continuing = prev?.status === "running";
+            put({
+              status: "running",
+              since: continuing ? prev.since : now,
+              runId: prev?.runId,
+              currentTool: continuing ? prev.currentTool : undefined,
+            });
+          } else if (prev && prev.status !== "idle" && prev.status !== "error") {
+            put({ status: "idle", since: now });
+          }
+          break;
+        }
+        case "tool_call": {
+          if (!eventRunId) break;
+          const toolName = textOf(message.name);
+          if (prev?.status === "waiting_approval" && sameRun && prev.currentTool === toolName) break;
+          const continuing = prev?.status === "running" && sameRun;
+          put({ status: "running", since: continuing ? prev.since : now, runId: eventRunId, currentTool: toolName });
+          break;
+        }
+        case "tool_result":
+        case "tool_error": {
+          if (!eventRunId) break;
+          const toolName = textOf(message.name);
+          if (!prev) put({ status: "running", since: now, runId: eventRunId });
+          else if (prev.status === "waiting_approval" && prev.currentTool === toolName) {
+            put({ status: "running", since: now, runId: eventRunId });
+          } else if (prev.currentTool === toolName) {
+            put({ status: "running", since: prev.since, runId: eventRunId });
+          } else {
+            put({
+              status: "running",
+              since: prev.status === "running" ? prev.since : now,
+              runId: eventRunId,
+              currentTool: prev.currentTool,
+            });
+          }
+          break;
+        }
+        case "approval_requested": {
+          if (!eventRunId) break;
+          const continuing = prev?.status === "waiting_approval" && sameRun;
+          put({
+            status: "waiting_approval",
+            since: continuing ? prev.since : now,
+            runId: eventRunId,
+            currentTool: textOf(message.toolName) ?? textOf(message.name) ?? prev?.currentTool,
+          });
+          break;
+        }
+        case "approval_decision": {
+          if (prev?.status === "waiting_approval") {
+            put({ status: "running", since: now, runId: eventRunId ?? prev.runId });
+          }
+          break;
+        }
+        case "agentRun": {
+          const outcome = String(message.run?.status ?? "");
+          if (outcome === "failed") {
+            put({ status: "error", since: prev?.status === "error" && sameRun ? prev.since : now });
+          } else if (outcome === "interrupted") {
+            put({
+              status: "waiting_approval",
+              since: prev?.status === "waiting_approval" && sameRun ? prev.since : now,
+              runId: eventRunId ?? prev?.runId,
+              currentTool: prev?.currentTool,
+            });
+          } else if (outcome === "queued") {
+            const continuing = (prev?.status === "running" || prev?.status === "waiting_approval") && sameRun;
+            put({
+              status: "running",
+              since: continuing ? prev.since : now,
+              runId: eventRunId ?? prev?.runId,
+              currentTool: continuing ? prev.currentTool : undefined,
+            });
+          } else {
+            put({ status: "idle", since: prev?.status === "idle" ? prev.since : now });
+          }
+          break;
+        }
+      }
+    } catch (err) {
+      logError("do.agent_status_record_failed", err, { roomId: this.roomId || undefined, type });
+    }
   }
 
   broadcastStageState(options = {}) {
@@ -1070,6 +1254,7 @@ export class RoomDurableObject {
           members: presence.members,
           derived: this.derivedState ?? {},
           derivedSeq: this.derivedSeq ?? 0,
+          agentStatuses: this.getAgentStatusesSnapshot(),
         }),
       );
     } catch (err) {
@@ -3268,6 +3453,8 @@ export class RoomDurableObject {
   }
 
   async broadcast(message, options = {}) {
+    // Single hook for agent lifecycle frames (announce + WS agentTyping).
+    this.recordAgentStatusFromBroadcast(message);
     // Always broadcast presence with only the currently active WS connections
     // (recovered-presence entries are not real clients and are excluded from counts).
     if (message.type === "presence") {

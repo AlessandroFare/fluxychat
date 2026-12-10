@@ -470,4 +470,73 @@ describe("room-session message_updated (P12-B UI)", () => {
 
     stop();
   });
+
+  it("seeds agentStatuses from the subscription_succeeded snapshot; newer live events win", async () => {
+    const client = new FluxyChatClient({
+      baseUrl: "http://127.0.0.1:8787",
+      userId: "alice",
+      token: "jwt_abc",
+    });
+    const fake = makeFakeConnection();
+    vi.spyOn(client, "connectRoom").mockReturnValue(fake as unknown as FluxyChatRoomConnection);
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const { store, stop } = createFluxyRoomSession({
+      roomId: "lobby",
+      client,
+      replay: "connect",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const emit = (event: FluxyChatEvent) => {
+      for (const listener of fake.listeners) listener(event);
+    };
+    const snapshot: FluxyChatEvent = {
+      type: "subscription_succeeded",
+      roomId: "lobby",
+      subscriptionCount: 1,
+      members: [],
+      agentStatuses: {
+        bot_1: { status: "idle", since: 1000, updatedAt: 1000 },
+        bot_2: {
+          status: "running",
+          runId: "run_9",
+          currentTool: "search_docs",
+          since: 1000,
+          updatedAt: 1000,
+        },
+        bot_3: { status: "error", updatedAt: 2000 },
+      },
+    };
+
+    // Join after runs already happened: statuses come from the snapshot.
+    emit(snapshot);
+    expect(store.getState().agentStatuses.bot_1).toMatchObject({ status: "idle", since: 1000 });
+    expect(store.getState().agentStatuses.bot_2).toMatchObject({
+      status: "running",
+      runId: "run_9",
+      currentTool: "search_docs",
+    });
+    expect(store.getState().agentStatuses.bot_3).toMatchObject({ status: "error", since: 2000 });
+
+    // A live event after the snapshot wins for that agent.
+    emit({ type: "agentTyping", agentId: "bot_1", isTyping: true });
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("running");
+
+    // Re-delivering the older snapshot (reconnect) must not overwrite live state.
+    emit(snapshot);
+    expect(store.getState().agentStatuses.bot_1?.status).toBe("running");
+
+    emit({
+      type: "agentRun",
+      agentId: "bot_2",
+      run: { id: "run_9", status: "failed", created_at: "2026-06-05T10:00:09.000Z" },
+    });
+    expect(store.getState().agentStatuses.bot_2?.status).toBe("error");
+
+    stop();
+  });
 });

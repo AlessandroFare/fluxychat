@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   OG_PREVIEW_MAX_BYTES,
+  extractMentions,
   fetchOgPreview,
 } from "./message-enrichment.js";
+import { mentionHandlesForAgentInvoke } from "./message-mentions.js";
 
 function createEnv(overrides = {}) {
   const audits = [];
@@ -26,6 +28,35 @@ function createEnv(overrides = {}) {
   };
   return { env, audits };
 }
+
+describe("extractMentions boundary", () => {
+  it("mentions at string start and after non-word characters", () => {
+    expect(extractMentions("@Assistant please look")).toEqual(["Assistant"]);
+    expect(extractMentions("can @Assistant look?")).toEqual(["Assistant"]);
+    expect(extractMentions("(@Assistant)")).toEqual(["Assistant"]);
+    expect(extractMentions("thanks @assistant.")).toEqual(["assistant"]);
+  });
+
+  it("does not mention inside emails or URL userinfo", () => {
+    expect(extractMentions("mail nome@handle.it please")).toEqual([]);
+    expect(extractMentions("https://user@host.example/path")).toEqual([]);
+    expect(extractMentions("@@Assistant")).toEqual([]);
+  });
+
+  it("keeps @here/@channel tokens for member expansion but excludes them from agent invoke", () => {
+    const tokens = extractMentions("@here @channel @Assistant");
+    expect(tokens).toEqual(["here", "channel", "Assistant"]);
+    expect(mentionHandlesForAgentInvoke(tokens)).toEqual(["Assistant"]);
+  });
+
+  it("keeps role/group tokens intact", () => {
+    expect(extractMentions("@role:admin @group:design @assistant-bot_2")).toEqual([
+      "role:admin",
+      "group:design",
+      "assistant-bot_2",
+    ]);
+  });
+});
 
 describe("fetchOgPreview", () => {
   afterEach(() => {

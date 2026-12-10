@@ -48,11 +48,22 @@ describe("scheduled-runners", () => {
 
     const deletes = statements.filter((s) => s.sql.startsWith("DELETE FROM"));
     expect(deletes.map((d) => /DELETE FROM (\w+)/.exec(d.sql)[1])).toEqual(
-      expect.arrayContaining(["room_message_events", "operational_metrics", "webhook_deliveries"]),
+      expect.arrayContaining([
+        "room_message_events",
+        "operational_metrics",
+        "webhook_deliveries",
+        "health_snapshots",
+      ]),
     );
     const events = deletes.find((d) => d.sql.includes("room_message_events"));
     const ageMs = Date.now() - Date.parse(events.params[0]);
     expect(ageMs).toBeGreaterThanOrEqual(30 * 86400000 - 1000);
     expect(ageMs).toBeLessThan(30 * 86400000 + 60000);
+
+    // Status history is purged beyond the 90 days GET /status aggregates.
+    const snapshots = deletes.find((d) => d.sql.includes("health_snapshots"));
+    const snapshotAgeMs = Date.now() - Date.parse(snapshots.params[0]);
+    expect(snapshotAgeMs).toBeGreaterThanOrEqual(90 * 86400000 - 1000);
+    expect(snapshotAgeMs).toBeLessThan(90 * 86400000 + 60000);
   });
 });
