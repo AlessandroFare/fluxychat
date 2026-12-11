@@ -6,7 +6,7 @@ import { Loader2, Network, Plus, Send } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
-import { Button, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -187,40 +187,53 @@ export default function A2AAgentsPage() {
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
       ) : loading ? (
-        <p className="text-sm text-muted-foreground">
-          <Loader2 className="inline h-4 w-4 animate-spin" /> Loading…
-        </p>
+        <div aria-busy="true" className="space-y-2">
+          <p className="sr-only">Loading A2A data…</p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : (
         <div className="space-y-8">
           <Section title="Register agent card">
-            <div className="grid gap-2 md:grid-cols-2">
-              <Input placeholder="agent-id" value={agentId} onChange={(e) => setAgentId(e.target.value)} />
-              <Input placeholder="Display name" value={agentName} onChange={(e) => setAgentName(e.target.value)} />
-              <Input
-                className="md:col-span-2"
-                placeholder="Endpoint URL (optional)"
-                value={endpointUrl}
-                onChange={(e) => setEndpointUrl(e.target.value)}
-              />
+            <div className="grid gap-3 md:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Agent id</span>
+                <Input id="a2a-agent-id" placeholder="agent-id" value={agentId} onChange={(e) => setAgentId(e.target.value)} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Display name</span>
+                <Input id="a2a-agent-name" placeholder="Display name" value={agentName} onChange={(e) => setAgentName(e.target.value)} />
+              </label>
+              <label className="block text-sm md:col-span-2">
+                <span className="mb-1 block font-medium">Endpoint URL (optional)</span>
+                <Input
+                  id="a2a-endpoint-url"
+                  placeholder="Endpoint URL (optional)"
+                  value={endpointUrl}
+                  onChange={(e) => setEndpointUrl(e.target.value)}
+                />
+              </label>
             </div>
-            <Button className="mt-3" size="sm" disabled={busy === "register"} onClick={() => void handleRegister()}>
+            <Button className="mt-3 [@media(pointer:coarse)]:min-h-11" size="sm" disabled={busy === "register"} onClick={() => void handleRegister()}>
               {busy === "register" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Register card
             </Button>
           </Section>
 
           <Section title="Agent cards">
-            <div className="mb-3">
+            <label className="mb-3 block text-sm">
+              <span className="mb-1 block font-medium">Room id to seat this card</span>
               <Input
+                id="a2a-join-room-id"
                 placeholder="Room id to seat this card"
                 value={joinRoomId}
                 onChange={(e) => setJoinRoomId(e.target.value)}
               />
-            </div>
+            </label>
             {cards.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No cards yet.</p>
+              <EmptyState compact title="No cards yet" description="Registered agent cards will show up here." />
             ) : (
-              <ul className="divide-y rounded-lg border border-border">
+              <ul className="divide-y divide-border rounded-sm border border-border">
                 {cards.map((c) => (
                   <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <span>
@@ -229,10 +242,10 @@ export default function A2AAgentsPage() {
                     </span>
                     <div className="flex items-center gap-2">
                       <Badge variant="outline">{c.status}</Badge>
-                      <Button size="sm" variant="outline" disabled={busy === `health-${c.agentId}`} onClick={() => void handleHealth(c)}>
+                      <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === `health-${c.agentId}`} onClick={() => void handleHealth(c)}>
                         Health
                       </Button>
-                      <Button size="sm" variant="outline" disabled={busy === `join-${c.agentId}`} onClick={() => void handleJoinRoom(c)}>
+                      <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === `join-${c.agentId}`} onClick={() => void handleJoinRoom(c)}>
                         Join room
                       </Button>
                     </div>
@@ -243,23 +256,29 @@ export default function A2AAgentsPage() {
           </Section>
 
           <Section title="Tasks">
-            <div className="flex flex-wrap gap-2">
-              <Input placeholder="Task title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} />
-              <Input placeholder="Target agent" value={targetAgentId} onChange={(e) => setTargetAgentId(e.target.value)} />
-              <Button size="sm" disabled={busy === "task"} onClick={() => void handleCreateTask()}>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block min-w-[14rem] flex-1 text-sm">
+                <span className="mb-1 block font-medium">Task title</span>
+                <Input id="a2a-task-title" placeholder="Task title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} />
+              </label>
+              <label className="block min-w-[12rem] flex-1 text-sm">
+                <span className="mb-1 block font-medium">Target agent</span>
+                <Input id="a2a-target-agent" placeholder="Target agent" value={targetAgentId} onChange={(e) => setTargetAgentId(e.target.value)} />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "task"} onClick={() => void handleCreateTask()}>
                 Create task
               </Button>
             </div>
             {tasks.length === 0 ? (
-              <p className="mt-3 text-sm text-muted-foreground">No tasks yet.</p>
+              <EmptyState compact title="No tasks yet" className="mt-3" description="Tasks you create will show up here." />
             ) : (
-              <ul className="mt-3 divide-y rounded-lg border border-border">
+              <ul className="mt-3 divide-y divide-border rounded-sm border border-border">
                 {tasks.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <span>
                       {t.title} <Badge className="ml-2" variant="secondary">{t.status}</Badge>
                     </span>
-                    <Button size="sm" variant="outline" disabled={busy === "env"} onClick={() => void handleSendEnvelope(t.id)}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "env"} onClick={() => void handleSendEnvelope(t.id)}>
                       <Send className="mr-1 h-3 w-3" /> Envelope
                     </Button>
                   </li>

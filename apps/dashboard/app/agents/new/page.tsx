@@ -23,6 +23,7 @@ export default function NewAgentPage() {
       primaryLabel="Create agent"
       onPrimary={() => void createAgent()}
       primaryDisabled={!createForm.name.trim()}
+      primaryHint={createForm.name.trim() ? undefined : "Add a display name to enable Create agent."}
       primaryLoading={creating}
       onCancel={() => router.push("/agents")}
     />

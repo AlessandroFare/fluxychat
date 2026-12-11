@@ -38,27 +38,27 @@ export function LlmProviderRegistryOverview({
           return (
             <div
               key={p.id}
-              className="rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5 text-sm"
+              className="rounded-sm border border-border bg-muted/20 px-3 py-2.5 text-sm"
             >
               <div className="font-medium text-foreground">{p.label}</div>
-              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{p.id}</p>
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">{p.id}</p>
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <LlmCredentialStatus status={full?.credentialStatus} />
                 {full?.supportsStreaming ? (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
                     <Zap className="h-3 w-3" />
                     stream
                   </span>
                 ) : null}
                 {full?.supportsTools ? (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
                     <Wrench className="h-3 w-3" />
                     tools
                   </span>
                 ) : null}
               </div>
-              <p className="mt-1 text-[10px] text-muted-foreground">
-                {full?.models.length ?? 0} preset models · {full?.apiStyle ?? ""}
+              <p className="mt-1 text-xs tabular-nums text-muted-foreground">
+                {full?.models.length ?? 0} preset models · {full?.apiStyle ?? "Not available"}
               </p>
             </div>
           );

@@ -33,7 +33,7 @@ export function HeaderAuth() {
           <span className="font-medium text-foreground">{activeProject.name}</span>
         </div>
       ) : phase === "jwt_only" ? (
-        <span className="hidden text-xs text-amber-700 sm:inline">No active project</span>
+        <span className="hidden text-xs text-amber-800 dark:text-amber-300 sm:inline">No active project</span>
       ) : null}
       <button
         type="button"

@@ -7,7 +7,7 @@ import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
 import { ConfirmDialog } from "../../components/confirm-dialog";
-import { Button, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -154,35 +154,42 @@ export default function AgentDebatePage() {
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
       ) : loading ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-        </p>
+        <div aria-busy="true" className="space-y-2">
+          <p className="sr-only">Loading debate roles…</p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : (
         <div className="space-y-8">
           <Section title="Debate roles">
             <div className="mb-3 flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled={!!busy} onClick={() => void handleSeed()}>
+              <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => void handleSeed()}>
                 <Plus className="mr-2 h-4 w-4" />
                 Seed defaults
               </Button>
             </div>
             {roles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No roles yet. Seed defaults to start.</p>
+              <EmptyState
+                compact
+                title="No roles yet"
+                description="Seed defaults to start."
+              />
             ) : (
-              <ul className="space-y-2">
+              <ul className="divide-y divide-border rounded-sm border border-border">
                 {roles.map((role) => (
-                  <li key={role.id} className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2">
-                    <div>
+                  <li key={role.id} className="flex items-start justify-between gap-3 px-3 py-2">
+                    <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Scale className="h-4 w-4 text-violet-600" />
+                        <Scale className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <span className="font-medium text-sm">{role.roleName}</span>
                         {!role.enabled ? <Badge variant="outline">disabled</Badge> : null}
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{role.systemPrompt}</p>
+                      <p className="mt-1 text-xs break-words text-muted-foreground">{role.systemPrompt}</p>
                     </div>
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="shrink-0 [@media(pointer:coarse)]:min-h-11"
                       disabled={!!busy}
                       onClick={() => setPendingDelete(role)}
                       aria-label={`Delete ${role.roleName}`}
@@ -194,30 +201,44 @@ export default function AgentDebatePage() {
               </ul>
             )}
 
-            <div className="mt-4 grid gap-2 md:grid-cols-2">
-              <Input value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder="Role name" />
-              <Input
-                value={rolePrompt}
-                onChange={(e) => setRolePrompt(e.target.value)}
-                placeholder="System prompt (short)"
-              />
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Role name</span>
+                <Input id="debate-role-name" value={roleName} onChange={(e) => setRoleName(e.target.value)} placeholder="Role name" />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">System prompt (short)</span>
+                <Input
+                  id="debate-role-prompt"
+                  value={rolePrompt}
+                  onChange={(e) => setRolePrompt(e.target.value)}
+                  placeholder="System prompt (short)"
+                />
+              </label>
             </div>
-            <Button className="mt-2" size="sm" disabled={!!busy} onClick={() => void handleCreateRole()}>
+            <Button className="mt-3 [@media(pointer:coarse)]:min-h-11" size="sm" disabled={!!busy} onClick={() => void handleCreateRole()}>
               Add role
             </Button>
           </Section>
 
           <Section title="Run debate in room">
             <div className="grid gap-3">
-              <Input value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="Room id" />
-              <textarea
-                className="min-h-[80px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                value={prompt}
-                onChange={(e) => setPrompt(e.target.value)}
-                placeholder="Question for the debate"
-              />
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Room id</span>
+                <Input id="debate-room-id" value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="Room id" />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Question for the debate</span>
+                <textarea
+                  id="debate-prompt"
+                  className="min-h-[80px] w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  placeholder="Question for the debate"
+                />
+              </label>
             </div>
-            <Button className="mt-3" disabled={busy === "run"} onClick={() => void handleRun()}>
+            <Button className="mt-3 [@media(pointer:coarse)]:min-h-11" disabled={busy === "run"} onClick={() => void handleRun()}>
               {busy === "run" ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -238,17 +259,17 @@ export default function AgentDebatePage() {
 
           {sessions.length > 0 ? (
             <Section title="Recent sessions">
-              <ul className="space-y-2 text-sm">
+              <ul className="divide-y divide-border rounded-sm border border-border text-sm">
                 {sessions.slice(0, 5).map((s) => (
-                  <li key={s.id} className="rounded-lg border px-3 py-2">
+                  <li key={s.id} className="px-3 py-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="outline">{s.status}</Badge>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(s.createdAt)}</span>
+                      <time dateTime={s.createdAt} className="text-xs tabular-nums text-muted-foreground">{formatDateTime(s.createdAt)}</time>
                       {s.latencyMs != null ? (
-                        <span className="text-xs text-muted-foreground">{s.latencyMs}ms</span>
+                        <span className="text-xs tabular-nums text-muted-foreground">{s.latencyMs}ms</span>
                       ) : null}
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs">{s.prompt}</p>
+                    <p className="mt-1 text-xs break-words">{s.prompt}</p>
                   </li>
                 ))}
               </ul>

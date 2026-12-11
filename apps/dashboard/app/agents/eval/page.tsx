@@ -6,7 +6,7 @@ import { ClipboardCheck, Loader2, Play, Plus, Upload, FlaskConical } from "lucid
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
-import { Button, EmptyState, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -151,19 +151,24 @@ export default function AgentEvalPage() {
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
       ) : loading ? (
-        <p className="text-sm text-muted-foreground">
-          <Loader2 className="inline h-4 w-4 animate-spin" /> Loading…
-        </p>
+        <div aria-busy="true" className="space-y-2">
+          <p className="sr-only">Loading eval datasets…</p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : (
         <div className="space-y-8">
           <Section title="Create dataset">
-            <div className="flex flex-wrap gap-2">
-              <Input value={datasetName} onChange={(e) => setDatasetName(e.target.value)} placeholder="Dataset name" />
-              <Button size="sm" disabled={busy === "create"} onClick={() => void handleCreateDefault()}>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block min-w-[16rem] flex-1 text-sm">
+                <span className="mb-1 block font-medium">Dataset name</span>
+                <Input id="eval-dataset-name" value={datasetName} onChange={(e) => setDatasetName(e.target.value)} placeholder="Dataset name" />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "create"} onClick={() => void handleCreateDefault()}>
                 {busy === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
                 Add smoke dataset
               </Button>
-              <Button size="sm" variant="outline" disabled={busy === "otel"} onClick={() => void handleExportOtel()}>
+              <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "otel"} onClick={() => void handleExportOtel()}>
                 {busy === "otel" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
                 Export OTel spans
               </Button>
@@ -184,17 +189,23 @@ export default function AgentEvalPage() {
                 </span>
               ) : null}
             </p>
-            <div className="flex flex-wrap gap-2">
-              <Input
-                value={captureRunId}
-                onChange={(e) => setCaptureRunId(e.target.value)}
-                placeholder="Failed run UUID"
-                className="min-w-[280px] font-mono text-xs"
-              />
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="block min-w-[280px] flex-1 text-sm">
+                <span className="mb-1 block font-medium">Failed run UUID</span>
+                <Input
+                  id="eval-capture-run-id"
+                  value={captureRunId}
+                  onChange={(e) => setCaptureRunId(e.target.value)}
+                  placeholder="Failed run UUID"
+                  className="font-mono text-xs"
+                />
+              </label>
               <Button
                 size="sm"
                 variant="secondary"
+                className="[@media(pointer:coarse)]:min-h-11"
                 disabled={busy === "capture" || !captureRunId.trim()}
+                aria-describedby={captureRunId.trim() ? undefined : "eval-capture-hint"}
                 onClick={() => void handleCaptureFromRun()}
               >
                 {busy === "capture" ? (
@@ -204,6 +215,11 @@ export default function AgentEvalPage() {
                 )}
                 Capture as eval case
               </Button>
+              {!captureRunId.trim() ? (
+                <span id="eval-capture-hint" className="text-xs text-muted-foreground">
+                  Paste a failed run UUID to enable capture.
+                </span>
+              ) : null}
             </div>
           </Section>
 
@@ -215,15 +231,15 @@ export default function AgentEvalPage() {
                 description="Datasets you create will show up here."
               />
             ) : (
-              <ul className="divide-y rounded-lg border border-border">
+              <ul className="divide-y divide-border rounded-sm border border-border">
                 {datasets.map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <span>
                       <ClipboardCheck className="mr-1 inline h-4 w-4" />
                       {d.name}
-                      <span className="ml-2 text-muted-foreground">{d.cases.length} cases</span>
+                      <span className="ml-2 tabular-nums text-muted-foreground">{d.cases.length} cases</span>
                     </span>
-                    <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleRun(d.id)}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => void handleRun(d.id)}>
                       {busy === `run-${d.id}` ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Play className="mr-1 h-3 w-3" />}
                       Run eval
                     </Button>
@@ -235,16 +251,21 @@ export default function AgentEvalPage() {
 
           <Section title="Recent eval runs">
             {runs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No eval runs yet.</p>
+              <EmptyState
+                compact
+                title="No eval runs yet"
+                description="Runs you start from a dataset will show up here."
+              />
             ) : (
-              <ul className="divide-y rounded-lg border border-border">
+              <ul className="divide-y divide-border rounded-sm border border-border">
                 {runs.map((r) => (
                   <li key={r.id} className="px-4 py-3 text-sm">
                     <Badge variant={r.status === "passed" ? "default" : r.status === "failed" ? "destructive" : "secondary"}>
                       {r.status}
                     </Badge>
-                    <span className="ml-2 text-muted-foreground">
-                      {r.passCount}/{r.passCount + r.failCount} pass · {formatDateTime(r.createdAt)}
+                    <span className="ml-2 tabular-nums text-muted-foreground">
+                      {r.passCount}/{r.passCount + r.failCount} pass ·{" "}
+                      <time dateTime={r.createdAt}>{formatDateTime(r.createdAt)}</time>
                     </span>
                   </li>
                 ))}

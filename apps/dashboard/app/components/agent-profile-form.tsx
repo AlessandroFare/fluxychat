@@ -25,9 +25,9 @@ function AgentProfileSection({
   children,
 }: AgentProfileSectionProps) {
   return (
-    <section className="rounded-xl border border-border/60 bg-muted/10 p-4 sm:p-5">
+    <section className="rounded-sm border border-border bg-muted/10 p-4 sm:p-5">
       <div className="mb-4 flex items-start gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-brand/10 text-brand">
           {icon}
         </div>
         <div>
@@ -68,15 +68,17 @@ export function AgentProfileForm({
         icon={<Bot className="h-4 w-4" aria-hidden />}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Display name" hint="Shown in the console and agent list.">
+          <FormField label="Display name" hint="Shown in the console and agent list." htmlFor="agent-profile-name">
             <Input
+              id="agent-profile-name"
               value={values.name}
               onChange={(e) => onChange({ name: e.target.value })}
               placeholder="Support bot"
             />
           </FormField>
-          <FormField label="Handle" hint="Optional @mention id: letters, numbers, _ and - only (e.g. support → @support).">
+          <FormField label="Handle" hint="Optional @mention id: letters, numbers, _ and - only (e.g. support → @support)." htmlFor="agent-profile-handle">
             <Input
+              id="agent-profile-handle"
               value={values.handle}
               onChange={(e) => onChange({ handle: e.target.value })}
               placeholder="assistant"
@@ -128,9 +130,11 @@ export function AgentProfileForm({
           <FormField
             label="Capabilities"
             hint="Comma-separated (chat, summarize, moderate…)."
+            htmlFor="agent-profile-capabilities"
             className="flex-1 mb-0"
           >
             <Input
+              id="agent-profile-capabilities"
               value={values.capabilities}
               onChange={(e) => onChange({ capabilities: e.target.value })}
               placeholder="chat"
@@ -168,8 +172,10 @@ export function AgentProfileForm({
         <FormField
           label="System prompt (agent instructions)"
           hint="What the agent is told about itself and its job. Sent on every invoke."
+          htmlFor="agent-profile-system-prompt"
         >
           <Textarea
+            id="agent-profile-system-prompt"
             value={values.systemPrompt}
             onChange={(e) => onChange({ systemPrompt: e.target.value })}
             placeholder="You are a helpful assistant for this product…"
@@ -185,15 +191,17 @@ export function AgentProfileForm({
         icon={<Link2 className="h-4 w-4" aria-hidden />}
       >
         <div className="grid gap-4 sm:grid-cols-1">
-          <FormField label="Context fetch URL" hint="Called before the LLM run for extra context.">
+          <FormField label="Context fetch URL" hint="Called before the LLM run for extra context." htmlFor="agent-profile-context-fetch-url">
             <Input
+              id="agent-profile-context-fetch-url"
               value={values.contextFetchUrl}
               onChange={(e) => onChange({ contextFetchUrl: e.target.value })}
               placeholder="https://your-app.example/api/agent-context"
             />
           </FormField>
-          <FormField label="Tool execute URL" hint="Function-calling callback endpoint.">
+          <FormField label="Tool execute URL" hint="Function-calling callback endpoint." htmlFor="agent-profile-tool-execute-url">
             <Input
+              id="agent-profile-tool-execute-url"
               value={values.toolExecuteUrl}
               onChange={(e) => onChange({ toolExecuteUrl: e.target.value })}
               placeholder="https://your-app.example/api/agent-tools"

@@ -11,7 +11,7 @@ import {
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
-import { Button, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -258,18 +258,29 @@ export default function CrossOrgAgentsPage() {
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
       ) : loading ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading…
-        </p>
+        <div aria-busy="true" className="space-y-2">
+          <p className="sr-only">Loading cross-org rooms…</p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : (
         <div className="space-y-8">
           <Section title="Create pilot room">
             <div className="grid gap-3 md:grid-cols-2">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Room name" />
-              <Input value={orgAId} onChange={(e) => setOrgAId(e.target.value)} placeholder="Org A id" />
-              <Input value={orgBId} onChange={(e) => setOrgBId(e.target.value)} placeholder="Org B id" />
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Room name</span>
+                <Input id="cross-org-room-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Room name" />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Org A id</span>
+                <Input id="cross-org-org-a" value={orgAId} onChange={(e) => setOrgAId(e.target.value)} placeholder="Org A id" />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Org B id</span>
+                <Input id="cross-org-org-b" value={orgBId} onChange={(e) => setOrgBId(e.target.value)} placeholder="Org B id" />
+              </label>
             </div>
-            <Button className="mt-3" onClick={() => void handleCreateRoom()} disabled={busy === "create"}>
+            <Button className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void handleCreateRoom()} disabled={busy === "create"}>
               {busy === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Create cross-org room
             </Button>
@@ -277,22 +288,26 @@ export default function CrossOrgAgentsPage() {
 
           <Section title="Rooms">
             {rooms.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No cross-org rooms yet.</p>
+              <EmptyState compact title="No cross-org rooms yet" description="Create a pilot room to start a negotiation." />
             ) : (
               <ul className="space-y-2">
                 {rooms.map((room) => (
                   <li key={room.id}>
                     <button
                       type="button"
-                      className={`w-full rounded-lg border px-4 py-3 text-left text-sm ${
+                      aria-pressed={selectedId === room.id}
+                      className={`w-full rounded-sm border px-4 py-3 text-left text-sm [@media(pointer:coarse)]:min-h-11 ${
                         selectedId === room.id ? "border-brand bg-brand/5" : "border-border"
                       }`}
                       onClick={() => setSelectedId(room.id)}
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <Handshake className="h-4 w-4 text-brand" />
-                        <span className="font-medium">{room.name}</span>
+                        <span className={selectedId === room.id ? "font-semibold" : "font-medium"}>{room.name}</span>
                         <Badge variant="secondary">{room.status}</Badge>
+                        {selectedId === room.id ? (
+                          <span className="text-xs font-semibold text-foreground">Selected</span>
+                        ) : null}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {room.orgAId} ↔ {room.orgBId} · chat{" "}
@@ -309,14 +324,14 @@ export default function CrossOrgAgentsPage() {
 
           {selected ? (
             <Section title={`Pilot: ${selected.name}`}>
-              <p className="mb-3 text-xs text-muted-foreground">
+              <p className="mb-3 text-xs tabular-nums text-muted-foreground">
                 Audit entries: {auditCount} · Max negotiation rounds: {selected.maxRounds}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => void handleRegisterOrgA()} disabled={!!busy}>
+                <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleRegisterOrgA()} disabled={!!busy}>
                   Register Org A agent + card
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => void handleRegisterOrgB()} disabled={!!busy}>
+                <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleRegisterOrgB()} disabled={!!busy}>
                   Register Org B agent + card
                 </Button>
               </div>
@@ -324,37 +339,39 @@ export default function CrossOrgAgentsPage() {
               <label className="mt-4 block text-sm">
                 <span className="mb-1 block font-medium">Commitment terms (JSON)</span>
                 <p className="mb-2 text-xs text-muted-foreground">
-                  Include <code className="text-[10px]">floorPrice</code> or{" "}
-                  <code className="text-[10px]">min_price</code> to reject counters below your minimum.
+                  Include <code className="text-xs">floorPrice</code> or{" "}
+                  <code className="text-xs">min_price</code> to reject counters below your minimum.
                 </p>
                 <textarea
-                  className="min-h-[80px] w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-xs"
+                  id="cross-org-terms-json"
+                  className="min-h-[80px] w-full rounded-sm border border-border bg-background px-3 py-2 font-mono text-xs"
                   value={termsJson}
                   onChange={(e) => setTermsJson(e.target.value)}
                 />
               </label>
-              <Button className="mt-2" size="sm" onClick={() => void handlePropose()} disabled={busy === "propose"}>
+              <Button className="mt-2 [@media(pointer:coarse)]:min-h-11" size="sm" onClick={() => void handlePropose()} disabled={busy === "propose"}>
                 Propose commitment (Org A)
               </Button>
 
               {commitments.length > 0 ? (
                 <Panel className="mt-4 p-4">
                   <p className="text-sm font-medium">Latest commitment</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="mt-1 text-xs tabular-nums text-muted-foreground">
                     State: <Badge variant="outline">{commitments[0].state}</Badge> · round {commitments[0].roundNumber}
                   </p>
-                  <pre className="mt-2 max-h-32 overflow-auto rounded bg-muted/40 p-2 font-mono text-[10px]">
+                  <pre className="mt-2 max-h-32 overflow-auto rounded-sm bg-muted/40 p-2 font-mono text-xs">
                     {JSON.stringify(commitments[0].terms, null, 2)}
                   </pre>
                   {["proposed", "countered"].includes(commitments[0].state) ? (
                     <div className="mt-3 space-y-2">
-                      <label className="block text-xs font-medium">Counter terms (Org B JSON)</label>
+                      <label htmlFor="cross-org-counter-terms-json" className="block text-xs font-medium">Counter terms (Org B JSON)</label>
                       <textarea
-                        className="min-h-[60px] w-full rounded-md border border-border bg-background px-3 py-2 font-mono text-xs"
+                        id="cross-org-counter-terms-json"
+                        className="min-h-[60px] w-full rounded-sm border border-border bg-background px-3 py-2 font-mono text-xs"
                         value={counterTermsJson}
                         onChange={(e) => setCounterTermsJson(e.target.value)}
                       />
-                      <Button size="sm" variant="secondary" onClick={() => void handleCounter()} disabled={busy === "counter"}>
+                      <Button size="sm" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleCounter()} disabled={busy === "counter"}>
                         Counter-offer (Org B)
                       </Button>
                     </div>
@@ -363,6 +380,7 @@ export default function CrossOrgAgentsPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       disabled={!!busy}
                       onClick={() => void handleApprove(selected.orgAId)}
                     >
@@ -371,6 +389,7 @@ export default function CrossOrgAgentsPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       disabled={!!busy}
                       onClick={() => void handleApprove(selected.orgBId)}
                     >

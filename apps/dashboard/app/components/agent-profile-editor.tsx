@@ -18,6 +18,7 @@ interface AgentProfileEditorProps {
   onPrimary: () => void;
   primaryDisabled?: boolean;
   primaryLoading?: boolean;
+  primaryHint?: string;
   onCancel?: () => void;
 }
 
@@ -32,10 +33,11 @@ export function AgentProfileEditor({
   onPrimary,
   primaryDisabled,
   primaryLoading,
+  primaryHint,
   onCancel,
 }: AgentProfileEditorProps) {
   return (
-    <Panel className="rounded-2xl p-6">
+    <Panel className="rounded-sm p-6">
       <ConsolePanelHeader title={title} description={description} onClose={onCancel} />
       <AgentProfileForm
         values={values}
@@ -48,6 +50,7 @@ export function AgentProfileEditor({
         onPrimary={onPrimary}
         primaryDisabled={primaryDisabled}
         primaryLoading={primaryLoading}
+        primaryHint={primaryHint}
         onCancel={onCancel}
       />
     </Panel>

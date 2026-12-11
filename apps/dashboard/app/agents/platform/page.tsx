@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { ConsoleShell } from "@/app/components/console-shell";
 import { ConsolePageHeader } from "@/app/components/console-page-header";
+import { ConsoleFeedback } from "@/app/components/console-feedback";
 import { ConsoleProjectRoomBar } from "@/app/components/console-project-room-bar";
 import { WorkerBackendBadge } from "@/app/components/worker-backend-badge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -110,9 +111,7 @@ export default function AgentPlatformPage() {
         hint={workerPlatform ? "Agents, versions, deploy, memory, spend, and A/B counters are D1. Personality and tier tables stay SDK helpers." : "Sign in so listAgents hits the Worker."}
       />
 
-      {workerError ? (
-        <p className="mx-4 mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600">{workerError}</p>
-      ) : null}
+      <ConsoleFeedback error={workerError} className="mx-4 mt-2 space-y-3" />
 
       <div className="flex flex-wrap gap-1 border-b border-border px-4 py-2">
         {tabs.map((tab) => (
@@ -120,9 +119,10 @@ export default function AgentPlatformPage() {
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
+            aria-pressed={activeTab === tab.id}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
-              activeTab === tab.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted",
+              "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
+              activeTab === tab.id ? "bg-foreground font-semibold text-background" : "text-muted-foreground hover:bg-muted",
             )}
           >
             {tab.icon}
@@ -218,10 +218,10 @@ function AgentsPanel({
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {workerAgents.map((agent) => (
-            <div key={agent.id} className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <div key={agent.id} className="rounded-sm border border-border bg-card p-3">
               <div className="text-sm font-semibold">{agent.name}</div>
-              <code className="text-[10px] text-muted-foreground">{agent.id}</code>
-              <div className="mt-1 text-[10px] uppercase text-muted-foreground">{agent.status}</div>
+              <code className="text-xs text-muted-foreground">{agent.id}</code>
+              <div className="mt-1 text-xs font-medium uppercase text-muted-foreground">{agent.status}</div>
             </div>
           ))}
         </div>
@@ -285,21 +285,21 @@ function BuilderPanel({
         </h3>
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium">Name *</label>
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Agent name" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <label htmlFor="platform-builder-name" className="mb-1 block text-xs font-medium">Name *</label>
+            <input id="platform-builder-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Agent name" className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">Description</label>
-            <input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What does this agent do?" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <label htmlFor="platform-builder-description" className="mb-1 block text-xs font-medium">Description</label>
+            <input id="platform-builder-description" value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="What does this agent do?" className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm" />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">System prompt</label>
-            <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="You are..." rows={3} className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <label htmlFor="platform-builder-prompt" className="mb-1 block text-xs font-medium">System prompt</label>
+            <textarea id="platform-builder-prompt" value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="You are..." rows={3} className="w-full resize-none rounded-sm border border-border bg-background px-3 py-2 text-sm" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-medium">Model</label>
-              <select value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
+              <label htmlFor="platform-builder-model" className="mb-1 block text-xs font-medium">Model</label>
+              <select id="platform-builder-model" value={model} onChange={(e) => setModel(e.target.value)} className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm">
                 <option value="gpt-4o">GPT-4o</option>
                 <option value="gpt-4o-mini">GPT-4o mini</option>
                 <option value="claude-sonnet">Claude Sonnet</option>
@@ -307,8 +307,8 @@ function BuilderPanel({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium">Tier</label>
-              <select value={tier} onChange={(e) => setTier(e.target.value as AgentTier)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
+              <label htmlFor="platform-builder-tier" className="mb-1 block text-xs font-medium">Tier</label>
+              <select id="platform-builder-tier" value={tier} onChange={(e) => setTier(e.target.value as AgentTier)} className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm">
                 <option value="free">Free</option>
                 <option value="starter">Starter</option>
                 <option value="pro">Pro</option>
@@ -317,12 +317,17 @@ function BuilderPanel({
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">Tools (comma-separated)</label>
-            <input value={tools} onChange={(e) => setTools(e.target.value)} placeholder="faq_search, ticket_create" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+            <label htmlFor="platform-builder-tools" className="mb-1 block text-xs font-medium">Tools (comma-separated)</label>
+            <input id="platform-builder-tools" value={tools} onChange={(e) => setTools(e.target.value)} placeholder="faq_search, ticket_create" className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm" />
           </div>
-          <button type="button" onClick={handleCreate} disabled={!name.trim()} className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+          <button type="button" onClick={handleCreate} disabled={!name.trim()} aria-describedby={name.trim() ? undefined : "platform-builder-name-hint"} className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">
             <Plus className="mr-1 inline size-3.5" /> Create agent
           </button>
+          {!name.trim() ? (
+            <p id="platform-builder-name-hint" className="text-xs text-muted-foreground">
+              Add a name to enable Create agent.
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -330,23 +335,23 @@ function BuilderPanel({
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Visual flow builder
         </h3>
-        <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+        <div className="rounded-sm border border-border bg-card p-4">
           <p className="mb-3 text-xs text-muted-foreground">Define a trigger → condition → action flow for your agent.</p>
           <div className="space-y-2">
             {[
-              { type: "trigger", label: "Message received", color: "bg-blue-500/15 text-blue-600" },
-              { type: "condition", label: "Is it a FAQ?", color: "bg-amber-500/15 text-amber-600" },
-              { type: "llm_call", label: "Generate response", color: "bg-purple-500/15 text-purple-600" },
-              { type: "output", label: "Send reply", color: "bg-green-500/15 text-green-600" },
+              { type: "trigger", label: "Message received", color: "bg-muted text-foreground" },
+              { type: "condition", label: "Is it a FAQ?", color: "bg-muted text-foreground" },
+              { type: "llm_call", label: "Generate response", color: "bg-muted text-foreground" },
+              { type: "output", label: "Send reply", color: "bg-muted text-foreground" },
             ].map((step, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className={cn("rounded px-2 py-1 text-[10px] font-semibold uppercase", step.color)}>{step.type}</span>
+                <span className={cn("rounded px-2 py-1 text-xs font-semibold uppercase", step.color)}>{step.type}</span>
                 <span className="text-sm">{step.label}</span>
                 {i < 3 && <ArrowRight className="ml-auto size-3 text-muted-foreground" />}
               </div>
             ))}
           </div>
-          <div className="mt-3 rounded bg-muted/50 p-2 text-[10px] font-mono text-muted-foreground">
+          <div className="mt-3 rounded bg-muted/50 p-2 text-xs font-mono text-muted-foreground">
             createFlow([ trigger, condition, llm_call, output ])
           </div>
         </div>
@@ -396,13 +401,16 @@ function VersioningPanel({
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <label className="text-xs font-medium">Agent:</label>
-        <select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm">
+        <label htmlFor="platform-versioning-agent" className="text-xs font-medium">Agent:</label>
+        <select id="platform-versioning-agent" value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="rounded-sm border border-border bg-background px-3 py-1.5 text-sm">
           {workerAgents.map((agent) => (
             <option key={agent.id} value={agent.id}>{agent.name} ({agent.id})</option>
           ))}
         </select>
-        <input value={message} onChange={(e) => setMessage(e.target.value)} className="min-w-[12rem] flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm" />
+        <label className="min-w-[12rem] flex-1 text-xs font-medium">
+          Commit message
+          <input id="platform-versioning-message" value={message} onChange={(e) => setMessage(e.target.value)} className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-1.5 text-sm font-normal" />
+        </label>
         <button
           type="button"
           onClick={() => {
@@ -415,7 +423,7 @@ function VersioningPanel({
               })
               .catch((err) => onWorkerError(err instanceof Error ? err.message : "Commit failed"));
           }}
-          className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+          className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
         >
           Commit version
         </button>
@@ -427,18 +435,18 @@ function VersioningPanel({
       <div className="space-y-2">
         {versions.map((v, i) => (
           <div key={`${v.version}-${v.commitHash}`} className={cn(
-            "flex items-center gap-3 rounded-lg border p-3",
+            "flex items-center gap-3 rounded-sm border p-3",
             i === 0 ? "border-foreground bg-foreground/5" : "border-border bg-card",
           )}>
             <GitBranch className="size-4 text-muted-foreground" />
             <div className="flex-1">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold">{v.version}</span>
-                <code className="text-[10px] text-muted-foreground">{v.commitHash.slice(0, 8)}</code>
-                {i === 0 && <span className="rounded bg-green-500/15 px-1.5 py-0.5 text-[9px] font-semibold text-green-600">LATEST</span>}
+                <code className="text-xs text-muted-foreground">{v.commitHash.slice(0, 8)}</code>
+                {i === 0 && <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">LATEST</span>}
               </div>
-              <div className="text-xs text-muted-foreground">{v.message || "None"}</div>
-              <div className="text-[10px] text-muted-foreground">by {v.author} · {new Date(v.createdAt).toLocaleString()}</div>
+              <div className="text-xs text-muted-foreground">{v.message || "No message"}</div>
+              <div className="text-xs tabular-nums text-muted-foreground">by {v.author} · <time dateTime={v.createdAt}>{new Date(v.createdAt).toLocaleString()}</time></div>
             </div>
           </div>
         ))}
@@ -463,7 +471,7 @@ function DeployPanel({
   const [selectedAgent, setSelectedAgent] = useState("");
   const [deploys, setDeploys] = useState<DeployStage[]>([]);
   const stages: Array<"dev" | "staging" | "production"> = ["dev", "staging", "production"];
-  const stageColors = { dev: "bg-blue-500/15 text-blue-600", staging: "bg-amber-500/15 text-amber-600", production: "bg-green-500/15 text-green-600" };
+  const stageColors = { dev: "bg-muted text-foreground", staging: "bg-muted text-foreground", production: "bg-muted text-foreground" };
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- state initialised or synced from an external source after mount
@@ -503,8 +511,8 @@ function DeployPanel({
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
-        <label className="text-xs font-medium">Agent:</label>
-        <select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="rounded-lg border border-border bg-background px-3 py-1.5 text-sm">
+        <label htmlFor="platform-deploy-agent" className="text-xs font-medium">Agent:</label>
+        <select id="platform-deploy-agent" value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="rounded-sm border border-border bg-background px-3 py-1.5 text-sm">
           {workerAgents.map((agent) => (
             <option key={agent.id} value={agent.id}>{agent.name}</option>
           ))}
@@ -516,15 +524,15 @@ function DeployPanel({
           const stageDeploys = deploys.filter((d) => d.stage === stage);
           const active = stageDeploys.find((d) => d.status === "active");
           return (
-            <div key={stage} className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+            <div key={stage} className="rounded-sm border border-border bg-card p-4">
               <div className="flex items-center gap-2">
-                <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold uppercase", stageColors[stage])}>{stage}</span>
-                {active && <CheckCircle2 className="size-3.5 text-green-500" />}
+                <span className={cn("rounded px-2 py-0.5 text-xs font-semibold uppercase", stageColors[stage])}>{stage}</span>
+                {active && <CheckCircle2 className="size-3.5 text-[var(--accent-text)]" />}
               </div>
               {active ? (
                 <div className="mt-2">
                   <div className="text-sm font-medium">{active.version}</div>
-                  <div className="text-[10px] text-muted-foreground">by {active.deployedBy} · {new Date(active.deployedAt).toLocaleString()}</div>
+                  <div className="text-xs tabular-nums text-muted-foreground">by {active.deployedBy} · <time dateTime={active.deployedAt}>{new Date(active.deployedAt).toLocaleString()}</time></div>
                 </div>
               ) : (
                 <p className="mt-2 text-xs text-muted-foreground">No active deploy</p>
@@ -532,12 +540,12 @@ function DeployPanel({
               <button
                 type="button"
                 onClick={() => deployStage(stage)}
-                className="mt-2 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted"
+                className="mt-2 rounded-sm border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11"
               >
                 Commit + deploy
               </button>
               {stageDeploys.length > 1 ? (
-                <div className="mt-2 text-[10px] text-muted-foreground">{stageDeploys.length} rows in D1</div>
+                <div className="mt-2 text-xs text-muted-foreground">{stageDeploys.length} rows in D1</div>
               ) : null}
             </div>
           );
@@ -592,18 +600,18 @@ function SandboxPanel({
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Testing sandbox</h3>
         <p className="mb-3 text-xs text-muted-foreground">Loads the D1 config, then `runSandbox` in the browser. No LLM call, no D1 write.</p>
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium">Agent</label>
-          <select value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
+          <label htmlFor="platform-sandbox-agent" className="mb-1 block text-xs font-medium">Agent</label>
+          <select id="platform-sandbox-agent" value={selectedAgent} onChange={(e) => setSelectedAgent(e.target.value)} className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm">
             {workerAgents.map((agent) => (
               <option key={agent.id} value={agent.id}>{agent.name}</option>
             ))}
           </select>
         </div>
         <div className="mb-3">
-          <label className="mb-1 block text-xs font-medium">Test input</label>
-          <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3} className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+          <label htmlFor="platform-sandbox-input" className="mb-1 block text-xs font-medium">Test input</label>
+          <textarea id="platform-sandbox-input" value={input} onChange={(e) => setInput(e.target.value)} rows={3} className="w-full resize-none rounded-sm border border-border bg-background px-3 py-2 text-sm" />
         </div>
-        <button type="button" onClick={handleRun} className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90">
+        <button type="button" onClick={handleRun} className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 [@media(pointer:coarse)]:min-h-11">
           <FlaskConical className="mr-1 inline size-3.5" /> Run sandbox test
         </button>
       </div>
@@ -612,29 +620,29 @@ function SandboxPanel({
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Result</h3>
         {result ? (
           <div className="space-y-3">
-            <div className={cn("flex items-center gap-2 rounded-lg p-2 text-sm font-medium", result.success ? "bg-green-500/10 text-green-600" : "bg-red-500/10 text-red-600")}>
+            <div className={cn("flex items-center gap-2 rounded-sm p-2 text-sm font-medium", "border border-border bg-muted/60 text-foreground")}>
               {result.success ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
               {result.success ? "Success" : "Failed"} · {result.duration}ms
             </div>
-            <div className="rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
-              <div className="text-[10px] uppercase text-muted-foreground">Output</div>
+            <div className="rounded-sm border border-border bg-card p-3">
+              <div className="text-xs uppercase text-muted-foreground">Output</div>
               <p className="mt-1 text-sm">{result.output}</p>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg bg-card shadow-[var(--shadow-2)] p-2 text-center">
-                <div className="text-[10px] uppercase text-muted-foreground">Input tokens</div>
+              <div className="rounded-sm border border-border bg-card p-2 text-center">
+                <div className="text-xs uppercase text-muted-foreground">Input tokens</div>
                 <div className="text-sm font-bold tabular-nums">{result.tokenUsage.input}</div>
               </div>
-              <div className="rounded-lg bg-card shadow-[var(--shadow-2)] p-2 text-center">
-                <div className="text-[10px] uppercase text-muted-foreground">Output tokens</div>
+              <div className="rounded-sm border border-border bg-card p-2 text-center">
+                <div className="text-xs uppercase text-muted-foreground">Output tokens</div>
                 <div className="text-sm font-bold tabular-nums">{result.tokenUsage.output}</div>
               </div>
             </div>
-            <div className="rounded-lg border border-border bg-muted/30 p-3">
-              <div className="mb-1 text-[10px] uppercase text-muted-foreground">Logs</div>
+            <div className="rounded-sm border border-border bg-muted/30 p-3">
+              <div className="mb-1 text-xs uppercase text-muted-foreground">Logs</div>
               <div className="space-y-0.5">
                 {result.logs.map((log, i) => (
-                  <div key={i} className="font-mono text-[10px] text-muted-foreground">{log}</div>
+                  <div key={i} className="font-mono text-xs text-muted-foreground">{log}</div>
                 ))}
               </div>
             </div>
@@ -673,7 +681,7 @@ function TenancyPanel({
       </h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {[...grouped.entries()].map(([ws, agents]) => (
-          <div key={ws} className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+          <div key={ws} className="rounded-sm border border-border bg-card p-4">
             <div className="flex items-center gap-2">
               <Users className="size-4 text-muted-foreground" />
               <h4 className="text-sm font-semibold">{ws}</h4>
@@ -681,7 +689,7 @@ function TenancyPanel({
             <div className="mt-2 text-xs text-muted-foreground">{agents.length} agent(s) on this project</div>
             <div className="mt-2 flex flex-wrap gap-1">
               {agents.slice(0, 3).map((agent) => (
-                <span key={agent.id} className="rounded bg-muted px-1.5 py-0.5 text-[10px]">{agent.name}</span>
+                <span key={agent.id} className="rounded bg-muted px-1.5 py-0.5 text-xs">{agent.name}</span>
               ))}
             </div>
           </div>
@@ -748,7 +756,7 @@ function CostsPanel({
               })
               .catch((err) => onWorkerError(err instanceof Error ? err.message : "recordCost failed"));
           }}
-          className="mb-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+          className="mb-3 rounded-sm border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
         >
           Record sample spend on {workerAgents[0]?.name}
         </button>
@@ -762,7 +770,7 @@ function CostsPanel({
         {workerAgents.map((agent) => {
           const summary = summaries.find((s) => s.agentId === agent.id);
           return (
-            <div key={agent.id} className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+            <div key={agent.id} className="rounded-sm border border-border bg-card p-4">
               <h4 className="text-sm font-semibold">{agent.name}</h4>
               <div className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between"><span className="text-muted-foreground">Requests</span><span className="tabular-nums">{summary?.entries ?? 0}</span></div>
@@ -785,9 +793,9 @@ function RatesPanel({ platform }: { platform: AgentPlatformApi }) {
   const tiers: AgentTier[] = ["free", "starter", "pro", "enterprise"];
   const tierColors: Record<AgentTier, string> = {
     free: "bg-muted text-muted-foreground",
-    starter: "bg-blue-500/15 text-blue-600",
-    pro: "bg-purple-500/15 text-purple-600",
-    enterprise: "bg-amber-500/15 text-amber-600",
+    starter: "bg-muted text-foreground",
+    pro: "bg-muted text-foreground",
+    enterprise: "bg-muted text-foreground",
   };
 
   return (
@@ -800,8 +808,8 @@ function RatesPanel({ platform }: { platform: AgentPlatformApi }) {
         {tiers.map((tier) => {
           const limit = platform.getRateLimit(tier);
           return (
-            <div key={tier} className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
-              <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold uppercase", tierColors[tier])}>{tier}</span>
+            <div key={tier} className="rounded-sm border border-border bg-card p-4">
+              <span className={cn("rounded px-2 py-0.5 text-xs font-semibold uppercase", tierColors[tier])}>{tier}</span>
               <div className="mt-2 space-y-1 text-xs">
                 <div className="flex justify-between"><span className="text-muted-foreground">Req/min</span><span className="font-bold tabular-nums">{limit.requestsPerMinute}</span></div>
                 <div className="flex justify-between"><span className="text-muted-foreground">Req/day</span><span className="font-bold tabular-nums">{limit.requestsPerDay.toLocaleString()}</span></div>
@@ -819,10 +827,10 @@ function RatesPanel({ platform }: { platform: AgentPlatformApi }) {
         {Array.from({ length: 12 }, (_, i) => {
           const result = platform.checkRateLimit(platform.listAgents()[0]?.id ?? "");
           return (
-            <div key={i} className={cn("flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs", result.allowed ? "bg-green-500/5" : "bg-red-500/5")}>
-              {result.allowed ? <CheckCircle2 className="size-3 text-green-500" /> : <XCircle className="size-3 text-red-500" />}
+            <div key={i} className={cn("flex items-center gap-2 rounded-sm px-3 py-1.5 text-xs", "bg-muted/40")}>
+              {result.allowed ? <CheckCircle2 className="size-3 text-[var(--accent-text)]" /> : <XCircle className="size-3 text-destructive" />}
               <span>Request #{i + 1}</span>
-              {!result.allowed && <span className="text-red-600">{result.reason}</span>}
+              {!result.allowed && <span className="text-destructive">{result.reason}</span>}
             </div>
           );
         })}
@@ -885,7 +893,7 @@ function AbTestPanel({
             })
             .catch((err) => onWorkerError(err instanceof Error ? err.message : "createAbTest failed"));
         }}
-        className="mb-3 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted"
+        className="mb-3 rounded-sm border border-border px-3 py-1.5 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
       >
         Create style test
       </button>
@@ -894,15 +902,15 @@ function AbTestPanel({
       </h3>
       <div className="space-y-3">
         {tests.map((test) => (
-          <div key={test.id} className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+          <div key={test.id} className="rounded-sm border border-border bg-card p-4">
             <div className="flex items-center justify-between">
               <h4 className="text-sm font-semibold">{test.name}</h4>
-              <span className={cn("rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase", test.status === "running" ? "bg-green-500/15 text-green-600" : "bg-muted text-muted-foreground")}>{test.status}</span>
+              <span className={cn("rounded px-1.5 py-0.5 text-xs font-semibold uppercase", test.status === "running" ? "bg-muted text-foreground" : "bg-muted text-muted-foreground")}>{test.status}</span>
             </div>
-            <p className="text-xs text-muted-foreground">{test.description}</p>
+            <p className="text-xs text-muted-foreground">{test.description ?? "No description"}</p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {test.results.map((r) => (
-                <div key={r.variantId} className="rounded-lg border border-border p-2 text-xs">
+                <div key={r.variantId} className="rounded-sm border border-border p-2 text-xs">
                   <div className="font-semibold">{r.variantName}</div>
                   <div className="text-muted-foreground">{r.exposures} exposures · {r.conversions} conversions</div>
                   <div className="mt-1 font-bold tabular-nums">{(r.conversionRate * 100).toFixed(1)}%</div>
@@ -919,7 +927,7 @@ function AbTestPanel({
                   })
                   .catch((err) => onWorkerError(err instanceof Error ? err.message : "runAbTest failed"));
               }}
-              className="mt-2 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted"
+              className="mt-2 rounded-sm border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11"
             >
               Run test iteration
             </button>
@@ -935,11 +943,11 @@ function AbTestPanel({
 function PersonalityPanel({ platform }: { platform: AgentPlatformApi }) {
   const presets: Array<"supportive" | "analytical" | "creative" | "professional" | "energetic"> = ["supportive", "analytical", "creative", "professional", "energetic"];
   const presetColors: Record<string, string> = {
-    supportive: "bg-pink-500/15 text-pink-600",
-    analytical: "bg-blue-500/15 text-blue-600",
-    creative: "bg-purple-500/15 text-purple-600",
-    professional: "bg-slate-500/15 text-slate-600",
-    energetic: "bg-amber-500/15 text-amber-600",
+    supportive: "bg-muted text-foreground",
+    analytical: "bg-muted text-foreground",
+    creative: "bg-muted text-foreground",
+    professional: "bg-muted text-foreground",
+    energetic: "bg-muted text-foreground",
   };
   const [selected, setSelected] = useState<AgentPersonality>(platform.createPersonality("supportive"));
 
@@ -954,10 +962,11 @@ function PersonalityPanel({ platform }: { platform: AgentPlatformApi }) {
               <button
                 key={preset}
                 type="button"
+                aria-pressed={selected.tone === p.tone && selected.humor === p.humor}
                 onClick={() => setSelected(p)}
-                className={cn("flex w-full items-center gap-3 rounded-lg border p-3 text-left transition-colors", selected.tone === p.tone && selected.humor === p.humor ? "border-foreground bg-foreground/5" : "border-border bg-card hover:bg-muted")}
+                className={cn("flex w-full items-center gap-3 rounded-sm border p-3 text-left transition-colors [@media(pointer:coarse)]:min-h-11", selected.tone === p.tone && selected.humor === p.humor ? "border-foreground bg-foreground/5" : "border-border bg-card hover:bg-muted")}
               >
-                <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold uppercase", presetColors[preset])}>{preset}</span>
+                <span className={cn("rounded px-2 py-0.5 text-xs font-semibold uppercase", presetColors[preset])}>{preset}</span>
                 <div className="text-xs text-muted-foreground">tone: {p.tone}, humor: {p.humor}, empathy: {p.empathy}</div>
               </button>
             );
@@ -966,7 +975,7 @@ function PersonalityPanel({ platform }: { platform: AgentPlatformApi }) {
       </div>
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Trait sliders</h3>
-        <div className="space-y-3 rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+        <div className="space-y-3 rounded-sm border border-border bg-card p-4">
           {([
             { key: "humor", label: "Humor" },
             { key: "formality", label: "Formality" },
@@ -980,7 +989,7 @@ function PersonalityPanel({ platform }: { platform: AgentPlatformApi }) {
               </div>
             </div>
           ))}
-          <div className="mt-2 rounded bg-muted/50 p-2 text-[10px] font-mono text-muted-foreground">
+          <div className="mt-2 rounded bg-muted/50 p-2 text-xs font-mono text-muted-foreground">
             tone: &quot;{selected.tone}&quot; · humor: {selected.humor} · formality: {selected.formality} · verbosity: {selected.verbosity} · empathy: {selected.empathy}
           </div>
         </div>
@@ -995,11 +1004,11 @@ function EmotionPanel({ platform }: { platform: AgentPlatformApi }) {
   const [input, setInput] = useState("I'm really frustrated with this bug, it's urgent!");
   const emotion = platform.detectEmotion(input);
   const emotionColors: Record<string, string> = {
-    angry: "bg-red-500/15 text-red-600",
-    sad: "bg-blue-500/15 text-blue-600",
-    happy: "bg-green-500/15 text-green-600",
-    confused: "bg-amber-500/15 text-amber-600",
-    urgent: "bg-orange-500/15 text-orange-600",
+    angry: "bg-muted text-foreground",
+    sad: "bg-muted text-foreground",
+    happy: "bg-muted text-foreground",
+    confused: "bg-muted text-foreground",
+    urgent: "bg-muted text-foreground",
     neutral: "bg-muted text-muted-foreground",
   };
 
@@ -1015,11 +1024,12 @@ function EmotionPanel({ platform }: { platform: AgentPlatformApi }) {
     <div className="grid gap-4 lg:grid-cols-2">
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Emotion detection</h3>
-        <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3} className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+        <label htmlFor="platform-emotion-input" className="mb-1 block text-xs font-medium">Message to analyze</label>
+        <textarea id="platform-emotion-input" value={input} onChange={(e) => setInput(e.target.value)} rows={3} className="w-full resize-none rounded-sm border border-border bg-background px-3 py-2 text-sm" />
         <div className="mt-2 space-y-1">
-          <p className="text-[10px] text-muted-foreground">Quick test:</p>
+          <p className="text-xs text-muted-foreground">Quick test:</p>
           {testMessages.map((msg) => (
-            <button key={msg} type="button" onClick={() => setInput(msg)} className="block w-full truncate rounded px-2 py-1 text-left text-[11px] text-muted-foreground hover:bg-muted">
+            <button key={msg} type="button" onClick={() => setInput(msg)} className="block w-full truncate rounded-sm px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11">
               &quot;{msg.slice(0, 50)}...&quot;
             </button>
           ))}
@@ -1027,13 +1037,13 @@ function EmotionPanel({ platform }: { platform: AgentPlatformApi }) {
       </div>
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Detected emotion</h3>
-        <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+        <div className="rounded-sm border border-border bg-card p-4">
           <div className="flex items-center gap-3">
-            <span className={cn("rounded-lg px-3 py-1.5 text-sm font-semibold capitalize", emotionColors[emotion.emotion] || emotionColors.neutral)}>
+            <span className={cn("rounded-sm px-3 py-1.5 text-sm font-semibold capitalize", emotionColors[emotion.emotion] || emotionColors.neutral)}>
               {emotion.emotion}
             </span>
             <div className="flex-1">
-              <div className="text-[10px] uppercase text-muted-foreground">Confidence</div>
+              <div className="text-xs uppercase text-muted-foreground">Confidence</div>
               <div className="text-sm font-bold tabular-nums">{(emotion.score * 100).toFixed(0)}%</div>
             </div>
           </div>
@@ -1114,26 +1124,43 @@ function MemoryPanel({
     <div className="grid gap-4 lg:grid-cols-2" key={tick}>
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Store memory</h3>
-        <div className="space-y-2">
-          <select value={agentId} onChange={(e) => setAgentId(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm">
-            {workerAgents.map((agent) => (
-              <option key={agent.id} value={agent.id}>{agent.name}</option>
-            ))}
-          </select>
-          <div className="grid grid-cols-2 gap-2">
-            <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Key (e.g. preference)" className="rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-            <select value={platformInput} onChange={(e) => setPlatformInput(e.target.value)} className="rounded-lg border border-border bg-background px-3 py-2 text-sm">
-              <option value="web">🌐 Web</option>
-              <option value="whatsapp">💬 WhatsApp</option>
-              <option value="email">📧 Email</option>
-              <option value="telegram">✈️ Telegram</option>
-              <option value="slack">💼 Slack</option>
+        <div className="space-y-3">
+          <label className="block text-xs font-medium">
+            Agent
+            <select value={agentId} onChange={(e) => setAgentId(e.target.value)} className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm font-normal">
+              {workerAgents.map((agent) => (
+                <option key={agent.id} value={agent.id}>{agent.name}</option>
+              ))}
             </select>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="block text-xs font-medium">
+              Key
+              <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Key (e.g. preference)" className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm font-normal" />
+            </label>
+            <label className="block text-xs font-medium">
+              Platform
+              <select value={platformInput} onChange={(e) => setPlatformInput(e.target.value)} className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm font-normal">
+                <option value="web">🌐 Web</option>
+                <option value="whatsapp">💬 WhatsApp</option>
+                <option value="email">📧 Email</option>
+                <option value="telegram">✈️ Telegram</option>
+                <option value="slack">💼 Slack</option>
+              </select>
+            </label>
           </div>
-          <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-          <button type="button" onClick={handleStore} disabled={!key.trim() || !value.trim()} className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+          <label className="block text-xs font-medium">
+            Value
+            <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm font-normal" />
+          </label>
+          <button type="button" onClick={handleStore} disabled={!key.trim() || !value.trim()} aria-describedby={!key.trim() || !value.trim() ? "platform-memory-hint" : undefined} className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">
             Store memory
           </button>
+          {!key.trim() || !value.trim() ? (
+            <p id="platform-memory-hint" className="text-xs text-muted-foreground">
+              Enter a key and a value to enable Store memory.
+            </p>
+          ) : null}
         </div>
 
         <h3 className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1141,11 +1168,11 @@ function MemoryPanel({
         </h3>
         <div className="space-y-1">
           {workerMemories.map((m) => (
-            <div key={`w-${m.key}-${m.platform}`} className="flex items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs">
+            <div key={`w-${m.key}-${m.platform}`} className="flex items-center gap-2 rounded-sm border border-border bg-muted/40 px-3 py-1.5 text-xs">
               <span>{platformIcons[m.platform] || "📱"}</span>
               <span className="font-medium">{m.key}:</span>
               <span className="text-muted-foreground">{m.value}</span>
-              <span className="ml-auto text-[10px] text-muted-foreground">{m.platform}</span>
+              <span className="ml-auto text-xs text-muted-foreground">{m.platform}</span>
             </div>
           ))}
         </div>
@@ -1157,7 +1184,7 @@ function MemoryPanel({
         </h3>
         <div className="space-y-2">
           {[...unified.entries()].map(([k, v]) => (
-            <div key={k} className="rounded-xl bg-card shadow-[var(--shadow-2)] p-3">
+            <div key={k} className="rounded-sm border border-border bg-card p-3">
               <div className="flex items-center gap-2">
                 <span className="text-lg">{platformIcons[v.platform] || "📱"}</span>
                 <div>
@@ -1165,7 +1192,7 @@ function MemoryPanel({
                   <div className="text-xs text-muted-foreground">{v.value}</div>
                 </div>
               </div>
-              <div className="mt-1 text-[10px] text-muted-foreground">from {v.platform}{v.createdAt ? ` · ${new Date(v.createdAt).toLocaleString()}` : ""}</div>
+              <div className="mt-1 text-xs tabular-nums text-muted-foreground">from {v.platform}{v.createdAt ? <> · <time dateTime={v.createdAt}>{new Date(v.createdAt).toLocaleString()}</time></> : ""}</div>
             </div>
           ))}
         </div>

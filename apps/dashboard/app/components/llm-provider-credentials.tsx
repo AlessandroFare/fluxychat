@@ -10,7 +10,8 @@ import {
 import { AGENT_PROVIDER_OPTIONS, type AgentProviderOption } from "@/lib/agent-catalog";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
-import { Button, Input, Section } from "./ui";
+import { ConsoleFeedback } from "./console-feedback";
+import { Button, EmptyState, Input, Section, SkeletonCard } from "./ui";
 import { cn } from "@/lib/utils";
 
 function providersForCredentialForm(
@@ -155,31 +156,41 @@ export function LlmProviderCredentials({
           project API key below, then Save.
         </p>
       ) : null}
-      {error ? <p className="mb-2 text-sm text-red-400">{error}</p> : null}
-      {notice ? <p className="mb-2 text-sm text-green-400">{notice}</p> : null}
-      {loading ? <p className="text-sm text-muted-foreground">Loading…</p> : null}
+      <ConsoleFeedback error={error} notice={notice} className="mb-3 space-y-3" />
+      {loading ? (
+        <div aria-busy="true" className="mb-3 space-y-2">
+          <p className="sr-only">Loading provider credentials…</p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : null}
+      <label htmlFor="llm-provider-search" className="mb-1 block text-sm font-medium">
+        Search providers
+      </label>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
+          id="llm-provider-search"
           type="text"
           value={providerSearch}
           onChange={(e) => setProviderSearch(e.target.value)}
           placeholder="Search providers (openai, anthropic, custom…)"
-          className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-8 text-sm"
+          className="w-full rounded-sm border border-border bg-background py-2 pl-9 pr-8 text-sm"
         />
         {providerSearch ? (
           <button
             type="button"
             onClick={() => setProviderSearch("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 hover:bg-muted"
+            aria-label="Clear provider search"
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 hover:bg-muted [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
           >
             <X className="h-4 w-4 text-muted-foreground" />
           </button>
         ) : null}
       </div>
       <div className="grid gap-3">
-        {providerRows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No providers match your search.</p>
+        {providerRows.length === 0 && !loading ? (
+          <EmptyState compact title="No providers match your search" description="Try a different search term." />
         ) : null}
         {providerRows.map((p) => {
           const isFocused = focusProviderId === p.id;
@@ -189,10 +200,10 @@ export function LlmProviderCredentials({
               id={`llm-credential-${p.id}`}
               ref={isFocused ? focusCardRef : undefined}
               className={cn(
-                "rounded-lg border bg-background/40 p-3 transition-shadow",
+                "rounded-sm border bg-background/40 p-3 transition-shadow",
                 isFocused
                   ? "border-brand/50 ring-2 ring-brand/25"
-                  : "border-border/60",
+                  : "border-border",
               )}
             >
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -202,25 +213,33 @@ export function LlmProviderCredentials({
                 </span>
               </div>
               <div className="grid gap-2 sm:grid-cols-2">
-                <Input
-                  type="password"
-                  placeholder="API key (leave empty to keep)"
-                  value={draftKeys[p.id] ?? ""}
-                  onChange={(e) =>
-                    setDraftKeys((prev) => ({ ...prev, [p.id]: e.target.value }))
-                  }
-                  autoFocus={isFocused}
-                />
-                <Input
-                  placeholder="Base URL override (optional)"
-                  value={draftUrls[p.id] ?? ""}
-                  onChange={(e) =>
-                    setDraftUrls((prev) => ({ ...prev, [p.id]: e.target.value }))
-                  }
-                />
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs font-medium">API key for {p.label}</span>
+                  <Input
+                    id={`llm-credential-${p.id}-key`}
+                    type="password"
+                    placeholder="API key (leave empty to keep)"
+                    value={draftKeys[p.id] ?? ""}
+                    onChange={(e) =>
+                      setDraftKeys((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                    autoFocus={isFocused}
+                  />
+                </label>
+                <label className="block text-sm">
+                  <span className="mb-1 block text-xs font-medium">Base URL override for {p.label} (optional)</span>
+                  <Input
+                    id={`llm-credential-${p.id}-base-url`}
+                    placeholder="Base URL override (optional)"
+                    value={draftUrls[p.id] ?? ""}
+                    onChange={(e) =>
+                      setDraftUrls((prev) => ({ ...prev, [p.id]: e.target.value }))
+                    }
+                  />
+                </label>
               </div>
               <Button
-                className="mt-2"
+                className="mt-2 [@media(pointer:coarse)]:min-h-11"
                 size="sm"
                 onClick={() => void handleSave(p.id)}
                 disabled={saving === p.id}

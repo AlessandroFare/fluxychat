@@ -9,7 +9,8 @@ import { useDashboardSession } from "../../components/dashboard-session";
 import { RoomPicker } from "../../components/room-picker";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
-import { Banner, Button, EmptyState, Input, Panel, SkeletonCard } from "../../components/ui";
+import { ConsoleFeedback } from "../../components/console-feedback";
+import { Button, EmptyState, Input, Panel, SkeletonCard } from "../../components/ui";
 import { formatDateTime } from "@/lib/format-datetime";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -183,8 +184,7 @@ export default function AgentObservabilityPage() {
         </Link>
       </p>
 
-      {error ? <Banner variant="error">{error}</Banner> : null}
-      {langfuseNotice ? <Banner variant="info">{langfuseNotice}</Banner> : null}
+      <ConsoleFeedback error={error} notice={langfuseNotice} />
 
       <Panel className="mb-6 space-y-3 p-4">
         <h2 className="text-sm font-semibold">Langfuse OTLP (OSS or Cloud)</h2>
@@ -197,29 +197,47 @@ export default function AgentObservabilityPage() {
             Langfuse VPS runbook
           </a>
         </p>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Input placeholder="Langfuse host" value={langfuseHost} onChange={(e) => setLangfuseHost(e.target.value)} />
-          <Input placeholder="Public key (pk-lf-…)" value={langfusePublicKey} onChange={(e) => setLangfusePublicKey(e.target.value)} />
-          <Input
-            type="password"
-            className="sm:col-span-2"
-            placeholder="Secret key (sk-lf-…)"
-            value={langfuseSecretKey}
-            onChange={(e) => setLangfuseSecretKey(e.target.value)}
-          />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Langfuse host</span>
+            <Input id="langfuse-host" placeholder="Langfuse host" value={langfuseHost} onChange={(e) => setLangfuseHost(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="mb-1 block font-medium">Public key</span>
+            <Input id="langfuse-public-key" placeholder="Public key (pk-lf-…)" value={langfusePublicKey} onChange={(e) => setLangfusePublicKey(e.target.value)} />
+          </label>
+          <label className="block text-sm sm:col-span-2">
+            <span className="mb-1 block font-medium">Secret key</span>
+            <Input
+              id="langfuse-secret-key"
+              type="password"
+              placeholder="Secret key (sk-lf-…)"
+              value={langfuseSecretKey}
+              onChange={(e) => setLangfuseSecretKey(e.target.value)}
+            />
+          </label>
         </div>
-        <Button
-          size="sm"
-          disabled={langfuseBusy || !langfusePublicKey.trim() || !langfuseSecretKey.trim()}
-          onClick={() => void handleCreateLangfuseConfig()}
-        >
-          {langfuseBusy ? "Creating…" : "Create Langfuse OTel export"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            className="[@media(pointer:coarse)]:min-h-11"
+            disabled={langfuseBusy || !langfusePublicKey.trim() || !langfuseSecretKey.trim()}
+            aria-describedby={langfusePublicKey.trim() && langfuseSecretKey.trim() ? undefined : "langfuse-keys-hint"}
+            onClick={() => void handleCreateLangfuseConfig()}
+          >
+            {langfuseBusy ? "Creating…" : "Create Langfuse OTel export"}
+          </Button>
+          {!langfuseBusy && (!langfusePublicKey.trim() || !langfuseSecretKey.trim()) ? (
+            <span id="langfuse-keys-hint" className="text-xs text-muted-foreground">
+              Enter the public and secret keys to enable export creation.
+            </span>
+          ) : null}
+        </div>
       </Panel>
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <RoomPicker token={token} allowEmpty emptyLabel="All rooms" value={roomId} onChange={setRoomId} />
-        <Button size="sm" variant="outline" disabled={loading} onClick={() => void load()}>
+        <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={loading} onClick={() => void load()}>
           <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
@@ -228,22 +246,30 @@ export default function AgentObservabilityPage() {
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <Panel className="p-4">
           <p className="text-xs text-muted-foreground">Runs (sample)</p>
-          <p className="text-2xl font-semibold">{stats.total}</p>
+          <p className="text-2xl font-semibold tabular-nums">{stats.total}</p>
         </Panel>
         <Panel className="p-4">
           <p className="text-xs text-muted-foreground">Failed</p>
-          <p className="text-2xl font-semibold text-destructive">{stats.failed}</p>
+          <p className="text-2xl font-semibold tabular-nums text-destructive">{stats.failed}</p>
         </Panel>
         <Panel className="p-4">
           <p className="text-xs text-muted-foreground">Avg latency</p>
-          <p className="text-2xl font-semibold">{stats.avgLatency != null ? `${stats.avgLatency} ms` : "None"}</p>
+          <p className="text-2xl font-semibold tabular-nums">{stats.avgLatency != null ? `${stats.avgLatency} ms` : "Not available"}</p>
         </Panel>
       </div>
 
       {loading && rows.length === 0 ? (
-        <div className="space-y-2">
+        <div aria-busy="true" className="space-y-2">
+          <p className="sr-only">Loading agent runs…</p>
           <SkeletonCard />
           <SkeletonCard />
+        </div>
+      ) : rows.length === 0 && error ? (
+        <div className="rounded-sm border border-border bg-card p-4">
+          <p className="text-sm text-muted-foreground">Agent runs could not be loaded. Use Retry to try again.</p>
+          <Button size="sm" variant="outline" className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry
+          </Button>
         </div>
       ) : rows.length === 0 ? (
         <EmptyState
@@ -252,7 +278,7 @@ export default function AgentObservabilityPage() {
           description="Trigger an in-room agent or adjust the room filter."
         />
       ) : (
-        <ul className="divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+        <ul className="divide-y divide-border rounded-sm border border-border bg-card">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-col gap-1 px-4 py-3 text-sm" data-testid="agent-run-inspector-row">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -262,8 +288,9 @@ export default function AgentObservabilityPage() {
                   {r.agentId ? <span className="text-xs text-muted-foreground">{r.agentId}</span> : null}
                   <Badge variant={r.status === "failed" ? "destructive" : "secondary"}>{r.status}</Badge>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {r.roomId ?? "None"} · {formatDateTime(r.createdAt)}
+                <div className="text-xs tabular-nums text-muted-foreground">
+                  {r.roomId ?? "Not recorded"} ·{" "}
+                  <time dateTime={r.createdAt}>{formatDateTime(r.createdAt)}</time>
                   {r.latencyMs ? ` · ${r.latencyMs} ms` : ""}
                 </div>
               </div>

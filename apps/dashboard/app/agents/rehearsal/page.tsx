@@ -6,7 +6,7 @@ import { ExternalLink, Loader2, Play, Theater, Trash2 } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
-import { Button, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -123,21 +123,35 @@ export default function RehearsalRoomsPage() {
             <span className="text-muted-foreground">Session goal</span>
             <Input value={statedGoal} onChange={(e) => setStatedGoal(e.target.value)} />
           </label>
-          <Button onClick={() => void handleCreate()} disabled={busy === "create" || !sourceRoomId.trim()}>
-            {busy === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
-            Create rehearsal room
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              className="[@media(pointer:coarse)]:min-h-11"
+              onClick={() => void handleCreate()}
+              disabled={busy === "create" || !sourceRoomId.trim()}
+              aria-describedby={sourceRoomId.trim() ? undefined : "rehearsal-source-room-hint"}
+            >
+              {busy === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
+              Create rehearsal room
+            </Button>
+            {!sourceRoomId.trim() ? (
+              <span id="rehearsal-source-room-hint" className="text-xs text-muted-foreground">
+                Source room ID is required to create a rehearsal room.
+              </span>
+            ) : null}
+          </div>
         </Panel>
       </Section>
 
       <Section title="Your rehearsals" description="Active and recent sessions for this project.">
         <Panel>
           {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+            <div aria-busy="true" className="space-y-2">
+              <p className="sr-only">Loading rehearsals…</p>
+              <SkeletonCard />
+              <SkeletonCard />
             </div>
           ) : rehearsals.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No rehearsals yet.</p>
+            <EmptyState compact title="No rehearsals yet" description="Rehearsal rooms you create will show up here." />
           ) : (
             <ul className="divide-y divide-border">
               {rehearsals.map((r) => (
@@ -147,8 +161,9 @@ export default function RehearsalRoomsPage() {
                       <span className="font-medium">{r.rehearsalRoomId}</span>
                       <Badge variant={r.status === "active" ? "default" : "secondary"}>{r.status}</Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      From {r.sourceRoomId} · {r.snapshotMessageCount} messages · expires {formatDateTime(r.expiresAt)}
+                    <p className="text-xs tabular-nums text-muted-foreground">
+                      From {r.sourceRoomId} · {r.snapshotMessageCount} messages · expires{" "}
+                      <time dateTime={r.expiresAt}>{formatDateTime(r.expiresAt)}</time>
                     </p>
                     {r.counterpartyRole ? (
                       <p className="text-xs text-muted-foreground">Role: {r.counterpartyRole}</p>
@@ -157,7 +172,7 @@ export default function RehearsalRoomsPage() {
                   <div className="flex items-center gap-2">
                     <Link
                       href={`/rooms?room=${encodeURIComponent(r.rehearsalRoomId)}`}
-                      className="inline-flex h-7 items-center justify-center gap-1 rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted/60"
+                      className="inline-flex h-7 items-center justify-center gap-1 rounded-sm border border-border bg-background px-2.5 text-xs font-medium text-foreground hover:bg-muted/60 [@media(pointer:coarse)]:min-h-11"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
                       Open
@@ -165,6 +180,8 @@ export default function RehearsalRoomsPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      className="[@media(pointer:coarse)]:min-h-11"
+                      aria-label={`Delete rehearsal ${r.rehearsalRoomId}`}
                       onClick={() => void handleDelete(r.rehearsalId)}
                       disabled={busy === r.rehearsalId}
                     >
