@@ -121,6 +121,13 @@ export default function DataResidencySettingsPage() {
       </p>
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
@@ -134,7 +141,7 @@ export default function DataResidencySettingsPage() {
           <Panel className="flex flex-wrap items-center gap-3 p-4">
             <Globe2 className="h-6 w-6 text-brand" aria-hidden />
             <div>
-              <p className="font-medium">Worker region: {workerRegion || "unknown"}</p>
+              <p className="font-medium">Worker region: {workerRegion || "Not recorded"}</p>
               <p className="text-xs text-muted-foreground">
                 Set <code className="rounded bg-muted px-1">DATA_REGION</code> on the Worker to match deployment colo.
               </p>
@@ -190,7 +197,7 @@ export default function DataResidencySettingsPage() {
                       key={region}
                       type="button"
                       aria-pressed={active}
-                      className={`rounded-full border px-3 py-1 text-xs ${active ? "border-brand bg-brand/10 text-[var(--brand-hover)]" : "border-border text-muted-foreground"}`}
+                      className={`rounded-full border px-3 py-1 text-xs [@media(pointer:coarse)]:min-h-11 ${active ? "border-brand bg-brand/10 text-[var(--brand-hover)]" : "border-border text-muted-foreground"}`}
                       onClick={() => toggleAllowed(region)}
                     >
                       {region}
@@ -214,7 +221,7 @@ export default function DataResidencySettingsPage() {
               <p className="mt-2 text-xs text-muted-foreground">Last updated policy loaded from server.</p>
             ) : null}
 
-            <Button className="mt-4" disabled={busy} onClick={() => void handleSave()}>
+            <Button className="mt-4 [@media(pointer:coarse)]:min-h-11" disabled={busy} onClick={() => void handleSave()}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Save className="mr-2 h-4 w-4" aria-hidden />}
               Save policy
             </Button>

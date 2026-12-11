@@ -7,7 +7,7 @@ import { useDashboardSession } from "../components/dashboard-session";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { SETTINGS_CATALOG } from "@/lib/settings-catalog";
-import { Banner, Button, Panel } from "../components/ui";
+import { Banner, Button, EmptyState, Panel } from "../components/ui";
 import { Input } from "~/components/ui/input";
 import { UserStatusBadge } from "~/components/ui/user-status";
 import { CustomStatusDialog } from "~/components/ui/custom-status-dialog";
@@ -40,6 +40,7 @@ export default function SettingsPage() {
   const [statusText, setStatusText] = useState<string | null>(null);
   const [statusOpen, setStatusOpen] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusLoadError, setStatusLoadError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
     if (!token || !memberUserId) return;
@@ -47,7 +48,11 @@ export default function SettingsPage() {
       const profile = await getProfile(token, memberUserId);
       setStatusEmoji(profile.status_emoji);
       setStatusText(profile.status_text);
-    } catch {}
+      setStatusLoadError(null);
+    } catch (err) {
+      // A failed load must not render as the empty "No status set" state.
+      setStatusLoadError(messageFromUnknown(err, "Failed to load status"));
+    }
   }, [token, memberUserId]);
 
   useEffect(() => {
@@ -86,17 +91,17 @@ export default function SettingsPage() {
       />
 
       <section className="mb-8">
-        <h2 className="mb-3 font-mono text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
-          Browse settings
-        </h2>
-        <Input
-          type="search"
-          value={catalogQuery}
-          onChange={(e) => setCatalogQuery(e.target.value)}
-          placeholder="Filter settings…"
-          aria-label="Filter settings"
-          className="mb-4 max-w-sm"
-        />
+        <h2 className="heading-h4 mb-3">Browse settings</h2>
+        <label className="mb-4 block max-w-sm">
+          <span className="mb-1 block text-sm font-medium">Filter settings</span>
+          <Input
+            type="search"
+            value={catalogQuery}
+            onChange={(e) => setCatalogQuery(e.target.value)}
+            placeholder="Filter settings…"
+            className="[@media(pointer:coarse)]:min-h-11"
+          />
+        </label>
         <div className="grid items-start gap-4 sm:grid-cols-2">
           {SETTINGS_CATALOG.map((group) => {
             const query = catalogQuery.trim().toLowerCase();
@@ -112,20 +117,20 @@ export default function SettingsPage() {
             return (
             <div
               key={group.label}
-              className="self-start rounded-sm border border-border bg-card p-4"
+              className="self-start rounded-sm border border-border bg-card"
             >
-              <h3 className="mb-2 font-mono text-[10px] uppercase tracking-[0.09em] text-muted-foreground">
-                {group.label}
-              </h3>
-              <ul className="space-y-1">
+              <h3 className="heading-h4 px-4 pt-3 pb-2">{group.label}</h3>
+              <ul className="divide-y divide-border border-t border-border">
                 {items.map((item) => (
                   <li key={`${item.href}-${item.label}`}>
                     <Link
                       href={item.href}
-                      className="block rounded-sm px-2 py-1.5 text-sm hover:bg-muted"
+                      className="flex min-h-11 items-center px-4 py-2 text-sm hover:bg-muted"
                     >
-                      <span className="font-medium text-foreground">{item.label}</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span>
+                      <span>
+                        <span className="block font-medium text-foreground">{item.label}</span>
+                        <span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span>
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -142,7 +147,13 @@ export default function SettingsPage() {
               item.description.toLowerCase().includes(catalogQuery.trim().toLowerCase()),
           ),
         ) ? (
-          <p className="mt-3 text-sm text-muted-foreground">No settings match “{catalogQuery.trim()}”.</p>
+          <EmptyState
+            compact
+            className="mt-4"
+            title="No settings match"
+            description={`No settings match "${catalogQuery.trim()}". Try a different filter.`}
+            action={{ label: "Clear filter", onClick: () => setCatalogQuery("") }}
+          />
         ) : null}
       </section>
 
@@ -161,7 +172,7 @@ export default function SettingsPage() {
         </Banner>
       )}
 
-      <h2 className="mb-3 mt-8 font-heading text-sm font-semibold text-foreground">Your account</h2>
+      <h2 className="mb-3 mt-8 text-lg leading-6 font-semibold text-foreground">Your account</h2>
       <div className="grid gap-4 md:grid-cols-2">
         <SettingsCard
           title="Profile"
@@ -180,12 +191,24 @@ export default function SettingsPage() {
           title="Custom Status"
           description="Set an emoji and message to let others know what you're up to."
         >
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <UserStatusBadge emoji={statusEmoji} text={statusText} className="text-xs px-2 py-1" />
-            {!statusEmoji && !statusText && (
+            {statusLoadError ? (
+              <>
+                <span className="text-xs text-muted-foreground">Status could not be loaded.</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
+                  onClick={() => void loadStatus()}
+                >
+                  Retry
+                </Button>
+              </>
+            ) : !statusEmoji && !statusText ? (
               <span className="text-xs text-muted-foreground">No status set</span>
-            )}
-            <Button size="sm" variant="outline" onClick={() => setStatusOpen(true)}>
+            ) : null}
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setStatusOpen(true)}>
               <Smile className="h-3 w-3 mr-1" /> {statusEmoji || statusText ? "Update" : "Set status"}
             </Button>
           </div>
@@ -208,7 +231,27 @@ export default function SettingsPage() {
         />
       </div>
 
-      <div className="mt-8">
+      {/* UI Kit Configurator */}
+      <h2 className="mt-10 text-sm font-semibold">Composable UI Kit</h2>
+      <p className="text-xs text-muted-foreground mb-4">Configure ChannelList, ThreadView, MessageList, and Composer defaults.</p>
+      <Banner variant="info" className="mb-4">
+        Preview only: these controls change the demo on this page and are <strong>not saved</strong>. Reloading resets them.
+      </Banner>
+      <UiKitConfigurator />
+
+      {/* Translation Preferences */}
+      <h2 className="mt-10 text-sm font-semibold">Translation Preferences</h2>
+      <p className="text-xs text-muted-foreground mb-4">Set source/target language, auto-detect, and glossary terms for real-time translation.</p>
+      <Banner variant="info" className="mb-4">
+        Preview only: these preferences are <strong>not saved</strong>. For persistent room translation use{" "}
+        <Link href="/settings/translation" className="font-medium underline-offset-2 hover:underline">
+          Translation settings
+        </Link>
+        .
+      </Banner>
+      <TranslationPreferences />
+
+      <div className="mt-10">
         <SettingsCard
           title="Danger zone"
           description="Irreversible actions live on the pages that own them. There is no project deletion here."
@@ -235,26 +278,6 @@ export default function SettingsPage() {
           </p>
         </SettingsCard>
       </div>
-
-      {/* UI Kit Configurator */}
-      <h2 className="mt-10 text-sm font-semibold">Composable UI Kit</h2>
-      <p className="text-xs text-muted-foreground mb-4">Configure ChannelList, ThreadView, MessageList, and Composer defaults.</p>
-      <Banner variant="info" className="mb-4">
-        Preview only: these controls change the demo on this page and are <strong>not saved</strong>. Reloading resets them.
-      </Banner>
-      <UiKitConfigurator />
-
-      {/* Translation Preferences */}
-      <h2 className="mt-10 text-sm font-semibold">Translation Preferences</h2>
-      <p className="text-xs text-muted-foreground mb-4">Set source/target language, auto-detect, and glossary terms for real-time translation.</p>
-      <Banner variant="info" className="mb-4">
-        Preview only: these preferences are <strong>not saved</strong>. For persistent room translation use{" "}
-        <Link href="/settings/translation" className="font-medium underline-offset-2 hover:underline">
-          Translation settings
-        </Link>
-        .
-      </Banner>
-      <TranslationPreferences />
 
       <p className="mt-8 text-xs text-muted-foreground">
         Looking for something else? Check the{" "}
@@ -287,13 +310,13 @@ function SettingsCard(props: {
   return (
     <div
       className={
-        "rounded-2xl bg-card p-4 shadow-[var(--shadow-2)] " +
-        (props.danger ? "border-l-[3px] border-l-red-700" : "")
+        "rounded-sm border p-4 " +
+        (props.danger ? "border-destructive/50 bg-destructive/10" : "border-border bg-card")
       }
     >
       <h3
         className={
-          "font-heading text-base font-semibold " +
+          "text-lg leading-6 font-semibold " +
           (props.danger ? "text-[color:var(--destructive)]" : "text-foreground")
         }
       >
@@ -305,8 +328,8 @@ function SettingsCard(props: {
         <Link
           href={props.cta.href}
           className={
-            "mt-4 inline-flex text-sm font-medium underline-offset-4 hover:underline " +
-            (props.danger ? "text-red-700" : "text-primary")
+            "mt-4 inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline " +
+            (props.danger ? "text-[color:var(--destructive)]" : "text-primary")
           }
         >
           {props.cta.label}
@@ -353,16 +376,16 @@ function UiKitConfigurator() {
         <div className="mt-3 space-y-2">
           <ToggleRow icon={Eye} label="Show unread" checked={channelList.showUnread} onChange={(v) => setChannelList((p) => ({ ...p, showUnread: v }))} />
           <ToggleRow icon={Eye} label="Show avatars" checked={channelList.showAvatars} onChange={(v) => setChannelList((p) => ({ ...p, showAvatars: v }))} />
-          <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
             <ArrowUpDown className="h-3.5 w-3.5 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">Sort by:</span>
-            <select aria-label="Sort by" className="rounded-md border border-border bg-background px-2 py-1 text-xs" value={channelList.sortBy}
+            <select aria-label="Sort by" className="rounded-sm border border-border bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11" value={channelList.sortBy}
               onChange={(e) => setChannelList((p) => ({ ...p, sortBy: e.target.value as any }))}>
               <option value="name">Name</option>
               <option value="lastMessage">Last message</option>
               <option value="unread">Unread</option>
             </select>
-          </div>
+          </label>
         </div>
       </Panel>
 
@@ -372,19 +395,19 @@ function UiKitConfigurator() {
         <div className="mt-3 space-y-2">
           <ToggleRow icon={Eye} label="Show replies" checked={threadView.showReplies} onChange={(v) => setThreadView((p) => ({ ...p, showReplies: v }))} />
           <ToggleRow icon={Eye} label="Show reactions" checked={threadView.showReactions} onChange={(v) => setThreadView((p) => ({ ...p, showReactions: v }))} />
-          <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Reply order:</span>
-            <select aria-label="Reply order" className="rounded-md border border-border bg-background px-2 py-1 text-xs" value={threadView.sortReplies}
+            <select aria-label="Reply order" className="rounded-sm border border-border bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11" value={threadView.sortReplies}
               onChange={(e) => setThreadView((p) => ({ ...p, sortReplies: e.target.value as any }))}>
               <option value="asc">Oldest first</option>
               <option value="desc">Newest first</option>
             </select>
-          </div>
-          <div className="flex items-center gap-2">
+          </label>
+          <label className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Max depth:</span>
-            <input type="number" aria-label="Max depth" className="w-16 rounded-md border border-border bg-background px-2 py-0.5 text-xs" value={threadView.maxThreadDepth}
+            <input type="number" aria-label="Max depth" className="w-16 rounded-sm border border-border bg-background px-2 py-0.5 text-xs [@media(pointer:coarse)]:min-h-11" value={threadView.maxThreadDepth}
               onChange={(e) => setThreadView((p) => ({ ...p, maxThreadDepth: parseInt(e.target.value) || 1 }))} />
-          </div>
+          </label>
         </div>
       </Panel>
 
@@ -397,11 +420,11 @@ function UiKitConfigurator() {
           <ToggleRow icon={Eye} label="Show reactions" checked={messageList.showReactions} onChange={(v) => setMessageList((p) => ({ ...p, showReactions: v }))} />
           <ToggleRow icon={Eye} label="Inline replies" checked={messageList.enableInlineReplies} onChange={(v) => setMessageList((p) => ({ ...p, enableInlineReplies: v }))} />
           <ToggleRow icon={Eye} label="Group by date" checked={messageList.groupByDate} onChange={(v) => setMessageList((p) => ({ ...p, groupByDate: v }))} />
-          <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Max visible:</span>
-            <input type="number" aria-label="Max visible" className="w-16 rounded-md border border-border bg-background px-2 py-0.5 text-xs" value={messageList.maxVisible}
+            <input type="number" aria-label="Max visible" className="w-16 rounded-sm border border-border bg-background px-2 py-0.5 text-xs [@media(pointer:coarse)]:min-h-11" value={messageList.maxVisible}
               onChange={(e) => setMessageList((p) => ({ ...p, maxVisible: parseInt(e.target.value) || 1 }))} />
-          </div>
+          </label>
         </div>
       </Panel>
 
@@ -413,18 +436,21 @@ function UiKitConfigurator() {
           <ToggleRow icon={Eye} label="Enable emoji" checked={composer.enableEmoji} onChange={(v) => setComposer((p) => ({ ...p, enableEmoji: v }))} />
           <ToggleRow icon={Eye} label="Enable attachments" checked={composer.enableAttachments} onChange={(v) => setComposer((p) => ({ ...p, enableAttachments: v }))} />
           <ToggleRow icon={Eye} label="Enable markdown" checked={composer.enableMarkdown} onChange={(v) => setComposer((p) => ({ ...p, enableMarkdown: v }))} />
-          <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Max length:</span>
-            <input type="number" aria-label="Max length" className="w-20 rounded-md border border-border bg-background px-2 py-0.5 text-xs" value={composer.maxLength}
+            <input type="number" aria-label="Max length" className="w-20 rounded-sm border border-border bg-background px-2 py-0.5 text-xs [@media(pointer:coarse)]:min-h-11" value={composer.maxLength}
               onChange={(e) => setComposer((p) => ({ ...p, maxLength: parseInt(e.target.value) || 1 }))} />
-          </div>
-          <Input className="text-xs" value={composer.placeholder} onChange={(e) => setComposer((p) => ({ ...p, placeholder: e.target.value }))} placeholder="Placeholder text" />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-xs text-muted-foreground">Placeholder text</span>
+            <Input className="text-xs [@media(pointer:coarse)]:min-h-11" value={composer.placeholder} onChange={(e) => setComposer((p) => ({ ...p, placeholder: e.target.value }))} placeholder="Placeholder text" />
+          </label>
         </div>
       </Panel>
 
       <div className="sm:col-span-2 flex gap-2 justify-end">
-        <Button variant="outline" size="sm" onClick={resetAll}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset defaults</Button>
-        <Button size="sm" onClick={applyAll}>
+        <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={resetAll}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset defaults</Button>
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={applyAll}>
           {applied ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Applied in preview (not saved)</> : <><Settings2 className="h-3.5 w-3.5 mr-1" /> Apply in preview</>}
         </Button>
       </div>
@@ -441,7 +467,7 @@ function UiKitConfigurator() {
 
 function ToggleRow({ icon: Icon, label, checked, onChange }: { icon: typeof Eye; label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between cursor-pointer py-0.5">
+    <label className="flex items-center justify-between cursor-pointer py-0.5 [@media(pointer:coarse)]:min-h-11">
       <span className="flex items-center gap-1.5 text-xs">
         <Icon className={`h-3.5 w-3.5 ${checked ? "text-foreground" : "text-muted-foreground/50"}`} />
         {label}
@@ -492,19 +518,19 @@ function TranslationPreferences() {
       <Panel className="p-4">
         <h3 className="flex items-center gap-2 text-sm font-medium"><Globe className="h-4 w-4 text-blue-500" /> Language</h3>
         <div className="mt-3 space-y-3">
-          <div className="flex items-center gap-3">
+          <label className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground w-20">Source:</span>
-            <select aria-label="Source language" className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm" value={sourceLang} onChange={(e) => setSourceLang(e.target.value)}>
+            <select aria-label="Source language" className="flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" value={sourceLang} onChange={(e) => setSourceLang(e.target.value)}>
               {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-          </div>
-          <div className="flex items-center gap-3">
+          </label>
+          <label className="flex items-center gap-3">
             <span className="text-xs text-muted-foreground w-20">Target:</span>
-            <select aria-label="Target language" className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm" value={targetLang} onChange={(e) => setTargetLang(e.target.value)}>
+            <select aria-label="Target language" className="flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" value={targetLang} onChange={(e) => setTargetLang(e.target.value)}>
               {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
-          </div>
-          <label className="flex items-center justify-between cursor-pointer">
+          </label>
+          <label className="flex items-center justify-between cursor-pointer [@media(pointer:coarse)]:min-h-11">
             <span className="text-xs">Auto-detect language</span>
             <button
               role="switch"
@@ -523,18 +549,24 @@ function TranslationPreferences() {
         <h3 className="flex items-center gap-2 text-sm font-medium"><Languages className="h-4 w-4 text-amber-500" /> Glossary</h3>
         <div className="mt-3 space-y-2">
           <div className="flex gap-2">
-            <Input placeholder="Source term" className="flex-1" value={glossarySource} onChange={(e) => setGlossarySource(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") {
-                if (!glossarySource.trim() || !glossaryTarget.trim()) return;
-                setGlossary((p) => [...p, { source: glossarySource.trim(), target: glossaryTarget.trim() }]);
-                setGlossarySource(""); setGlossaryTarget("");
-              }}} />
-            <Input placeholder="Target term" className="flex-1" value={glossaryTarget} onChange={(e) => setGlossaryTarget(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") {
-                if (!glossarySource.trim() || !glossaryTarget.trim()) return;
-                setGlossary((p) => [...p, { source: glossarySource.trim(), target: glossaryTarget.trim() }]);
-                setGlossarySource(""); setGlossaryTarget("");
-              }}} />
+            <label className="flex-1">
+              <span className="mb-1 block text-xs text-muted-foreground">Source term</span>
+              <Input placeholder="Source term" className="[@media(pointer:coarse)]:min-h-11" value={glossarySource} onChange={(e) => setGlossarySource(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") {
+                  if (!glossarySource.trim() || !glossaryTarget.trim()) return;
+                  setGlossary((p) => [...p, { source: glossarySource.trim(), target: glossaryTarget.trim() }]);
+                  setGlossarySource(""); setGlossaryTarget("");
+                }}} />
+            </label>
+            <label className="flex-1">
+              <span className="mb-1 block text-xs text-muted-foreground">Target term</span>
+              <Input placeholder="Target term" className="[@media(pointer:coarse)]:min-h-11" value={glossaryTarget} onChange={(e) => setGlossaryTarget(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") {
+                  if (!glossarySource.trim() || !glossaryTarget.trim()) return;
+                  setGlossary((p) => [...p, { source: glossarySource.trim(), target: glossaryTarget.trim() }]);
+                  setGlossarySource(""); setGlossaryTarget("");
+                }}} />
+            </label>
           </div>
           <Button size="sm" variant="outline" className="w-full" onClick={() => {
             if (!glossarySource.trim() || !glossaryTarget.trim()) return;
@@ -558,7 +590,7 @@ function TranslationPreferences() {
       </Panel>
 
       <div className="sm:col-span-2 flex justify-end">
-        <Button size="sm" onClick={applyPreferences}>
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={applyPreferences}>
           {applied ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Applied in preview (not saved)</> : "Apply in preview"}
         </Button>
       </div>

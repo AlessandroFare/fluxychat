@@ -105,18 +105,24 @@ TELCO_INBOUND_DEFAULT_ROOM_ID=<room-uuid>`}
             <p className="text-sm text-muted-foreground">
               Call the same API used by telco webhooks. Useful for testing or operator-initiated escalation.
             </p>
-            <RoomPicker token={token} value={roomId} onChange={setRoomId} />
-            <Input
-              placeholder="Caller E.164 (optional, e.g. +15551234567)"
-              value={fromE164}
-              onChange={(e) => setFromE164(e.target.value)}
-            />
+            <RoomPicker label="Room" token={token} value={roomId} onChange={setRoomId} />
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Caller E.164 (optional)</span>
+              <Input
+                className="[@media(pointer:coarse)]:min-h-11"
+                placeholder="Caller E.164 (optional, e.g. +15551234567)"
+                value={fromE164}
+                onChange={(e) => setFromE164(e.target.value)}
+              />
+            </label>
             <div className="flex flex-wrap gap-2">
               {CHANNELS.map((c) => (
                 <Button
                   key={c}
                   type="button"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
+                  aria-pressed={channel === c}
                   variant={channel === c ? "default" : "secondary"}
                   onClick={() => setChannel(c)}
                 >
@@ -124,11 +130,15 @@ TELCO_INBOUND_DEFAULT_ROOM_ID=<room-uuid>`}
                 </Button>
               ))}
             </div>
-            <Input
-              placeholder="Reason (optional)"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Reason (optional)</span>
+              <Input
+                className="[@media(pointer:coarse)]:min-h-11"
+                placeholder="Reason (optional)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
             {channel === "voice" ? (
               <label className="flex items-center gap-2 text-sm">
                 <input
@@ -143,12 +153,19 @@ TELCO_INBOUND_DEFAULT_ROOM_ID=<room-uuid>`}
             <Button
               type="button"
               size="sm"
+              className="[@media(pointer:coarse)]:min-h-11"
+              aria-describedby="telephony-trigger-hint"
               disabled={!token || !roomId.trim() || busy}
               onClick={() => void handleTrigger()}
             >
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Trigger handoff
             </Button>
+            {!token || !roomId.trim() ? (
+              <p id="telephony-trigger-hint" className="text-xs text-muted-foreground">
+                {!token ? "Admin JWT required. Copy one from Projects." : "Select a room first."}
+              </p>
+            ) : null}
           </Section>
         </Panel>
       </div>

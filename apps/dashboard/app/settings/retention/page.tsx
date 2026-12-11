@@ -244,6 +244,13 @@ export default function RetentionSettingsPage() {
       </p>
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
@@ -262,17 +269,24 @@ export default function RetentionSettingsPage() {
         <div className="space-y-8">
           <Section title="Retention policies">
             <div className="mb-4 grid gap-2 md:grid-cols-3">
-              <Input placeholder="Policy name" value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
-              <Input
-                type="number"
-                min={1}
-                placeholder="Days"
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Policy name</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Policy name" value={policyName} onChange={(e) => setPolicyName(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Retention days</span>
+                <Input
+                  className="[@media(pointer:coarse)]:min-h-11"
+                  type="number"
+                  min={1}
+                  placeholder="Days"
                 value={policyDays}
                 onChange={(e) => setPolicyDays(Number(e.target.value) || 365)}
-              />
-              <RoomPicker token={token} allowEmpty emptyLabel="Project-wide" value={policyRoomId} onChange={setPolicyRoomId} placeholder="Room (optional)" />
+                />
+              </label>
+              <RoomPicker label="Room (optional)" token={token} allowEmpty emptyLabel="Project-wide" value={policyRoomId} onChange={setPolicyRoomId} placeholder="Room (optional)" />
             </div>
-            <Button size="sm" disabled={busy === "policy"} onClick={() => void handleCreatePolicy()}>
+            <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "policy"} onClick={() => void handleCreatePolicy()}>
               {busy === "policy" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Add policy
             </Button>
@@ -284,7 +298,7 @@ export default function RetentionSettingsPage() {
                 description="Add one above to set how long messages are kept."
               />
             ) : (
-              <ul className="mt-4 divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="mt-4 divide-y divide-border rounded-sm border border-border bg-card">
                 {policies.map((p) => (
                   <li key={p.id} className="px-4 py-3 text-sm">
                     <span className="font-medium">{p.name}</span>
@@ -304,15 +318,21 @@ export default function RetentionSettingsPage() {
               Worker API.
             </p>
             <div className="mb-4 grid gap-2 md:grid-cols-[1fr_auto_auto_auto]">
-              <Input
-                aria-label="Label name"
-                placeholder="Label name"
-                value={labelName}
-                onChange={(e) => setLabelName(e.target.value)}
-              />
-              <select
-                aria-label="Classification level"
-                className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Label name</span>
+                <Input
+                  className="[@media(pointer:coarse)]:min-h-11"
+                  aria-label="Label name"
+                  placeholder="Label name"
+                  value={labelName}
+                  onChange={(e) => setLabelName(e.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Level</span>
+                <select
+                  aria-label="Classification level"
+                  className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
                 value={labelLevel}
                 onChange={(e) => setLabelLevel(Number(e.target.value))}
               >
@@ -320,15 +340,19 @@ export default function RetentionSettingsPage() {
                 <option value={1}>Level 1 · Internal</option>
                 <option value={2}>Level 2 · Confidential</option>
                 <option value={3}>Level 3 · Restricted</option>
-              </select>
-              <input
-                aria-label="Label color"
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Color</span>
+                <input
+                  aria-label="Label color"
                 type="color"
-                className="h-9 w-12 rounded-md border border-border bg-background p-1"
+                className="h-9 w-12 rounded-sm border border-border bg-background p-1 [@media(pointer:coarse)]:min-h-11"
                 value={labelColor}
                 onChange={(e) => setLabelColor(e.target.value)}
-              />
-              <Button size="sm" disabled={busy === "label"} onClick={() => void handleCreateLabel()}>
+                />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "label"} onClick={() => void handleCreateLabel()}>
                 {busy === "label" ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
@@ -344,7 +368,7 @@ export default function RetentionSettingsPage() {
                 description="Add one above to classify rooms in this project."
               />
             ) : (
-              <ul className="divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="divide-y divide-border rounded-sm border border-border bg-card">
                 {labels.map((label) => (
                   <li key={label.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <div className="flex items-center gap-2">
@@ -359,6 +383,7 @@ export default function RetentionSettingsPage() {
                     <Button
                       size="sm"
                       variant="outline"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       aria-label={`Delete ${label.name}`}
                       onClick={() => setPendingConfirm({ kind: "deleteLabel", label })}
                     >
@@ -368,10 +393,11 @@ export default function RetentionSettingsPage() {
                 ))}
               </ul>
             )}
-            <div className="mt-6 rounded-lg bg-card p-4 shadow-[var(--shadow-2)]">
+            <div className="mt-6 rounded-sm border border-border bg-card p-4">
               <h3 className="text-sm font-medium">Classify a room</h3>
               <div className="mt-2 grid gap-2 md:grid-cols-[1fr_1fr_auto]">
                 <RoomPicker
+                  label="Room"
                   token={token}
                   allowEmpty
                   emptyLabel="Select room"
@@ -379,9 +405,11 @@ export default function RetentionSettingsPage() {
                   onChange={(roomId) => void handleClassifyRoomChange(roomId)}
                   placeholder="Room"
                 />
-                <select
-                  aria-label="Room classification label"
-                  className="rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Classification label</span>
+                  <select
+                    aria-label="Room classification label"
+                    className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
                   value={classifyLabelId}
                   onChange={(e) => setClassifyLabelId(e.target.value)}
                 >
@@ -391,9 +419,12 @@ export default function RetentionSettingsPage() {
                       {label.name} (level {label.level})
                     </option>
                   ))}
-                </select>
+                  </select>
+                </label>
                 <Button
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
+                  aria-describedby="classify-room-hint"
                   disabled={!classifyRoomId || !classifyLabelId || busy === "classify"}
                   onClick={() => void handleClassifyRoom()}
                 >
@@ -401,7 +432,7 @@ export default function RetentionSettingsPage() {
                   Apply label
                 </Button>
               </div>
-              <p className="mt-2 text-xs text-muted-foreground">
+              <p id="classify-room-hint" className="mt-2 text-xs text-muted-foreground">
                 {classifyRoomId
                   ? roomClassification
                     ? `Current: ${
@@ -415,15 +446,18 @@ export default function RetentionSettingsPage() {
           </Section>
 
           <Section title="Legal holds">
-            <Textarea
-              rows={2}
-              placeholder="Reason for hold (audit trail)"
-              value={holdReason}
-              onChange={(e) => setHoldReason(e.target.value)}
-            />
+            <label className="block">
+              <span className="mb-1 block text-sm font-medium">Reason for hold (audit trail)</span>
+              <Textarea
+                rows={2}
+                placeholder="Reason for hold (audit trail)"
+                value={holdReason}
+                onChange={(e) => setHoldReason(e.target.value)}
+              />
+            </label>
             <div className="mt-2 flex flex-wrap items-end gap-2">
-              <RoomPicker token={token} allowEmpty emptyLabel="Project-wide" value={holdRoomId} onChange={setHoldRoomId} placeholder="Room (optional)" />
-              <Button size="sm" disabled={busy === "hold"} onClick={() => void handleCreateHold()}>
+              <RoomPicker label="Room (optional)" token={token} allowEmpty emptyLabel="Project-wide" value={holdRoomId} onChange={setHoldRoomId} placeholder="Room (optional)" />
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "hold"} onClick={() => void handleCreateHold()}>
                 {busy === "hold" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shield className="mr-2 h-4 w-4" />}
                 Place hold
               </Button>
@@ -436,7 +470,7 @@ export default function RetentionSettingsPage() {
                 description="A legal hold freezes deletion until it is released."
               />
             ) : (
-              <ul className="mt-4 divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="mt-4 divide-y divide-border rounded-sm border border-border bg-card">
                 {holds.map((h) => (
                   <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <div>
@@ -445,7 +479,7 @@ export default function RetentionSettingsPage() {
                         {h.roomId ?? "all rooms"} · {formatDateTime(h.createdAt)} · by {h.placedBy}
                       </p>
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => setPendingConfirm({ kind: "releaseHold", hold: h })}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPendingConfirm({ kind: "releaseHold", hold: h })}>
                       Release
                     </Button>
                   </li>
@@ -459,8 +493,8 @@ export default function RetentionSettingsPage() {
               Creates a recorded export job for e-discovery. Full case workflow:{" "}
               <code className="text-xs">/admin/ediscovery</code> API.
             </p>
-            <RoomPicker token={token} allowEmpty emptyLabel="All rooms" value={exportRoomId} onChange={setExportRoomId} placeholder="Room filter (optional)" />
-            <Button className="mt-2" size="sm" disabled={busy === "export"} onClick={() => void handleExportSnapshot()}>
+            <RoomPicker label="Room filter (optional)" token={token} allowEmpty emptyLabel="All rooms" value={exportRoomId} onChange={setExportRoomId} placeholder="Room filter (optional)" />
+            <Button className="mt-2 [@media(pointer:coarse)]:min-h-11" size="sm" disabled={busy === "export"} onClick={() => void handleExportSnapshot()}>
               {busy === "export" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Archive className="mr-2 h-4 w-4" />}
               Request snapshot
             </Button>
@@ -472,7 +506,7 @@ export default function RetentionSettingsPage() {
                 description="Request one above to record a chain-of-custody export job."
               />
             ) : (
-              <ul className="mt-4 divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="mt-4 divide-y divide-border rounded-sm border border-border bg-card">
                 {snapshots.map((s) => (
                   <li key={s.id} className="px-4 py-3 text-sm">
                     <Badge variant="outline" className="mr-2">{s.status}</Badge>

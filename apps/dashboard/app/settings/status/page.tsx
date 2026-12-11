@@ -40,7 +40,7 @@ export default function StatusPageSettings() {
             href={STATUS_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-brand underline underline-offset-2"
+            className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-brand underline underline-offset-2"
           >
             {STATUS_URL}
             <ExternalLink className="size-4" />

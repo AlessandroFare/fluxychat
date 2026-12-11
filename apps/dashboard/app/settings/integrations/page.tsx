@@ -52,21 +52,21 @@ export default function IntegrationsSettingsPage() {
           </p>
           <div className="flex flex-wrap gap-2">
             {isConfigured ? (
-              <Button type="button" size="sm" asChild>
+              <Button type="button" size="sm" className="[@media(pointer:coarse)]:min-h-11" asChild>
                 <a href={ACTIVEPIECES_URL} target="_blank" rel="noopener noreferrer">
                   Open automation studio
                   <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
                 </a>
               </Button>
             ) : (
-              <Button type="button" size="sm" disabled>
+              <Button type="button" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled aria-describedby="activepieces-hint">
                 Configure ACTIVEPIECES_URL
               </Button>
             )}
-            <Button type="button" size="sm" variant="secondary" asChild>
+            <Button type="button" size="sm" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" asChild>
               <Link href="/settings/crm">CRM adapters</Link>
             </Button>
-            <Button type="button" size="sm" variant="secondary" asChild>
+            <Button type="button" size="sm" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" asChild>
               <Link href="/settings/telephony">Telephony handoff</Link>
             </Button>
           </div>
@@ -99,7 +99,7 @@ export default function IntegrationsSettingsPage() {
       </div>
 
       {!isConfigured && (
-        <p className="mt-4 text-sm text-muted-foreground">
+        <p id="activepieces-hint" className="mt-4 text-sm text-muted-foreground">
           See{" "}
           <a
             href="https://github.com/AlessandroFare/fluxychat/blob/main/docs/integrations/activepieces.md"

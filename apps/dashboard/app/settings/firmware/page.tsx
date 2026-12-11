@@ -91,7 +91,7 @@ export default function RoomFirmwareSettingsPage() {
   }, [load]);
 
   const versionLabel = useMemo(
-    () => (firmware?.version ? `v${firmware.version}` : "not configured"),
+    () => (firmware?.version ? `v${firmware.version}` : "Not configured"),
     [firmware?.version],
   );
 
@@ -135,10 +135,17 @@ export default function RoomFirmwareSettingsPage() {
         icon={Cpu}
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       <Panel>
         <Section title="Room" description="Firmware applies to message.create on the selected room.">
-          <RoomPicker value={roomId} onChange={setRoomId} token={token} />
+          <RoomPicker label="Room" value={roomId} onChange={setRoomId} token={token} />
         </Section>
       </Panel>
 
@@ -193,8 +200,9 @@ export default function RoomFirmwareSettingsPage() {
                       Per-user rate limit
                     </label>
                     <div className="mt-2 flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground">Max / minute</span>
+                      <label className="text-xs text-muted-foreground" htmlFor="firmware-rate-max">Max / minute</label>
                       <Input
+                        id="firmware-rate-max"
                         type="number"
                         min={1}
                         max={600}
@@ -219,7 +227,9 @@ export default function RoomFirmwareSettingsPage() {
                       />
                       Term denylist
                     </label>
+                    <label className="mt-2 block text-xs font-medium" htmlFor="firmware-denylist">Denylist terms</label>
                     <Textarea
+                      id="firmware-denylist"
                       className="mt-2 font-mono text-xs"
                       rows={4}
                       placeholder="confidential&#10;internal-only"
@@ -233,7 +243,7 @@ export default function RoomFirmwareSettingsPage() {
                 </div>
 
                 <div className="mt-4">
-                  <Button onClick={() => void handleSave()} disabled={busy}>
+                  <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleSave()} disabled={busy}>
                     {busy ? "Saving…" : "Save firmware"}
                   </Button>
                 </div>
@@ -257,7 +267,7 @@ export default function RoomFirmwareSettingsPage() {
                         className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
                       >
                         <div>
-                          <span className="font-mono text-xs">{row.moduleId ?? "None"}</span>
+                          <span className="font-mono text-xs">{row.moduleId ?? "Not recorded"}</span>
                           <span className="mx-2 text-muted-foreground">·</span>
                           <Badge variant={row.decision === "veto" ? "destructive" : "secondary"}>
                             {row.decision}

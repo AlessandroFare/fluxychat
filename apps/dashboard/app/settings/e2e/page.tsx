@@ -16,7 +16,7 @@ import { getRoomMlsGroup, rotateRoomMlsEpoch, upsertRoomMlsGroup, type RoomMlsGr
 
 function keyFingerprint(key: string): string {
   const trimmed = key.trim();
-  if (trimmed.length < 12) return "None";
+  if (trimmed.length < 12) return "Not recorded";
   return `${trimmed.slice(0, 6)}…${trimmed.slice(-6)}`;
 }
 
@@ -158,10 +158,17 @@ export default function RoomE2eSettingsPage() {
       ) : (
         <div className="space-y-6">
           <ConsoleFeedback error={error} notice={notice} />
+          {error && roomId.trim() ? (
+            <div className="mb-4">
+              <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadRoom()}>
+                Retry loading
+              </Button>
+            </div>
+          ) : null}
 
           <Panel title="Room encryption">
             <Section title="Select room">
-              <RoomPicker value={roomId} onChange={setRoomId} token={token} />
+              <RoomPicker label="Room" value={roomId} onChange={setRoomId} token={token} />
             </Section>
 
             {roomId.trim() ? (
@@ -190,21 +197,21 @@ export default function RoomE2eSettingsPage() {
 
                     <div className="flex flex-wrap gap-2">
                       {!e2eEnabled ? (
-                        <Button onClick={() => void setEnabled(true)} disabled={Boolean(busy)}>
+                        <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void setEnabled(true)} disabled={Boolean(busy)}>
                           {busy === "enable" ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Shield className="mr-1 size-3.5" />}
                           Enable E2E
                         </Button>
                       ) : (
                         <>
-                          <Button variant="outline" onClick={() => void setEnabled(false)} disabled={Boolean(busy)}>
+                          <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void setEnabled(false)} disabled={Boolean(busy)}>
                             Disable E2E
                           </Button>
-                          <Button variant="outline" onClick={() => void rotateKey()} disabled={Boolean(busy)}>
+                          <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void rotateKey()} disabled={Boolean(busy)}>
                             {busy === "rotate" ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <RotateCw className="mr-1 size-3.5" />}
                             Rotate key
                           </Button>
                           {revealedKey ? (
-                            <Button variant="ghost" onClick={() => setShowKey((v) => !v)}>
+                            <Button variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowKey((v) => !v)}>
                               <KeyRound className="mr-1 size-3.5" />
                               {showKey ? "Hide key" : "Reveal key (admin)"}
                             </Button>
@@ -240,13 +247,13 @@ export default function RoomE2eSettingsPage() {
                     </span>
                   </div>
                   <code className="block truncate rounded bg-muted px-2 py-1 text-[10px]">{mlsGroup.groupId}</code>
-                  <Button variant="outline" onClick={() => void rotateMlsEpoch()} disabled={Boolean(busy)}>
+                  <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void rotateMlsEpoch()} disabled={Boolean(busy)}>
                     {busy === "mls-rotate" ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <RotateCw className="mr-1 size-3.5" />}
                     Rotate MLS epoch
                   </Button>
                 </div>
               ) : (
-                <Button onClick={() => void enableMlsGroup()} disabled={Boolean(busy)}>
+                <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void enableMlsGroup()} disabled={Boolean(busy)}>
                   {busy === "mls-enable" ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Shield className="mr-1 size-3.5" />}
                   Create MLS group registry
                 </Button>

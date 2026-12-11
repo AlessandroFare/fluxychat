@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { FluxyChatClient, type FluxyChatRoom } from "@fluxy-chat/sdk";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -17,6 +17,8 @@ interface RoomPickerProps {
   emptyLabel?: string;
   placeholder?: string;
   className?: string;
+  /** Optional visible label linked to the select/input. Additive: existing call sites omit it and render unchanged. */
+  label?: string;
   onRoomsLoaded?: (rooms: FluxyChatRoom[]) => void;
 }
 
@@ -28,8 +30,10 @@ export function RoomPicker({
   emptyLabel = "All rooms",
   placeholder = "room-id",
   className,
+  label,
   onRoomsLoaded,
 }: RoomPickerProps) {
+  const controlId = useId();
   const [rooms, setRooms] = useState<FluxyChatRoom[]>([]);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"list" | "custom">("list");
@@ -83,18 +87,38 @@ export function RoomPicker({
   }, [allowEmpty, listSelectValue, loading, mode, onChange, rooms.length, value]);
 
   if (!token.trim()) {
+    if (!label) {
+      return (
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className={className}
+        />
+      );
+    }
     return (
-      <Input
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={className}
-      />
+      <div className={cn("space-y-1", className)}>
+        <label htmlFor={controlId} className="block text-sm font-medium">
+          {label}
+        </label>
+        <Input
+          id={controlId}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+        />
+      </div>
     );
   }
 
   return (
     <div className={cn("space-y-2", className)}>
+      {label ? (
+        <label htmlFor={controlId} className="block text-sm font-medium">
+          {label}
+        </label>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <button
           type="button"
@@ -128,6 +152,7 @@ export function RoomPicker({
       {loadError ? <p className="text-xs text-red-600">{loadError}</p> : null}
       {mode === "list" ? (
         <select
+          id={controlId}
           aria-label="Room"
           className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
           value={listSelectValue}
@@ -149,7 +174,7 @@ export function RoomPicker({
           ))}
         </select>
       ) : (
-        <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+        <Input id={controlId} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
       )}
     </div>
   );

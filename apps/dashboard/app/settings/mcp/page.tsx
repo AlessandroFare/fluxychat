@@ -124,6 +124,13 @@ export default function McpIdentitySettingsPage() {
         description="Register MCP servers, tool provenance/instructions, and review tool-call audit log."
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <Panel className="p-4 text-sm text-muted-foreground">
@@ -146,13 +153,25 @@ export default function McpIdentitySettingsPage() {
 
           <Section title="Register MCP server">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <Input placeholder="Server name" value={serverName} onChange={(e) => setServerName(e.target.value)} />
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Server name</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Server name" value={serverName} onChange={(e) => setServerName(e.target.value)} />
+              </label>
               <div className="flex gap-2">
-                <Input placeholder="Version" value={serverVersion} onChange={(e) => setServerVersion(e.target.value)} />
-                <Input placeholder="Vendor" value={serverVendor} onChange={(e) => setServerVendor(e.target.value)} />
+                <label className="block">
+                <span className="mb-1 block text-sm font-medium">Version</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Version" value={serverVersion} onChange={(e) => setServerVersion(e.target.value)} />
+              </label>
+                <label className="block">
+                <span className="mb-1 block text-sm font-medium">Vendor</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Vendor" value={serverVendor} onChange={(e) => setServerVendor(e.target.value)} />
+              </label>
               </div>
-              <Textarea placeholder="Server instructions (shown to agents)" rows={3} value={serverInstructions} onChange={(e) => setServerInstructions(e.target.value)} />
-              <Button size="sm" disabled={!token || busy === "server"} onClick={() => void handleRegisterServer()}>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Server instructions (shown to agents)</span>
+                <Textarea placeholder="Server instructions (shown to agents)" rows={3} value={serverInstructions} onChange={(e) => setServerInstructions(e.target.value)} />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "server"} onClick={() => void handleRegisterServer()}>
                 {busy === "server" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                 Register server
               </Button>
@@ -161,18 +180,30 @@ export default function McpIdentitySettingsPage() {
 
           <Section title="Tool provenance">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <Input placeholder="Server name" value={toolServer} onChange={(e) => setToolServer(e.target.value)} list="mcp-servers" />
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Server name</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Server name" value={toolServer} onChange={(e) => setToolServer(e.target.value)} list="mcp-servers" />
+              </label>
               <datalist id="mcp-servers">
                 {registry?.servers.map((s) => <option key={s.name} value={s.name} />)}
               </datalist>
-              <Input placeholder="Tool name" value={toolName} onChange={(e) => setToolName(e.target.value)} />
-              <select className="h-8 w-full rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm" value={toolOrigin} onChange={(e) => setToolOrigin(e.target.value)}>
-                <option value="installed">Installed</option>
-                <option value="builtin">Built-in</option>
-                <option value="remote">Remote</option>
-              </select>
-              <Textarea placeholder="Tool-specific instructions" rows={2} value={toolInstructions} onChange={(e) => setToolInstructions(e.target.value)} />
-              <Button size="sm" disabled={!token || busy === "tool"} onClick={() => void handleRegisterTool()}>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Tool name</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Tool name" value={toolName} onChange={(e) => setToolName(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Origin</span>
+                <select className="h-8 w-full rounded-sm border border-input bg-transparent px-2.5 py-1 text-sm [@media(pointer:coarse)]:min-h-11" value={toolOrigin} onChange={(e) => setToolOrigin(e.target.value)}>
+                  <option value="installed">Installed</option>
+                  <option value="builtin">Built-in</option>
+                  <option value="remote">Remote</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Tool-specific instructions</span>
+                <Textarea placeholder="Tool-specific instructions" rows={2} value={toolInstructions} onChange={(e) => setToolInstructions(e.target.value)} />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "tool"} onClick={() => void handleRegisterTool()}>
                 {busy === "tool" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Wrench className="h-3 w-3 mr-1" />}
                 Register tool
               </Button>
@@ -212,7 +243,7 @@ export default function McpIdentitySettingsPage() {
                   registry?.tools.map((t) => (
                     <div key={`${t.serverName}:${t.toolName}`} className="border-b border-border pb-2 last:border-0">
                       <p className="text-sm font-medium">{t.toolName}</p>
-                      <p className="text-xs text-muted-foreground">{t.serverName} · <Badge variant="outline" className="text-[9px]">{t.origin}</Badge></p>
+                      <p className="text-xs text-muted-foreground">{t.serverName} · <Badge variant="outline" className="text-xs">{t.origin}</Badge></p>
                     </div>
                   ))
                 )}

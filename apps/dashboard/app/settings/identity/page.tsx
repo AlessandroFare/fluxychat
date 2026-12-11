@@ -231,6 +231,13 @@ export default function IdentitySettingsPage() {
       </p>
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
@@ -260,27 +267,27 @@ export default function IdentitySettingsPage() {
             <div className="grid gap-4 md:grid-cols-2">
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">IdP entity ID</span>
-                <Input value={idpEntityId} onChange={(e) => setIdpEntityId(e.target.value)} placeholder="https://idp.example.com/entity" />
+                <Input className="[@media(pointer:coarse)]:min-h-11" value={idpEntityId} onChange={(e) => setIdpEntityId(e.target.value)} placeholder="https://idp.example.com/entity" />
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">IdP SSO URL</span>
-                <Input value={idpSsoUrl} onChange={(e) => setIdpSsoUrl(e.target.value)} placeholder="https://idp.example.com/sso" />
+                <Input className="[@media(pointer:coarse)]:min-h-11" value={idpSsoUrl} onChange={(e) => setIdpSsoUrl(e.target.value)} placeholder="https://idp.example.com/sso" />
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">SP entity ID</span>
-                <Input value={spEntityId} onChange={(e) => setSpEntityId(e.target.value)} placeholder={`fluxychat-${projectId || "project"}`} />
+                <Input className="[@media(pointer:coarse)]:min-h-11" value={spEntityId} onChange={(e) => setSpEntityId(e.target.value)} placeholder={`fluxychat-${projectId || "project"}`} />
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">SP ACS URL</span>
-                <Input value={spAcsUrl} onChange={(e) => setSpAcsUrl(e.target.value)} placeholder="https://your-worker/saml/acs" />
+                <Input className="[@media(pointer:coarse)]:min-h-11" value={spAcsUrl} onChange={(e) => setSpAcsUrl(e.target.value)} placeholder="https://your-worker/saml/acs" />
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Email attribute</span>
-                <Input value={emailAttr} onChange={(e) => setEmailAttr(e.target.value)} />
+                <Input className="[@media(pointer:coarse)]:min-h-11" value={emailAttr} onChange={(e) => setEmailAttr(e.target.value)} />
               </label>
               <label className="block text-sm">
                 <span className="mb-1 block font-medium">Display name attribute</span>
-                <Input value={nameAttr} onChange={(e) => setNameAttr(e.target.value)} />
+                <Input className="[@media(pointer:coarse)]:min-h-11" value={nameAttr} onChange={(e) => setNameAttr(e.target.value)} />
               </label>
             </div>
 
@@ -299,14 +306,19 @@ export default function IdentitySettingsPage() {
             </label>
 
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button onClick={() => void handleSaveSaml()} disabled={saving}>
+              <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleSaveSaml()} disabled={saving}>
                 {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Save SAML config
               </Button>
-              <Button variant="outline" onClick={() => void handleDownloadMetadata()} disabled={!samlConfigured}>
+              <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={!samlConfigured ? "sp-metadata-hint" : undefined} onClick={() => void handleDownloadMetadata()} disabled={!samlConfigured}>
                 <Download className="mr-2 h-4 w-4" /> SP metadata
               </Button>
             </div>
+            {!samlConfigured ? (
+              <p id="sp-metadata-hint" className="mt-2 text-xs text-muted-foreground">
+                Save the SAML config before downloading SP metadata.
+              </p>
+            ) : null}
           </Section>
 
           <Section title="SCIM provisioning">
@@ -316,13 +328,13 @@ export default function IdentitySettingsPage() {
             </p>
 
             {projectId ? (
-              <div className="mb-4 space-y-2 rounded-lg bg-card shadow-[var(--shadow-2)] p-4 text-sm">
+              <div className="mb-4 space-y-2 rounded-sm border border-border bg-card p-4 text-sm">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-medium">Users endpoint</p>
                     <code className="break-all text-xs text-muted-foreground">{scimUsersUrl}</code>
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => copyText(scimUsersUrl)}>
+                  <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label="Copy users endpoint" onClick={() => copyText(scimUsersUrl)}>
                     <Copy className="h-4 w-4" />
                   </Button>
                 </div>
@@ -331,7 +343,7 @@ export default function IdentitySettingsPage() {
                     <p className="font-medium">Groups endpoint</p>
                     <code className="break-all text-xs text-muted-foreground">{scimGroupsUrl}</code>
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => copyText(scimGroupsUrl)}>
+                  <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label="Copy groups endpoint" onClick={() => copyText(scimGroupsUrl)}>
                     <Copy className="h-4 w-4" />
                   </Button>
                 </div>
@@ -344,12 +356,13 @@ export default function IdentitySettingsPage() {
               <label className="flex-1 text-sm">
                 <span className="mb-1 block font-medium">Token description</span>
                 <Input
+                  className="[@media(pointer:coarse)]:min-h-11"
                   value={newTokenDesc}
                   onChange={(e) => setNewTokenDesc(e.target.value)}
                   placeholder="Okta SCIM (production)"
                 />
               </label>
-              <Button onClick={() => void handleCreateScimToken()} disabled={creatingToken}>
+              <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleCreateScimToken()} disabled={creatingToken}>
                 {creatingToken ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                 Create token
               </Button>
@@ -359,7 +372,7 @@ export default function IdentitySettingsPage() {
               <Banner variant="warn" className="mb-4">
                 <p className="text-sm font-medium">New token (copy now)</p>
                 <code className="mt-2 block break-all rounded bg-muted p-2 font-mono text-xs">{createdToken}</code>
-                <Button size="sm" variant="outline" className="mt-2" onClick={() => copyText(createdToken)}>
+                <Button size="sm" variant="outline" className="mt-2 [@media(pointer:coarse)]:min-h-11" onClick={() => copyText(createdToken)}>
                   <Copy className="mr-2 h-3 w-3" /> Copy
                 </Button>
               </Banner>
@@ -372,7 +385,7 @@ export default function IdentitySettingsPage() {
                 description="Create one above to provision users and groups from your IdP."
               />
             ) : (
-              <ul className="divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="divide-y divide-border rounded-sm border border-border bg-card">
                 {scimTokens.map((row) => (
                   <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <div>
@@ -382,7 +395,7 @@ export default function IdentitySettingsPage() {
                         {row.last_used_at ? ` · last used ${formatDateTime(row.last_used_at)}` : ""}
                       </p>
                     </div>
-                    <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setPendingRevoke({ kind: "scim", row })}>
+                    <Button size="sm" variant="ghost" className="text-destructive [@media(pointer:coarse)]:min-h-11" onClick={() => setPendingRevoke({ kind: "scim", row })}>
                       <Trash2 className="mr-1 h-3 w-3" /> Revoke
                     </Button>
                   </li>
@@ -397,7 +410,7 @@ export default function IdentitySettingsPage() {
               <code className="rounded bg-muted px-1 text-xs">POST /webauthn/login/*</code> and your project API key.
               Set <code className="text-xs">WEBAUTHN_RP_ID</code> and <code className="text-xs">WEBAUTHN_ORIGIN</code> on the Worker for production.
             </p>
-            <Button onClick={() => void handleRegisterPasskey()} disabled={passkeyBusy}>
+            <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleRegisterPasskey()} disabled={passkeyBusy}>
               {passkeyBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Add passkey
             </Button>
@@ -409,7 +422,7 @@ export default function IdentitySettingsPage() {
                 description="Register one above to sign in without a password."
               />
             ) : (
-              <ul className="mt-4 divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="mt-4 divide-y divide-border rounded-sm border border-border bg-card">
                 {passkeys.map((row) => (
                   <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <div>
@@ -423,7 +436,7 @@ export default function IdentitySettingsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-red-700"
+                      className="text-destructive [@media(pointer:coarse)]:min-h-11"
                       onClick={() => setPendingRevoke({ kind: "passkey", row })}
                     >
                       <Trash2 className="mr-1 h-3 w-3" /> Remove

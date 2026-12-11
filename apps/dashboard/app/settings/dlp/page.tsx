@@ -189,6 +189,13 @@ export default function DlpSettingsPage() {
         description="Custom DLP rules, policy versioning, content scan, and customer-managed keys (CMK)."
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token && (
         <Panel className="p-4 text-sm text-muted-foreground">
@@ -203,7 +210,7 @@ export default function DlpSettingsPage() {
         </div>
       ) : (
         <div className="space-y-8">
-          {policyVersion && (
+          {policyVersion ? (
             <Section title="Policy version">
               <Panel className="p-4 text-sm space-y-1">
                 <p><span className="text-muted-foreground">Version fingerprint:</span> <code className="text-xs">{policyVersion.version}</code></p>
@@ -212,28 +219,44 @@ export default function DlpSettingsPage() {
                 </p>
               </Panel>
             </Section>
-          )}
+          ) : token ? (
+            <Section title="Policy version">
+              <Panel className="p-4 text-sm text-muted-foreground">Policy version not recorded.</Panel>
+            </Section>
+          ) : null}
 
           <Section title="Custom DLP rules">
             <div className="grid gap-4 lg:grid-cols-2">
               <Panel className="p-4 space-y-3">
-                <Input placeholder="Rule name" value={ruleName} onChange={(e) => setRuleName(e.target.value)} />
-                <Input placeholder="Regex pattern" value={rulePattern} onChange={(e) => setRulePattern(e.target.value)} />
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Rule name</span>
+                  <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Rule name" value={ruleName} onChange={(e) => setRuleName(e.target.value)} />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Regex pattern</span>
+                  <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Regex pattern" value={rulePattern} onChange={(e) => setRulePattern(e.target.value)} />
+                </label>
                 <div className="flex gap-2">
-                  <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm flex-1" value={ruleAction} onChange={(e) => setRuleAction(e.target.value)}>
-                    <option value="redact">Redact</option>
-                    <option value="block">Block</option>
-                    <option value="alert">Alert</option>
-                    <option value="log">Log</option>
-                  </select>
-                  <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm flex-1" value={ruleSeverity} onChange={(e) => setRuleSeverity(e.target.value)}>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="critical">Critical</option>
-                  </select>
+                  <label className="flex-1">
+                    <span className="mb-1 block text-sm font-medium">Action</span>
+                    <select className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={ruleAction} onChange={(e) => setRuleAction(e.target.value)}>
+                      <option value="redact">Redact</option>
+                      <option value="block">Block</option>
+                      <option value="alert">Alert</option>
+                      <option value="log">Log</option>
+                    </select>
+                  </label>
+                  <label className="flex-1">
+                    <span className="mb-1 block text-sm font-medium">Severity</span>
+                    <select className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={ruleSeverity} onChange={(e) => setRuleSeverity(e.target.value)}>
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                      <option value="critical">Critical</option>
+                    </select>
+                  </label>
                 </div>
-                <Button size="sm" disabled={!token || busy === "rule"} onClick={() => void handleCreateRule()}>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "rule"} onClick={() => void handleCreateRule()}>
                   {busy === "rule" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                   Add rule
                 </Button>
@@ -252,13 +275,13 @@ export default function DlpSettingsPage() {
                     <div key={rule.id} className="flex items-start justify-between gap-2 border-b border-border pb-2 last:border-0">
                       <div className="min-w-0">
                         <p className="text-sm font-medium">{rule.name}</p>
-                        <p className="text-xs text-muted-foreground truncate">{rule.pattern}</p>
+                        <p className="text-xs text-muted-foreground break-all">{rule.pattern}</p>
                         <div className="mt-1 flex gap-1">
-                          <Badge variant="outline" className="text-[9px]">{rule.action}</Badge>
-                          <Badge variant="secondary" className="text-[9px]">{rule.severity}</Badge>
+                          <Badge variant="outline" className="text-xs">{rule.action}</Badge>
+                          <Badge variant="secondary" className="text-xs">{rule.severity}</Badge>
                         </div>
                       </div>
-                      <Button size="sm" variant="ghost" disabled={busy === rule.id} aria-label={`Delete rule ${rule.name}`} onClick={() => setPendingConfirm({ kind: "deleteRule", rule })}>
+                      <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11" disabled={busy === rule.id} aria-label={`Delete rule ${rule.name}`} onClick={() => setPendingConfirm({ kind: "deleteRule", rule })}>
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     </div>
@@ -270,18 +293,24 @@ export default function DlpSettingsPage() {
 
           <Section title="Content scan">
             <Panel className="p-4 space-y-3">
-              <div className="flex gap-2">
-                <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={contentKind} onChange={(e) => setContentKind(e.target.value)}>
-                  <option value="text">Text</option>
-                  <option value="file">File</option>
-                  <option value="audio">Audio transcript</option>
-                </select>
-                <Button size="sm" disabled={!token || busy === "scan"} onClick={() => void handleScan()}>
+              <div className="flex flex-wrap items-end gap-2">
+                <label>
+                  <span className="mb-1 block text-sm font-medium">Content kind</span>
+                  <select className="rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={contentKind} onChange={(e) => setContentKind(e.target.value)}>
+                    <option value="text">Text</option>
+                    <option value="file">File</option>
+                    <option value="audio">Audio transcript</option>
+                  </select>
+                </label>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "scan"} onClick={() => void handleScan()}>
                   {busy === "scan" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Scan className="h-3 w-3 mr-1" />}
                   Run scan
                 </Button>
               </div>
-              <Textarea rows={3} value={scanText} onChange={(e) => setScanText(e.target.value)} />
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Text to scan</span>
+                <Textarea rows={3} value={scanText} onChange={(e) => setScanText(e.target.value)} />
+              </label>
               {scanResult && (
                 <div className="rounded-md border border-border bg-muted/30 p-3 text-xs space-y-1">
                   <p>Action: <strong>{scanResult.action}</strong> · Matches: {scanResult.matchCount}</p>
@@ -295,7 +324,7 @@ export default function DlpSettingsPage() {
             <Panel className="p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">Envelope encryption keys stored per tenant (KV metadata).</p>
-                <Button size="sm" variant="outline" disabled={!token || busy === "cmk-create"} onClick={() => void handleCreateCmkKey()}>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "cmk-create"} onClick={() => void handleCreateCmkKey()}>
                   {busy === "cmk-create" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Key className="h-3 w-3 mr-1" />}
                   New key
                 </Button>
@@ -318,8 +347,8 @@ export default function DlpSettingsPage() {
                       <Badge variant={key.status === "active" ? "default" : "secondary"}>{key.status}</Badge>
                       {key.status === "active" && (
                         <>
-                          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleRotateKey(key.keyId)}>Rotate</Button>
-                          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => setPendingConfirm({ kind: "revokeKey", key })}>Revoke</Button>
+                          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => void handleRotateKey(key.keyId)}>Rotate</Button>
+                          <Button size="sm" variant="destructive" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => setPendingConfirm({ kind: "revokeKey", key })}>Revoke</Button>
                         </>
                       )}
                     </div>

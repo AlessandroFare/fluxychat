@@ -153,6 +153,18 @@ export default function RoomTranslationSettingsPage() {
       ) : (
         <div className="space-y-6">
           <ConsoleFeedback error={error} notice={notice} />
+          {error ? (
+            <div className="mb-4">
+              <Button
+                size="sm"
+                variant="outline"
+                className="[@media(pointer:coarse)]:min-h-11"
+                onClick={() => void loadList().then(() => loadRoom())}
+              >
+                Retry loading
+              </Button>
+            </div>
+          ) : null}
 
           <Panel title="Your viewer language">
             <p className="text-sm text-muted-foreground">
@@ -185,7 +197,7 @@ export default function RoomTranslationSettingsPage() {
 
           <Panel title="Configure room">
             <Section title="Select room">
-              <RoomPicker value={roomId} onChange={setRoomId} token={token} />
+              <RoomPicker label="Room" value={roomId} onChange={setRoomId} token={token} />
             </Section>
 
             {roomId.trim() ? (
@@ -206,6 +218,7 @@ export default function RoomTranslationSettingsPage() {
                   </label>
                   <select
                     id="target-lang"
+                    aria-describedby={!enabled ? "target-lang-hint" : undefined}
                     value={targetLang}
                     onChange={(e) => setTargetLang(e.target.value)}
                     disabled={!enabled}
@@ -217,6 +230,11 @@ export default function RoomTranslationSettingsPage() {
                       </option>
                     ))}
                   </select>
+                  {!enabled ? (
+                    <p id="target-lang-hint" className="mt-1 text-xs text-muted-foreground">
+                      Enable auto-translate to choose a target language.
+                    </p>
+                  ) : null}
                 </div>
 
                 {settings?.updatedAt ? (
@@ -225,7 +243,7 @@ export default function RoomTranslationSettingsPage() {
                   </p>
                 ) : null}
 
-                <Button onClick={() => void handleSave()} disabled={busy}>
+                <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleSave()} disabled={busy}>
                   {busy ? <Loader2 className="mr-1 size-3.5 animate-spin" /> : <Languages className="mr-1 size-3.5" />}
                   Save settings
                 </Button>
@@ -246,12 +264,12 @@ export default function RoomTranslationSettingsPage() {
                 {configuredRooms.map((room) => (
                   <li
                     key={room.roomId}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card shadow-[var(--shadow-2)] px-3 py-2 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-card px-3 py-2 text-sm"
                   >
                     <button
                       type="button"
                       onClick={() => setRoomId(room.roomId)}
-                      className="font-medium hover:underline"
+                      className="font-medium hover:underline [@media(pointer:coarse)]:min-h-11"
                     >
                       {room.roomId}
                     </button>

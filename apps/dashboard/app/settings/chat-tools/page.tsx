@@ -101,7 +101,14 @@ export default function ChatToolsSettingsPage() {
           writes.
         </Banner>
       ) : null}
-      {error ? <Banner variant="error" className="mb-4">{error}</Banner> : null}
+      {error ? (
+        <Banner variant="error" className="mb-4">
+          {error}{" "}
+          <button type="button" className="font-medium underline underline-offset-2 [@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </button>
+        </Banner>
+      ) : null}
       {notice ? <Banner variant="success" className="mb-4">{notice}</Banner> : null}
       {loading ? <SkeletonCard /> : null}
 
@@ -125,7 +132,7 @@ export default function ChatToolsSettingsPage() {
                     {keyword.word}
                     <button
                       type="button"
-                      className="text-muted-foreground hover:text-destructive"
+                      className="inline-flex min-h-6 min-w-6 items-center justify-center text-muted-foreground hover:text-destructive [@media(pointer:coarse)]:min-h-11 min-w-11"
                       aria-label={`Remove keyword ${keyword.word}`}
                       disabled={busy}
                       onClick={() =>
@@ -141,16 +148,20 @@ export default function ChatToolsSettingsPage() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
-                <input
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm"
-                  placeholder="deploy"
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs font-medium">Keyword</span>
+                  <input
+                    className="w-full rounded-sm border border-border bg-background px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
+                    placeholder="deploy"
                   value={keywordDraft}
                   onChange={(e) => setKeywordDraft(e.target.value)}
                   data-testid="keyword-input"
-                />
+                  />
+                </label>
                 <Button
                   type="button"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy || !keywordDraft.trim()}
                   onClick={() =>
                     void run(async () => {
@@ -188,7 +199,7 @@ export default function ChatToolsSettingsPage() {
                     </span>
                     <button
                       type="button"
-                      className="text-muted-foreground hover:text-destructive"
+                      className="inline-flex min-h-6 min-w-6 items-center justify-center text-muted-foreground hover:text-destructive [@media(pointer:coarse)]:min-h-11 min-w-11"
                       aria-label={`Delete group ${group.name}`}
                       disabled={busy}
                       onClick={() => setPendingDelete({ kind: "group", group })}
@@ -199,23 +210,30 @@ export default function ChatToolsSettingsPage() {
                 ))}
               </ul>
               <div className="flex flex-wrap gap-2">
-                <input
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm"
-                  placeholder="design"
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs font-medium">Group name</span>
+                  <input
+                    className="w-full rounded-sm border border-border bg-background px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
+                    placeholder="design"
                   value={groupName}
                   onChange={(e) => setGroupName(e.target.value)}
                   data-testid="group-name-input"
-                />
-                <input
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm"
-                  placeholder="user ids, comma separated"
+                  />
+                </label>
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs font-medium">Member user ids (comma separated)</span>
+                  <input
+                    className="w-full rounded-sm border border-border bg-background px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
+                    placeholder="user ids, comma separated"
                   value={groupMembers}
                   onChange={(e) => setGroupMembers(e.target.value)}
                   data-testid="group-members-input"
-                />
+                  />
+                </label>
                 <Button
                   type="button"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy || !groupName.trim()}
                   onClick={() =>
                     void run(async () => {
@@ -255,7 +273,7 @@ export default function ChatToolsSettingsPage() {
                     :{emoji.name}:
                     <button
                       type="button"
-                      className="text-muted-foreground hover:text-destructive"
+                      className="inline-flex min-h-6 min-w-6 items-center justify-center text-muted-foreground hover:text-destructive [@media(pointer:coarse)]:min-h-11 min-w-11"
                       aria-label={`Delete emoji ${emoji.name}`}
                       disabled={busy}
                       onClick={() => setPendingDelete({ kind: "emoji", emoji })}
@@ -266,23 +284,30 @@ export default function ChatToolsSettingsPage() {
                 ))}
               </div>
               <div className="flex flex-wrap gap-2">
-                <input
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm"
-                  placeholder="parrot"
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs font-medium">Emoji name (without colons)</span>
+                  <input
+                    className="w-full rounded-sm border border-border bg-background px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
+                    placeholder="parrot"
                   value={emojiName}
                   onChange={(e) => setEmojiName(e.target.value)}
                   data-testid="emoji-name-input"
-                />
-                <input
-                  className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-1.5 text-sm"
-                  placeholder="https://cdn.example/parrot.png"
+                  />
+                </label>
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-xs font-medium">Emoji image URL (https)</span>
+                  <input
+                    className="w-full rounded-sm border border-border bg-background px-3 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11"
+                    placeholder="https://cdn.example/parrot.png"
                   value={emojiUrl}
                   onChange={(e) => setEmojiUrl(e.target.value)}
                   data-testid="emoji-url-input"
-                />
+                  />
+                </label>
                 <Button
                   type="button"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy || !emojiName.trim() || !emojiUrl.trim()}
                   onClick={() =>
                     void run(async () => {

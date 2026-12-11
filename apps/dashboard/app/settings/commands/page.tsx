@@ -111,6 +111,13 @@ export default function SlashCommandsSettingsPage() {
         icon={Terminal}
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="space-y-4">
@@ -140,18 +147,33 @@ export default function SlashCommandsSettingsPage() {
             <Section title="Custom tenant commands" description="Echo handler posts a room message from responseTemplate.">
               <div className="mb-4 space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Input value={newCommand} onChange={(e) => setNewCommand(e.target.value)} placeholder="/mycommand" />
-                  <Input value={newDescription} onChange={(e) => setNewDescription(e.target.value)} placeholder="Description" />
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Command</span>
+                    <Input className="[@media(pointer:coarse)]:min-h-11" value={newCommand} onChange={(e) => setNewCommand(e.target.value)} placeholder="/mycommand" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-sm font-medium">Description</span>
+                    <Input className="[@media(pointer:coarse)]:min-h-11" value={newDescription} onChange={(e) => setNewDescription(e.target.value)} placeholder="Description" />
+                  </label>
                 </div>
-                <Input
-                  value={newTemplate}
-                  onChange={(e) => setNewTemplate(e.target.value)}
-                  placeholder="Response template (use {args} for remainder)"
-                />
-                <Button type="button" disabled={busy || !token} onClick={() => void handleCreate()}>
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Response template</span>
+                  <Input
+                    className="[@media(pointer:coarse)]:min-h-11"
+                    value={newTemplate}
+                    onChange={(e) => setNewTemplate(e.target.value)}
+                    placeholder="Response template (use {args} for remainder)"
+                  />
+                </label>
+                <Button type="button" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={!token ? "add-command-hint" : undefined} disabled={busy || !token} onClick={() => void handleCreate()}>
                   <Plus className="size-4" />
                   Add command
                 </Button>
+                {!token ? (
+                  <p id="add-command-hint" className="text-xs text-muted-foreground">
+                    Admin JWT required. Copy one from Projects.
+                  </p>
+                ) : null}
               </div>
               {custom.length === 0 ? (
                 <EmptyState
@@ -172,6 +194,7 @@ export default function SlashCommandsSettingsPage() {
                         type="button"
                         variant="ghost"
                         size="sm"
+                        className="[@media(pointer:coarse)]:min-h-11 min-w-11"
                         disabled={busy}
                         onClick={() => setPendingDelete(cmd)}
                         aria-label={`Delete ${cmd.command}`}

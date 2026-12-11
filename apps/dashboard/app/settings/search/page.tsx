@@ -105,6 +105,13 @@ export default function SemanticSearchSettingsPage() {
       />
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <EmptyState
@@ -207,14 +214,19 @@ export default function SemanticSearchSettingsPage() {
               </p>
               <div className="max-w-md">
                 <RoomPicker
+                  label="Room (optional)"
                   value={backfillRoomId}
                   onChange={setBackfillRoomId}
                   token={token}
                   placeholder="All rooms (optional)"
                 />
               </div>
+              {!settings.available ? (
+                <p className="text-xs text-muted-foreground">Not available for this project right now.</p>
+              ) : null}
               <Button
                 type="button"
+                className="[@media(pointer:coarse)]:min-h-11"
                 disabled={!settings.available || busy === "backfill"}
                 onClick={() => void runBackfill()}
               >

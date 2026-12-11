@@ -171,6 +171,13 @@ export default function SupportSettingsPage() {
         icon={Headphones}
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="space-y-4">
@@ -232,7 +239,8 @@ export default function SupportSettingsPage() {
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="ml-auto text-destructive"
+                        aria-label={`Delete macro ${r.shortcut}`}
+                        className="ml-auto text-destructive [@media(pointer:coarse)]:min-h-11 min-w-11"
                         disabled={busy}
                         onClick={() => void handleDeleteMacro(r.id, r.shortcut)}
                       >
@@ -265,7 +273,7 @@ export default function SupportSettingsPage() {
                   />
                 </label>
               </div>
-              <Button type="button" disabled={busy || !token} onClick={() => void handleCreateMacro()}>
+              <Button type="button" className="[@media(pointer:coarse)]:min-h-11" disabled={busy || !token} onClick={() => void handleCreateMacro()}>
                 <Plus className="mr-1 h-4 w-4" /> Add macro
               </Button>
             </Panel>
@@ -315,15 +323,19 @@ export default function SupportSettingsPage() {
                         />
                         {day}
                       </label>
+                      <span className="text-xs text-muted-foreground">Open</span>
                       <Input
-                        className="w-24"
+                        className="w-24 [@media(pointer:coarse)]:min-h-11"
+                        aria-label={`Open time for ${day}`}
                         value={dayCfg.open ?? "09:00"}
                         onChange={(e) => updateDay(day, { open: e.target.value })}
                         placeholder="09:00"
                       />
                       <span className="text-muted-foreground">–</span>
+                      <span className="text-xs text-muted-foreground">Close</span>
                       <Input
-                        className="w-24"
+                        className="w-24 [@media(pointer:coarse)]:min-h-11"
+                        aria-label={`Close time for ${day}`}
                         value={dayCfg.close ?? "17:00"}
                         onChange={(e) => updateDay(day, { close: e.target.value })}
                         placeholder="17:00"
@@ -333,7 +345,7 @@ export default function SupportSettingsPage() {
                 })}
               </div>
 
-              <Button type="button" disabled={busy || !token} onClick={() => void handleSaveHours()}>
+              <Button type="button" className="[@media(pointer:coarse)]:min-h-11" disabled={busy || !token} onClick={() => void handleSaveHours()}>
                 Save business hours
               </Button>
             </Panel>

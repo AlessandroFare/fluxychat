@@ -92,6 +92,13 @@ export default function PushSettingsPage() {
         icon={BellRing}
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
       <Section title="Push configuration">
         <Panel className="space-y-4 p-4">
           {loading ? (
@@ -183,7 +190,7 @@ export default function PushSettingsPage() {
             />
             Use APNs sandbox (dev builds)
           </label>
-          <Button type="button" disabled={busy || !token} onClick={() => void save()}>
+          <Button type="button" className="[@media(pointer:coarse)]:min-h-11" disabled={busy || !token} onClick={() => void save()}>
             {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
             Save push config
           </Button>

@@ -148,6 +148,18 @@ export default function EphemeralRetentionSettingsPage() {
       </p>
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button
+            size="sm"
+            variant="outline"
+            className="[@media(pointer:coarse)]:min-h-11"
+            onClick={() => void loadList().then(() => loadRoom())}
+          >
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required from Projects.</Panel>
@@ -159,7 +171,7 @@ export default function EphemeralRetentionSettingsPage() {
       ) : (
         <div className="space-y-8">
           <Section title="Configure room">
-            <RoomPicker token={token} value={roomId} onChange={setRoomId} placeholder="Select room" />
+            <RoomPicker label="Room" token={token} value={roomId} onChange={setRoomId} placeholder="Select room" />
             {settings ? (
               <div className="mt-4 space-y-3">
                 <p className="text-sm text-muted-foreground">
@@ -171,6 +183,8 @@ export default function EphemeralRetentionSettingsPage() {
                   {MODES.map((mode) => (
                     <Button
                       key={mode}
+                      className="[@media(pointer:coarse)]:min-h-11"
+                      aria-pressed={settings.mode === mode}
                       size="sm"
                       variant={settings.mode === mode ? "default" : "outline"}
                       disabled={busy === "save"}
@@ -192,10 +206,10 @@ export default function EphemeralRetentionSettingsPage() {
                         onChange={(e) => setTtlHours(Number(e.target.value) || 24)}
                       />
                     </label>
-                    <Button size="sm" variant="outline" disabled={busy === "save"} onClick={() => void save(settings.mode)}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "save"} onClick={() => void save(settings.mode)}>
                       Apply TTL
                     </Button>
-                    <Button size="sm" variant="outline" disabled={busy === "purge"} onClick={() => void runPurge()}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "purge"} onClick={() => void runPurge()}>
                       {busy === "purge" ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : (
@@ -221,7 +235,7 @@ export default function EphemeralRetentionSettingsPage() {
                 description="Rooms with ephemeral mode or a custom TTL appear here."
               />
             ) : (
-              <ul className="divide-y rounded-lg bg-card shadow-[var(--shadow-2)]">
+              <ul className="divide-y divide-border rounded-sm border border-border bg-card">
                 {configuredRooms.map((r) => (
                   <li key={r.roomId} className="flex items-center justify-between px-4 py-3 text-sm">
                     <span>

@@ -24,6 +24,7 @@ import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { Panel } from "~/components/ui/Panel";
 import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
 import { useDashboardSession } from "../components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { cn } from "@/lib/utils";
@@ -263,21 +264,21 @@ export default function SecurityPage() {
       {/* Summary banner */}
       <div
         className={cn(
-          "mb-6 flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between",
+          "mb-6 flex flex-col gap-3 rounded-sm border p-4 sm:flex-row sm:items-center sm:justify-between",
           failCount > 0
-            ? "border-red-200 bg-red-50"
+            ? "border-destructive/40 bg-destructive/10"
             : warnCount > 0
-              ? "border-amber-200 bg-amber-50"
-              : "border-emerald-200 bg-emerald-50",
+              ? "border-amber-300 bg-amber-100 dark:border-amber-800 dark:bg-amber-950"
+              : "border-success/40 bg-success/10",
         )}
       >
         <div className="flex items-center gap-3">
           {failCount > 0 ? (
-            <ShieldAlert className="h-6 w-6 text-red-600" />
+            <ShieldAlert className="h-6 w-6 text-destructive" />
           ) : warnCount > 0 ? (
-            <AlertTriangle className="h-6 w-6 text-amber-600" />
+            <AlertTriangle className="h-6 w-6 text-amber-700 dark:text-amber-300" />
           ) : (
-            <ShieldCheck className="h-6 w-6 text-emerald-600" />
+            <ShieldCheck className="h-6 w-6 text-[var(--accent-text)]" />
           )}
           <div>
             <p className="text-sm font-semibold text-foreground">
@@ -292,7 +293,7 @@ export default function SecurityPage() {
             </p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void fetchTokenInfo()} disabled={loadingToken}>
+        <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void fetchTokenInfo()} disabled={loadingToken}>
           {loadingToken ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <RefreshCw className="mr-1 h-3 w-3" />}
           Refresh
         </Button>
@@ -327,26 +328,32 @@ export default function SecurityPage() {
           {/* Token encryption status */}
           <Panel title="Token encryption status">
             {tokenError ? (
-              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-                {tokenError}
+              <div className="space-y-3">
+                <div role="alert" className="rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  {tokenError}
+                </div>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void fetchTokenInfo()}>
+                  Retry loading
+                </Button>
               </div>
             ) : loadingToken ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading token info…
+              <div className="space-y-2" aria-busy="true">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-4 w-1/3" />
+                <span className="sr-only">Loading token info</span>
               </div>
             ) : tokenInfo ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   {tokenInfo.encrypted ? (
-                    <Lock className="h-4 w-4 text-emerald-600" />
+                    <Lock className="h-4 w-4 text-[var(--accent-text)]" />
                   ) : (
-                    <Lock className="h-4 w-4 text-amber-600" />
+                    <Lock className="h-4 w-4 text-amber-700 dark:text-amber-300" />
                   )}
                   <span
                     className={cn(
                       "text-sm font-medium",
-                      tokenInfo.encrypted ? "text-emerald-700" : "text-amber-700",
+                      tokenInfo.encrypted ? "text-[var(--accent-text)]" : "text-amber-700 dark:text-amber-300",
                     )}
                   >
                     {tokenInfo.encrypted ? "Tokens are encrypted at rest" : "Tokens are NOT encrypted"}
@@ -354,28 +361,30 @@ export default function SecurityPage() {
                 </div>
 
                 <button
+                  type="button"
+                  aria-expanded={showTokenDetails}
                   onClick={() => setShowTokenDetails((v) => !v)}
-                  className="flex items-center gap-1 text-xs text-brand underline underline-offset-2"
+                  className="flex min-h-11 items-center gap-1 text-xs text-brand underline underline-offset-2"
                 >
                   {showTokenDetails ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   {showTokenDetails ? "Hide details" : "Show details"}
                 </button>
 
                 {showTokenDetails ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-                    <TokenDetail label="Algorithm" value={tokenInfo.algorithm ?? "None"} icon={Key} />
-                    <TokenDetail label="Key ID" value={tokenInfo.keyId ?? "None"} icon={Fingerprint} />
-                    <TokenDetail label="Provider" value={tokenInfo.provider ?? "None"} icon={Shield} />
+                  <div className="space-y-2 rounded-sm border border-border bg-muted/30 p-3">
+                    <TokenDetail label="Algorithm" value={tokenInfo.algorithm ?? "Not configured"} icon={Key} />
+                    <TokenDetail label="Key ID" value={tokenInfo.keyId ?? "Not configured"} icon={Fingerprint} />
+                    <TokenDetail label="Provider" value={tokenInfo.provider ?? "Not configured"} icon={Shield} />
                     <TokenDetail
                       label="Expires"
-                      value={tokenInfo.expiresAt ? new Date(tokenInfo.expiresAt).toLocaleString() : "None"}
+                      value={tokenInfo.expiresAt ? new Date(tokenInfo.expiresAt).toLocaleString() : "Not recorded"}
                       icon={FileKey}
                     />
                   </div>
                 ) : null}
               </div>
             ) : (
-              <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+              <div className="rounded-sm border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
                 No token information available. Configure OAuth in your adapter settings.
               </div>
             )}
@@ -412,7 +421,7 @@ export default function SecurityPage() {
                 <Link
                   key={guide.href}
                   href={guide.href}
-                  className="block rounded-lg border border-border bg-muted/20 p-3 transition-colors hover:border-brand/30 hover:bg-brand/5"
+                  className="block min-h-11 rounded-sm border border-border bg-muted/20 p-3 transition-colors hover:border-brand/30 hover:bg-brand/5"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium text-foreground">{guide.label}</span>
@@ -452,7 +461,7 @@ function ErrorTree({ node, depth }: { node: AdapterErrorNode; depth: number }) {
           <code
             className={cn(
               "font-mono text-xs",
-              depth === 0 ? "font-bold text-foreground" : "text-blue-600 dark:text-blue-400",
+              depth === 0 ? "font-bold text-foreground" : "text-foreground",
             )}
           >
             {node.name}
@@ -473,16 +482,16 @@ function ErrorTree({ node, depth }: { node: AdapterErrorNode; depth: number }) {
 
 function ChecklistRow({ item }: { item: SecurityCheck }) {
   const config = {
-    pass: { icon: CheckCircle2, color: "text-emerald-600", bg: "bg-emerald-50" },
-    warn: { icon: AlertTriangle, color: "text-amber-600", bg: "bg-amber-50" },
-    fail: { icon: XCircle, color: "text-red-600", bg: "bg-red-50" },
+    pass: { icon: CheckCircle2, color: "text-[var(--accent-text)]", bg: "bg-success/10" },
+    warn: { icon: AlertTriangle, color: "text-amber-700 dark:text-amber-300", bg: "bg-amber-100 dark:bg-amber-950" },
+    fail: { icon: XCircle, color: "text-destructive", bg: "bg-destructive/10" },
     unknown: { icon: Eye, color: "text-muted-foreground", bg: "bg-muted/40" },
   };
   const c = config[item.status];
   const Icon = c.icon;
 
   return (
-    <div className={cn("flex items-start gap-3 rounded-lg border border-border p-3", c.bg)}>
+    <div className={cn("flex items-start gap-3 rounded-sm border border-border p-3", c.bg)}>
       <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", c.color)} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">

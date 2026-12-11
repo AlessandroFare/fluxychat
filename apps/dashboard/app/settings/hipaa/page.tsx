@@ -150,7 +150,7 @@ export default function HipaaSettingsPage() {
         title="HIPAA readiness"
         description="BAA tracking, PHI access metrics, and a self-assessment checklist. Third-party Type 2 audit remains separate until revenue."
         actions={
-          <Button size="sm" variant="outline" onClick={() => downloadBaaTemplate()}>
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => downloadBaaTemplate()}>
             <Download className="mr-1 h-3.5 w-3.5" />
             BAA template
           </Button>
@@ -170,6 +170,13 @@ export default function HipaaSettingsPage() {
       </p>
 
       <ConsoleFeedback error={error} notice={notice} className="mt-4" />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {loading ? (
         <Panel className="mt-6 space-y-3 p-6">
@@ -206,7 +213,7 @@ export default function HipaaSettingsPage() {
             <h3 className="text-sm font-semibold">PHI detections</h3>
             <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
               {dashboard.phiDetections.length === 0 ? (
-                <li>None logged</li>
+                <li>No PHI detections logged</li>
               ) : (
                 dashboard.phiDetections.map((r, i) => (
                   <li key={i}>
@@ -242,20 +249,30 @@ export default function HipaaSettingsPage() {
 
       <Section title="Business Associate Agreements" className="mt-8">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Input placeholder="Entity name" value={entityName} onChange={(e) => setEntityName(e.target.value)} />
-          <Input
-            placeholder="Entity type (covered_entity | business_associate)"
-            value={entityType}
-            onChange={(e) => setEntityType(e.target.value)}
-          />
-          <Input
-            className="sm:col-span-2"
-            placeholder="Contact email"
-            value={contactEmail}
-            onChange={(e) => setContactEmail(e.target.value)}
-          />
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Entity name</span>
+            <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Entity name" value={entityName} onChange={(e) => setEntityName(e.target.value)} />
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-sm font-medium">Entity type</span>
+            <Input
+              className="[@media(pointer:coarse)]:min-h-11"
+              placeholder="Entity type (covered_entity | business_associate)"
+              value={entityType}
+              onChange={(e) => setEntityType(e.target.value)}
+            />
+          </label>
+          <label className="block sm:col-span-2">
+            <span className="mb-1 block text-sm font-medium">Contact email</span>
+            <Input
+              className="[@media(pointer:coarse)]:min-h-11"
+              placeholder="Contact email"
+              value={contactEmail}
+              onChange={(e) => setContactEmail(e.target.value)}
+            />
+          </label>
         </div>
-        <Button size="sm" className="mt-3" disabled={busy !== null} onClick={() => void handleCreateBaa()}>
+        <Button size="sm" className="mt-3 [@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void handleCreateBaa()}>
           {busy === "baa" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Plus className="mr-1 h-3.5 w-3.5" />}
           Create BAA record
         </Button>
@@ -275,7 +292,7 @@ export default function HipaaSettingsPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="mt-2"
+                  className="mt-2 [@media(pointer:coarse)]:min-h-11"
                   disabled={busy !== null}
                   onClick={() => void markBaaActive(b.id)}
                 >

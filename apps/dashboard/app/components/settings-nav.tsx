@@ -43,7 +43,9 @@ export function SettingsNav() {
               aria-current={isActive ? "page" : undefined}
               className={cn(
                 "inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-sm px-2.5 text-sm hover:bg-muted",
-                isActive ? "bg-muted font-medium text-foreground" : "text-muted-foreground",
+                isActive
+                  ? "bg-muted font-semibold text-foreground underline decoration-[var(--brand-text)] decoration-2 underline-offset-4"
+                  : "text-muted-foreground",
               )}
             >
               {item.label}

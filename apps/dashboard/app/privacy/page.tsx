@@ -150,12 +150,12 @@ export default function PrivacyPage() {
       <Section title="Who is the controller?" description={`Updated ${PRIVACY_UPDATED}`}>
         <div className="text-sm leading-relaxed text-muted-foreground">
           <p className="mb-3">
-            On <strong className="text-slate-800">hosted Fluxychat Cloud</strong>, we act as controller for account
+            On <strong className="text-foreground">hosted Fluxychat Cloud</strong>, we act as controller for account
             data needed to run the dashboard and provision your tenant. Chat content still lives in your project&apos;s
             Worker and D1 database.
           </p>
           <p>
-            When you <strong className="text-slate-800">self-host</strong> the Worker in your Cloudflare account, you
+            When you <strong className="text-foreground">self-host</strong> the Worker in your Cloudflare account, you
             are the controller for end-user chat data. This page describes what the product stores by default; your DPA
             with us (if any) governs hosted services.
           </p>
@@ -167,23 +167,23 @@ export default function PrivacyPage() {
           <p className="mb-3">For each project (tenant), the stack may store:</p>
           <ul className="mb-3 list-disc space-y-1.5 pl-5">
             <li>
-              <strong className="text-slate-800">Account:</strong> user ids, project membership, roles, API key hashes
+              <strong className="text-foreground">Account:</strong> user ids, project membership, roles, API key hashes
             </li>
             <li>
-              <strong className="text-slate-800">Messages:</strong> body text, reactions, read receipts, room membership
+              <strong className="text-foreground">Messages:</strong> body text, reactions, read receipts, room membership
             </li>
             <li>
-              <strong className="text-slate-800">AI agents:</strong> prompts, model responses, token and cost metadata
+              <strong className="text-foreground">AI agents:</strong> prompts, model responses, token and cost metadata
             </li>
             <li>
-              <strong className="text-slate-800">Usage:</strong> message, agent invoke, and webhook delivery counters
+              <strong className="text-foreground">Usage:</strong> message, agent invoke, and webhook delivery counters
               for quotas
             </li>
             <li>
-              <strong className="text-slate-800">Billing:</strong> plan name and status; card data stays with Stripe
+              <strong className="text-foreground">Billing:</strong> plan name and status; card data stays with Stripe
             </li>
             <li>
-              <strong className="text-slate-800">Operations:</strong> audit events, error logs, latency metrics
+              <strong className="text-foreground">Operations:</strong> audit events, error logs, latency metrics
             </li>
           </ul>
           <p>We do not sell personal data or use chat content for advertising profiles.</p>
@@ -195,7 +195,7 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1.5 pl-5">
             {RETENTION_DEFAULTS.map((row) => (
               <li key={row.label}>
-                <strong className="text-slate-800">{row.label}:</strong> {row.detail}
+                <strong className="text-foreground">{row.label}:</strong> {row.detail}
               </li>
             ))}
           </ul>
@@ -210,17 +210,17 @@ export default function PrivacyPage() {
         <div className="text-sm leading-relaxed text-muted-foreground">
           <ul className="list-disc space-y-1.5 pl-5">
             <li>
-              <strong className="text-slate-800">Contract:</strong> providing chat, quotas, and billing you signed up for
+              <strong className="text-foreground">Contract:</strong> providing chat, quotas, and billing you signed up for
             </li>
             <li>
-              <strong className="text-slate-800">Legitimate interests:</strong> security monitoring, abuse prevention,
+              <strong className="text-foreground">Legitimate interests:</strong> security monitoring, abuse prevention,
               product debugging (balanced against your rights)
             </li>
             <li>
-              <strong className="text-slate-800">Legal obligation:</strong> records we must keep for tax or compliance
+              <strong className="text-foreground">Legal obligation:</strong> records we must keep for tax or compliance
             </li>
             <li>
-              <strong className="text-slate-800">Consent:</strong> non-essential cookies in this dashboard only if you
+              <strong className="text-foreground">Consent:</strong> non-essential cookies in this dashboard only if you
               accept them below
             </li>
           </ul>
@@ -233,7 +233,7 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-2 pl-5">
             {SUB_PROCESSORS.map((sp) => (
               <li key={sp.name}>
-                <strong className="text-slate-800">{sp.name}</strong>: {sp.role}
+                <strong className="text-foreground">{sp.name}</strong>: {sp.role}
               </li>
             ))}
           </ul>
@@ -278,16 +278,17 @@ export default function PrivacyPage() {
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }}>
             <Button
               variant="primary"
+              className="[@media(pointer:coarse)]:min-h-11"
               onClick={() => void handleGdprExport()}
               disabled={gdprBusy !== null}
             >
               {gdprBusy === "export" ? "Exporting\u2026" : "Download GDPR export (JSON)"}
             </Button>
-            <Button onClick={() => setShowDeleteModal(true)} disabled={gdprBusy !== null}>
+            <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowDeleteModal(true)} disabled={gdprBusy !== null}>
               {gdprBusy === "delete" ? "Processing\u2026" : "Request data erasure (admin JWT)"}
             </Button>
             {adminJwt.trim() && (
-              <Button onClick={() => void handleComplianceReport()} disabled={gdprBusy !== null}>
+              <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleComplianceReport()} disabled={gdprBusy !== null}>
                 {gdprBusy === "compliance" ? "Generating\u2026" : "Download compliance report (admin)"}
               </Button>
             )}
@@ -339,10 +340,10 @@ export default function PrivacyPage() {
             </Banner>
           )}
           <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
-            <Button variant="primary" onClick={handleAccept} disabled={consentGiven === "accepted"}>
+            <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11" onClick={handleAccept} disabled={consentGiven === "accepted"}>
               Accept essential cookies
             </Button>
-            <Button onClick={handleReject} disabled={consentGiven === "rejected"}>
+            <Button className="[@media(pointer:coarse)]:min-h-11" onClick={handleReject} disabled={consentGiven === "rejected"}>
               Reject non-essential
             </Button>
           </div>
@@ -361,10 +362,10 @@ export default function PrivacyPage() {
           onClick={() => setShowDeleteModal(false)}
         >
           <div
-            className="w-[90%] max-w-[520px] rounded-xl border border-[#334155] bg-[#1e293b] p-6"
+            className="w-[90%] max-w-[520px] rounded-sm border border-border bg-card p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="mb-3 text-lg font-semibold text-[#f87171]">Confirm erasure</h2>
+            <h2 className="mb-3 text-lg font-semibold text-destructive">Confirm erasure</h2>
             <div className="mb-4 text-sm leading-relaxed text-muted-foreground">
               <p className="mb-2">
                 This permanently redacts messages and deletes reactions, read receipts, memberships, and mentions for
@@ -378,11 +379,11 @@ export default function PrivacyPage() {
               </ul>
             </div>
             <div className="flex justify-end gap-2">
-              <Button onClick={() => setShowDeleteModal(false)}>Cancel</Button>
+              <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowDeleteModal(false)}>Cancel</Button>
               <Button
                 variant="primary"
                 onClick={() => void handleGdprDelete()}
-                className="bg-red-600"
+                className="bg-destructive [@media(pointer:coarse)]:min-h-11"
               >
                 Confirm Erasure
               </Button>
@@ -392,13 +393,13 @@ export default function PrivacyPage() {
       )}
 
       {showBanner && (
-        <div className="fixed bottom-0 left-0 right-0 z-[1000] flex flex-col items-start justify-between gap-3 bg-white/95 px-4 py-4 shadow-[var(--shadow-3)] backdrop-blur-md sm:flex-row sm:items-center sm:gap-4 sm:px-6">
-          <span className="text-sm text-slate-700">
+        <div className="fixed bottom-0 left-0 right-0 z-[1000] flex flex-col items-start justify-between gap-3 border-t border-border bg-card px-4 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+          <span className="text-sm text-foreground">
             We use essential cookies for authentication. No tracking or third-party cookies.
           </span>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={handleAccept}>Accept</Button>
-            <Button onClick={handleReject}>Reject</Button>
+            <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11" onClick={handleAccept}>Accept</Button>
+            <Button className="[@media(pointer:coarse)]:min-h-11" onClick={handleReject}>Reject</Button>
           </div>
         </div>
       )}

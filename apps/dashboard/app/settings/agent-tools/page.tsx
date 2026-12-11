@@ -143,6 +143,13 @@ export default function AgentToolsPolicyPage() {
         icon={Shield}
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {loading ? (
         <div className="space-y-4">
@@ -172,7 +179,7 @@ export default function AgentToolsPolicyPage() {
 
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium">Rules</span>
-              <Button type="button" size="sm" variant="outline" onClick={addRule}>
+              <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={addRule}>
                 <Plus className="mr-1 h-3 w-3" /> Add rule
               </Button>
             </div>
@@ -181,8 +188,10 @@ export default function AgentToolsPolicyPage() {
               {policy.rules.map((rule, index) => (
                 <li key={rule.id ?? index} className="rounded-md border p-3 space-y-2 text-sm">
                   <div className="grid gap-2 sm:grid-cols-3">
-                    <input
-                      className="rounded-md border border-input bg-background px-2 py-1 font-mono text-xs"
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium">Tools (comma separated)</span>
+                      <input
+                        className="w-full rounded-sm border border-input bg-background px-2 py-1 font-mono text-xs [@media(pointer:coarse)]:min-h-11"
                       value={(rule.tools || []).join(", ")}
                       onChange={(e) =>
                         updateRule(index, {
@@ -190,9 +199,12 @@ export default function AgentToolsPolicyPage() {
                         })
                       }
                       placeholder="sendMessage, delete_*"
-                    />
-                    <select
-                      className="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                        />
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium">Effect</span>
+                      <select
+                      className="w-full rounded-sm border border-input bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11"
                       value={rule.effect || "allow"}
                       onChange={(e) =>
                         updateRule(index, {
@@ -203,23 +215,30 @@ export default function AgentToolsPolicyPage() {
                       <option value="allow">allow</option>
                       <option value="require_approval">require_approval</option>
                       <option value="deny">deny</option>
-                    </select>
-                    <input
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className="mb-1 block text-xs font-medium">Priority</span>
+                      <input
                       type="number"
-                      className="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                      className="w-full rounded-sm border border-input bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11"
                       value={rule.priority ?? 0}
                       onChange={(e) => updateRule(index, { priority: Number(e.target.value) || 0 })}
                       placeholder="priority"
-                    />
+                      />
+                    </label>
                   </div>
                   <div className="flex items-center gap-2">
-                    <input
-                      className="flex-1 rounded-md border border-input bg-background px-2 py-1 text-xs"
+                    <label className="flex-1">
+                      <span className="mb-1 block text-xs font-medium">Reason shown in audit</span>
+                      <input
+                        className="w-full rounded-sm border border-input bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11"
                       value={rule.reason ?? ""}
                       onChange={(e) => updateRule(index, { reason: e.target.value })}
                       placeholder="Reason shown in audit"
-                    />
-                    <Button type="button" size="sm" variant="ghost" aria-label={`Remove rule ${index + 1}`} className="text-destructive" onClick={() => removeRule(index)}>
+                      />
+                    </label>
+                    <Button type="button" size="sm" variant="ghost" aria-label={`Remove rule ${index + 1}`} className="text-destructive [@media(pointer:coarse)]:min-h-11 min-w-11" onClick={() => removeRule(index)}>
                       <Trash2 className="h-3 w-3" />
                     </Button>
                   </div>
@@ -228,7 +247,7 @@ export default function AgentToolsPolicyPage() {
             </ul>
 
             <div className="flex flex-wrap gap-2 border-t pt-4">
-              <Button type="button" disabled={busy || !token} onClick={() => void handleSave()}>
+              <Button type="button" className="[@media(pointer:coarse)]:min-h-11" disabled={busy || !token} onClick={() => void handleSave()}>
                 Save policy
               </Button>
             </div>
@@ -236,12 +255,15 @@ export default function AgentToolsPolicyPage() {
             <div className="border-t pt-4 space-y-2">
               <span className="text-sm font-medium">Test evaluator</span>
               <div className="flex flex-wrap gap-2">
-                <input
-                  className="rounded-md border border-input bg-background px-3 py-2 text-sm font-mono"
+                <label className="block">
+                  <span className="mb-1 block text-sm font-medium">Tool name to test</span>
+                  <input
+                    className="rounded-sm border border-input bg-background px-3 py-2 text-sm font-mono [@media(pointer:coarse)]:min-h-11"
                   value={testTool}
                   onChange={(e) => setTestTool(e.target.value)}
-                />
-                <Button type="button" variant="outline" size="sm" disabled={!token} onClick={() => void handleTest()}>
+                  />
+                </label>
+                <Button type="button" variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token} onClick={() => void handleTest()}>
                   Evaluate
                 </Button>
               </div>

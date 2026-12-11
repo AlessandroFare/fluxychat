@@ -178,6 +178,13 @@ export default function CrmSettingsPage() {
         description="Connect Salesforce, Zendesk, HubSpot, or Intercom: sync contacts, tickets, and agent handoff."
       />
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token && (
         <Panel className="p-4 text-sm text-muted-foreground">
@@ -194,12 +201,21 @@ export default function CrmSettingsPage() {
         <div className="space-y-8">
           <Section title="Connections">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm w-full" value={provider} onChange={(e) => setProvider(e.target.value as CrmProvider)}>
-                {PROVIDERS.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-              <Input type="password" placeholder="API key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-              <Input placeholder="Instance URL (optional)" value={instanceUrl} onChange={(e) => setInstanceUrl(e.target.value)} />
-              <Button size="sm" disabled={!token || busy === "save"} onClick={() => void handleSaveConnection()}>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Provider</span>
+                <select className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={provider} onChange={(e) => setProvider(e.target.value as CrmProvider)}>
+                  {PROVIDERS.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">API key</span>
+                <Input type="password" className="[@media(pointer:coarse)]:min-h-11" placeholder="API key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Instance URL (optional)</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Instance URL (optional)" value={instanceUrl} onChange={(e) => setInstanceUrl(e.target.value)} />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "save"} onClick={() => void handleSaveConnection()}>
                 <Plus className="h-3 w-3 mr-1" /> Save connection
               </Button>
             </Panel>
@@ -211,7 +227,7 @@ export default function CrmSettingsPage() {
                     <div className="flex items-center gap-2">
                       <Badge variant={c.enabled ? "default" : "secondary"}>{c.enabled ? "enabled" : "disabled"}</Badge>
                       {c.lastSyncAt && <span className="text-xs text-muted-foreground">{formatDateTime(c.lastSyncAt)}</span>}
-                      <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleSync(c.provider)}>
+                      <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11 min-w-11" aria-label={`Sync ${c.provider}`} disabled={!!busy} onClick={() => void handleSync(c.provider)}>
                         <RefreshCw className="h-3 w-3" />
                       </Button>
                     </div>
@@ -223,22 +239,31 @@ export default function CrmSettingsPage() {
 
           <Section title="Contact lookup &amp; tickets">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <div className="flex gap-2">
-                <Input placeholder="Contact email" value={lookupEmail} onChange={(e) => setLookupEmail(e.target.value)} />
-                <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleLookup()}>Lookup</Button>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-0 flex-1">
+                  <span className="mb-1 block text-sm font-medium">Contact email</span>
+                  <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Contact email" value={lookupEmail} onChange={(e) => setLookupEmail(e.target.value)} />
+                </label>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => void handleLookup()}>Lookup</Button>
               </div>
               {lookupResult && <p className="text-xs font-mono text-muted-foreground">{lookupResult}</p>}
-              <Input placeholder="Ticket subject" value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} />
-              <Button size="sm" disabled={!!busy} onClick={() => void handleCreateTicket()}>Create ticket</Button>
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Ticket subject</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Ticket subject" value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => void handleCreateTicket()}>Create ticket</Button>
             </Panel>
           </Section>
 
           <Section title="Agent handoff">
             <Panel className="p-4 space-y-3 max-w-xl">
               <p className="text-xs text-muted-foreground">Ticket: {lastTicketId || "create a ticket first"}</p>
-              <RoomPicker token={token} value={handoffRoom} onChange={setHandoffRoom} />
-              <Input placeholder="Agent ID" value={handoffAgent} onChange={(e) => setHandoffAgent(e.target.value)} />
-              <Button size="sm" disabled={!token || !lastTicketId || !!busy} onClick={() => void handleHandoff()}>
+              <RoomPicker label="Room" token={token} value={handoffRoom} onChange={setHandoffRoom} />
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium">Agent ID</span>
+                <Input className="[@media(pointer:coarse)]:min-h-11" placeholder="Agent ID" value={handoffAgent} onChange={(e) => setHandoffAgent(e.target.value)} />
+              </label>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || !lastTicketId || !!busy} onClick={() => void handleHandoff()}>
                 <ArrowRightLeft className="h-3 w-3 mr-1" /> Handoff to agent
               </Button>
             </Panel>

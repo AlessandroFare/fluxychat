@@ -105,6 +105,13 @@ export default function MediaPipelineSettingsPage() {
       />
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       <Section title="Upload limits" description="Applied on POST /upload before files reach R2.">
         <Panel className="space-y-4">
@@ -126,14 +133,14 @@ export default function MediaPipelineSettingsPage() {
                 </label>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button variant={settings?.avScanEnabled ? "default" : "outline"} size="sm" onClick={() => toggleFlag("avScanEnabled")}>
+                <Button variant={settings?.avScanEnabled ? "default" : "outline"} size="sm" className="[@media(pointer:coarse)]:min-h-11" aria-pressed={Boolean(settings?.avScanEnabled)} onClick={() => toggleFlag("avScanEnabled")}>
                   AV scan {settings?.avScanEnabled ? "on" : "off"}
                 </Button>
-                <Button variant={settings?.thumbnailEnabled ? "default" : "outline"} size="sm" onClick={() => toggleFlag("thumbnailEnabled")}>
+                <Button variant={settings?.thumbnailEnabled ? "default" : "outline"} size="sm" className="[@media(pointer:coarse)]:min-h-11" aria-pressed={Boolean(settings?.thumbnailEnabled)} onClick={() => toggleFlag("thumbnailEnabled")}>
                   Thumbnails {settings?.thumbnailEnabled ? "on" : "off"}
                 </Button>
               </div>
-              <Button onClick={() => void handleSave()} disabled={busy}>
+              <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleSave()} disabled={busy}>
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 Save settings
               </Button>
@@ -165,7 +172,7 @@ export default function MediaPipelineSettingsPage() {
                   <div className="min-w-0">
                     <div className="truncate font-mono text-xs">{job.fileKey}</div>
                     <div className="text-xs text-muted-foreground">
-                      {job.contentType} · {job.sizeBytes ? formatMb(job.sizeBytes) : "None"} · {formatDateTime(job.createdAt)}
+                      {job.contentType} · {job.sizeBytes ? formatMb(job.sizeBytes) : "Not recorded"} · {formatDateTime(job.createdAt)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">

@@ -118,6 +118,13 @@ export default function ConsentSettingsPage() {
       </p>
 
       <ConsoleFeedback error={error} notice={notice} />
+      {error ? (
+        <div className="mb-4">
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry loading
+          </Button>
+        </div>
+      ) : null}
 
       {!token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
@@ -154,12 +161,14 @@ export default function ConsentSettingsPage() {
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-muted-foreground">DPA version</label>
-                  <Input value={dpaVersion} onChange={(e) => setDpaVersion(e.target.value)} />
+                  <label htmlFor="dpa-version" className="mb-1 block text-muted-foreground">DPA version</label>
+                  <Input id="dpa-version" className="[@media(pointer:coarse)]:min-h-11" value={dpaVersion} onChange={(e) => setDpaVersion(e.target.value)} />
                 </div>
                 <div>
-                  <label className="mb-1 block text-muted-foreground">DPA document URL</label>
+                  <label htmlFor="dpa-url" className="mb-1 block text-muted-foreground">DPA document URL</label>
                   <Input
+                    id="dpa-url"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     value={dpaDocumentUrl}
                     onChange={(e) => setDpaDocumentUrl(e.target.value)}
                     placeholder="https://…/dpa.pdf"
@@ -167,12 +176,13 @@ export default function ConsentSettingsPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1 block text-muted-foreground">Banner title</label>
-                <Input value={bannerTitle} onChange={(e) => setBannerTitle(e.target.value)} />
+                <label htmlFor="banner-title" className="mb-1 block text-muted-foreground">Banner title</label>
+                <Input id="banner-title" className="[@media(pointer:coarse)]:min-h-11" value={bannerTitle} onChange={(e) => setBannerTitle(e.target.value)} />
               </div>
               <div>
-                <label className="mb-1 block text-muted-foreground">Banner body</label>
+                <label htmlFor="banner-body" className="mb-1 block text-muted-foreground">Banner body</label>
                 <textarea
+                  id="banner-body"
                   className="min-h-[88px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                   value={bannerBody}
                   onChange={(e) => setBannerBody(e.target.value)}
@@ -183,7 +193,7 @@ export default function ConsentSettingsPage() {
                   Last updated {formatDateTime(settings.updatedAt)}
                 </p>
               ) : null}
-              <Button size="sm" disabled={busy} onClick={() => void handleSave()}>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy} onClick={() => void handleSave()}>
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
                 Save policy
               </Button>
