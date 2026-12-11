@@ -12,6 +12,7 @@ import { InboxOverviewCard } from "../components/inbox-overview-card";
 import { useConsoleSetupPhase, useDashboardSession } from "../components/dashboard-session";
 import { CONSOLE_NAV_BUILD, CONSOLE_NAV_OPERATE } from "../components/console-nav";
 import { filterDashboardNavItems } from "@/lib/dashboard-feature-flags";
+import { SkeletonCard } from "../components/ui";
 import { WorkerHealthCard } from "../components/worker-health-card";
 import { SloOverviewCard } from "../components/slo-overview-card";
 import { HOSTED_PATHS, isClerkClientConfigured } from "@/lib/hosted-product";
@@ -111,31 +112,39 @@ export default function DashboardOverviewPage() {
         }
       />
 
-      <section className="mb-8 rounded-2xl bg-card p-4 shadow-[var(--shadow-2)] sm:p-6">
+      <section aria-busy={!hasHydrated} className="mb-8 rounded-sm border border-border bg-card p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="font-heading text-base font-semibold text-foreground">Session</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {consoleReady && activeProject
-                ? `Connected · ${activeProject.name}`
-                : phase === "ready" && activeProject
-                  ? `Signed in · ${activeProject.name}. Finish the quickstart to use the console.`
-                  : phase === "jwt_only"
-                    ? "JWT saved. Pick a project in the quickstart."
-                    : "Run the quickstart to connect and send a first message"}
+              {!hasHydrated
+                ? "Loading session…"
+                : consoleReady && activeProject
+                  ? `Connected · ${activeProject.name}`
+                  : phase === "ready" && activeProject
+                    ? `Signed in · ${activeProject.name}. Finish the quickstart to use the console.`
+                    : phase === "jwt_only"
+                      ? "JWT saved. Pick a project in the quickstart."
+                      : "Run the quickstart to connect and send a first message"}
             </p>
           </div>
-          <Button asChild className="gap-1 shrink-0">
+          <Button asChild className="shrink-0 gap-1 [@media(pointer:coarse)]:min-h-11">
             <Link href={primaryCta.href}>
               {primaryCta.label}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden />
             </Link>
           </Button>
         </div>
-        <details open className="mt-5 border-t border-black/[0.06] pt-4">
+        {!hasHydrated ? (
+          <div className="mt-5">
+            <SkeletonCard />
+          </div>
+        ) : (
+          <>
+        <details open className="mt-5 border-t border-border pt-4">
           <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground marker:hidden [&::-webkit-details-marker]:hidden">
             <span>Setup checklist</span>
-            <span className="font-mono text-[11px]">
+            <span className="font-mono text-[11px] tabular-nums">
               {checklistDoneCount}/4 required steps
             </span>
           </summary>
@@ -161,28 +170,28 @@ export default function DashboardOverviewPage() {
               <li
                 key={item.key}
                 className={cn(
-                  "flex flex-col gap-2 rounded-lg border border-transparent px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between",
-                  unknown && "border-black/[0.04] bg-slate-50/80",
+                  "flex flex-col gap-2 rounded-sm border border-transparent px-2 py-1.5 sm:flex-row sm:items-center sm:justify-between",
+                  unknown && "border-border/60 bg-muted/30",
                 )}
               >
                 <div className="flex min-w-0 items-center gap-2 text-sm">
                   {done ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden />
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-text)]" aria-hidden />
                   ) : unknown ? (
-                    <MinusCircle className="h-4 w-4 shrink-0 text-slate-400" aria-hidden />
+                    <MinusCircle className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                   ) : (
                     <Circle
-                      className={cn("h-4 w-4 shrink-0", isCurrent ? "text-primary" : "text-slate-600")}
+                      className={cn("h-4 w-4 shrink-0", isCurrent ? "text-primary" : "text-muted-foreground")}
                       aria-hidden
                     />
                   )}
                   <span
                     className={cn(
                       done
-                        ? "text-slate-700"
+                        ? "text-muted-foreground"
                         : isCurrent
                           ? "font-medium text-foreground"
-                          : "text-slate-600",
+                          : "text-muted-foreground",
                     )}
                   >
                     {item.label}
@@ -190,7 +199,7 @@ export default function DashboardOverviewPage() {
                   </span>
                 </div>
                 {item.key === "install" ? (
-                  <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
+                  <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs [@media(pointer:coarse)]:min-h-11">
                     <a
                       href="https://www.npmjs.com/package/@fluxy-chat/sdk"
                       target="_blank"
@@ -202,7 +211,7 @@ export default function DashboardOverviewPage() {
                   </Button>
                 ) : null}
                 {item.key === "invite" ? (
-                  <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
+                  <Button asChild variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs [@media(pointer:coarse)]:min-h-11">
                     <Link href="/projects" title="Invite teammates via Clerk organization members">
                       <UserPlus className="h-3 w-3" aria-hidden />
                       Invite teammate
@@ -231,12 +240,14 @@ export default function DashboardOverviewPage() {
             .
           </p>
         )}
-        <p className="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-600" aria-hidden />
+        <p className="mt-4 flex items-start gap-2 rounded-sm bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <KeyRound className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
           Requests use Bearer JWTs to your Worker. The optional{" "}
-          <code className="rounded bg-white px-1 py-0.5 font-mono text-[11px]">/enter</code> screen is an ack only; it
+          <code className="rounded-sm border border-border bg-background px-1 py-0.5 font-mono text-[11px]">/enter</code> screen is an ack only; it
           does not replace API keys or JWTs.
         </p>
+          </>
+        )}
       </section>
 
       <section className="mb-8">
@@ -244,16 +255,16 @@ export default function DashboardOverviewPage() {
         <p className="mb-4 text-sm text-muted-foreground">
           Webhooks, moderation, analytics, privacy, and billing: day-two operator tools.
         </p>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="divide-y divide-border border-y border-border">
           {operateLinks.map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="block rounded-xl bg-white/80 px-4 py-3 text-sm shadow-[var(--shadow-2)] transition hover:shadow-[var(--shadow-3)]"
+                className="flex min-h-11 flex-wrap items-baseline gap-x-3 px-1 py-2.5 transition-colors hover:bg-muted/40"
               >
-                <span className="font-medium text-foreground">{item.label}</span>
+                <span className="text-sm font-medium text-foreground">{item.label}</span>
                 {item.description ? (
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span>
+                  <span className="text-xs text-muted-foreground">{item.description}</span>
                 ) : null}
               </Link>
             </li>
@@ -279,16 +290,16 @@ export default function DashboardOverviewPage() {
             Product and pricing
           </Link>
         </p>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="divide-y divide-border border-y border-border">
           {CONSOLE_NAV_BUILD.filter((item) => item.href !== HOSTED_PATHS.console).map((item) => (
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="block rounded-xl bg-white/80 px-4 py-3 text-sm shadow-[var(--shadow-2)] transition hover:shadow-[var(--shadow-3)]"
+                className="flex min-h-11 flex-wrap items-baseline gap-x-3 px-1 py-2.5 transition-colors hover:bg-muted/40"
               >
-                <span className="font-medium text-foreground">{item.label}</span>
+                <span className="text-sm font-medium text-foreground">{item.label}</span>
                 {item.description ? (
-                  <span className="mt-0.5 block text-xs text-muted-foreground">{item.description}</span>
+                  <span className="text-xs text-muted-foreground">{item.description}</span>
                 ) : null}
               </Link>
             </li>
@@ -301,7 +312,7 @@ export default function DashboardOverviewPage() {
         <p className="mb-4 text-sm text-muted-foreground">
           Stream, IoT, fleet, industries, and the rest live in one catalog so the main console stays Projects, Rooms, Agents.
         </p>
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11">
           <Link href="/labs" target="_blank" rel="noreferrer">
             Open platform catalog
           </Link>

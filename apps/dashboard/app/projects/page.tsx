@@ -25,7 +25,8 @@ import { readJwtTenantId } from "@/lib/jwt-claims";
 import { formatDateTime } from "@/lib/format-datetime";
 import { formatNumber } from "@/lib/format-number";
 import { cn } from "@/lib/utils";
-import { Button, EmptyState, Input, Panel, SkeletonCard, Textarea } from "../components/ui";
+import { Banner, Button, EmptyState, Input, Panel, SkeletonCard, Textarea } from "../components/ui";
+import { ConsoleFeedback } from "../components/console-feedback";
 
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -53,13 +54,13 @@ function StatRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-border/50 py-2.5 last:border-0">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-right text-sm font-medium text-foreground">{value}</span>
+      <span className="text-right text-sm font-medium tabular-nums text-foreground">{value}</span>
     </div>
   );
 }
 
 export default function ProjectsPage() {
-  const { adminJwt, setAdminJwt, activeProject, setActiveProject, authHeader } =
+  const { adminJwt, setAdminJwt, activeProject, setActiveProject, authHeader, hasHydrated } =
     useDashboardSession();
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -267,6 +268,7 @@ export default function ProjectsPage() {
           <Button
             variant="ghost"
             size="sm"
+            className="[@media(pointer:coarse)]:min-h-11"
             onClick={() => setPanel(panel === "session" ? "none" : "session")}
           >
             <Settings2 className="mr-1.5 h-4 w-4" />
@@ -275,29 +277,20 @@ export default function ProjectsPage() {
         }
       />
 
-      {error ? (
-        <div className="mb-4 rounded-xl border border-red-200/80 bg-red-50 p-3 text-sm text-red-950">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="mb-4 rounded-xl border border-emerald-200/80 bg-emerald-50 p-3 text-sm text-emerald-950">
-          {notice}
-        </div>
-      ) : null}
+      <ConsoleFeedback error={error} notice={notice} className="mb-4" />
       {hostedCloud && !isPlatformOperator ? (
-        <div className="mb-4 rounded-xl border border-amber-200/80 bg-amber-50 p-3 text-sm text-amber-950">
+        <Banner variant="warning" className="mb-4">
           Hosted cloud includes one project per account. Use <strong>Rename</strong> to change its display name.
           Plan tiers and quotas are managed by the platform; use{" "}
           <a href="/billing" className="font-medium underline underline-offset-2">
             Billing
           </a>{" "}
           to upgrade when card checkout is enabled.
-        </div>
+        </Banner>
       ) : null}
 
       {panel === "session" ? (
-        <Panel className="mb-6 rounded-2xl p-5">
+        <Panel className="mb-6 p-5">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
               <h2 className="font-heading text-lg font-semibold">Admin session</h2>
@@ -310,14 +303,18 @@ export default function ProjectsPage() {
               <X className="h-4 w-4" />
             </Button>
           </div>
+          <label htmlFor="projects-admin-jwt" className="mb-1.5 block text-sm font-medium text-foreground">
+            Admin JWT
+          </label>
           <Textarea
+            id="projects-admin-jwt"
             value={adminJwt}
             onChange={(e) => setAdminJwt(e.target.value)}
             rows={4}
             placeholder="Paste admin JWT…"
             className="font-mono text-xs"
           />
-          <Button variant="neutral" className="mt-3" onClick={() => void load()} disabled={loading}>
+          <Button variant="neutral" className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void load()} disabled={loading}>
             <RefreshCw className="mr-1.5 h-4 w-4" />
             {loading ? "Loading…" : "Reload projects"}
           </Button>
@@ -338,6 +335,7 @@ export default function ProjectsPage() {
             <Button
               variant="ghost"
               size="sm"
+              className="[@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
               onClick={() => void load()}
               disabled={loading}
               aria-label="Refresh list"
@@ -349,7 +347,7 @@ export default function ProjectsPage() {
           {canCreateProjects ? (
             <Button
               variant={panel === "create" ? "neutral" : "outline"}
-              className="w-full justify-start"
+              className="w-full justify-start [@media(pointer:coarse)]:min-h-11"
               onClick={() => {
                 setPanel(panel === "create" ? "none" : "create");
                 setError(null);
@@ -360,14 +358,14 @@ export default function ProjectsPage() {
             </Button>
           ) : null}
 
-          {loading && projects.length === 0 ? (
+          {!hasHydrated || (loading && projects.length === 0) ? (
             <div className="flex flex-col gap-2">
               <SkeletonCard />
               <SkeletonCard />
             </div>
           ) : null}
 
-          {projects.length === 0 && !loading ? (
+          {hasHydrated && projects.length === 0 && !loading && (!error || !adminJwt.trim()) ? (
             <EmptyState
               icon={FolderOpen}
               title={adminJwt.trim() ? "No projects" : "Connect a session"}
@@ -379,6 +377,23 @@ export default function ProjectsPage() {
             />
           ) : null}
 
+          {hasHydrated && projects.length === 0 && !loading && error && adminJwt.trim() ? (
+            <div className="rounded-sm border border-border bg-surface-card p-4">
+              <p className="text-sm font-medium text-foreground">Could not load projects</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Check the admin session, then try again.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-3 [@media(pointer:coarse)]:min-h-11"
+                onClick={() => void load()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : null}
+
           <ul className="flex flex-col gap-1.5">
             {projects.map((p) => {
               const isSelected = selectedId === p.id;
@@ -387,22 +402,23 @@ export default function ProjectsPage() {
                   <button
                     type="button"
                     onClick={() => selectProject(p)}
+                    aria-current={isSelected || undefined}
                     className={cn(
-                      "w-full rounded-xl border px-3 py-3 text-left transition-colors",
+                      "w-full rounded-sm border px-3 py-3 text-left transition-colors [@media(pointer:coarse)]:min-h-11",
                       isSelected
-                        ? "border-brand/40 bg-brand/5 ring-1 ring-brand/20"
-                        : "border-border/60 bg-white/80 hover:border-border hover:bg-muted/30",
+                        ? "border-border bg-muted/40 shadow-[inset_3px_0_0_var(--brand-text)]"
+                        : "border-border/60 bg-surface-card hover:bg-muted/30",
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-medium text-foreground">{p.name}</span>
+                      <span className={cn("truncate text-foreground", isSelected ? "font-semibold" : "font-medium")}>{p.name}</span>
                       {activeProject?.id === p.id ? (
                         <Badge variant="success" className="shrink-0 text-[10px]">
                           Active
                         </Badge>
                       ) : null}
                     </div>
-                    <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
+                    <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
                       {p.id}
                     </p>
                     {p.plan ? (
@@ -410,7 +426,7 @@ export default function ProjectsPage() {
                         {p.plan.planName} · {p.plan.billingStatus}
                       </p>
                     ) : (
-                      <p className="mt-1.5 text-xs text-amber-700">No plan configured</p>
+                      <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-300">No plan configured</p>
                     )}
                   </button>
                 </li>
@@ -425,7 +441,7 @@ export default function ProjectsPage() {
             `landmark-main-is-top-level`. */}
         <div className="min-w-0">
           {panel === "create" ? (
-            <Panel className="rounded-2xl p-6">
+            <Panel className="p-5">
               <div className="mb-5 flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-heading text-xl font-semibold">Create project</h2>
@@ -433,12 +449,13 @@ export default function ProjectsPage() {
                     A new tenant with its own API keys, rooms, and quotas.
                   </p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => setPanel("none")}>
+                <Button variant="ghost" size="sm" aria-label="Close" onClick={() => setPanel("none")}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              <FormField label="Project name" hint="Shown in the console and in JWT tenant claims.">
+              <FormField label="Project name" htmlFor="project-create-name" hint="Shown in the console and in JWT tenant claims.">
                 <Input
+                  id="project-create-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Acme Corp"
@@ -447,13 +464,13 @@ export default function ProjectsPage() {
               </FormField>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button
-                  className="bg-brand text-white hover:bg-[#e8614d]"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   onClick={() => void createProject()}
                   disabled={loading || !name.trim()}
                 >
                   {loading ? "Creating…" : "Create project"}
                 </Button>
-                <Button variant="ghost" onClick={() => setPanel("none")}>
+                <Button variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPanel("none")}>
                   Cancel
                 </Button>
               </div>
@@ -461,7 +478,7 @@ export default function ProjectsPage() {
           ) : null}
 
           {panel === "edit-name" && selectedProject ? (
-            <Panel className="rounded-2xl p-6">
+            <Panel className="p-5">
               <div className="mb-5 flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-heading text-xl font-semibold">Rename project</h2>
@@ -469,12 +486,13 @@ export default function ProjectsPage() {
                     Updates the display name for <strong>{selectedProject.id}</strong>.
                   </p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => setPanel("none")}>
+                <Button variant="ghost" size="sm" aria-label="Close" onClick={() => setPanel("none")}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
-              <FormField label="Project name" hint="Shown in the console and in JWT tenant claims.">
+              <FormField label="Project name" htmlFor="project-rename-name" hint="Shown in the console and in JWT tenant claims.">
                 <Input
+                  id="project-rename-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Acme Corp"
@@ -483,13 +501,13 @@ export default function ProjectsPage() {
               </FormField>
               <div className="mt-6 flex flex-wrap gap-2">
                 <Button
-                  className="bg-brand text-white hover:bg-[#e8614d]"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   onClick={() => void renameProject()}
                   disabled={loading || !name.trim()}
                 >
                   {loading ? "Saving…" : "Save name"}
                 </Button>
-                <Button variant="ghost" onClick={() => setPanel("none")}>
+                <Button variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPanel("none")}>
                   Cancel
                 </Button>
               </div>
@@ -497,7 +515,7 @@ export default function ProjectsPage() {
           ) : null}
 
           {panel === "edit-plan" && selectedProject && canManageTenantPlans ? (
-            <Panel className="rounded-2xl p-6">
+            <Panel className="p-5">
               <div className="mb-5 flex items-start justify-between gap-3">
                 <div>
                   <h2 className="font-heading text-xl font-semibold">Plan & quotas</h2>
@@ -506,20 +524,22 @@ export default function ProjectsPage() {
                     on the server.
                   </p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => setPanel("none")}>
+                <Button variant="ghost" size="sm" aria-label="Close" onClick={() => setPanel("none")}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <FormField
                   label="Plan tier"
+                  htmlFor="project-plan-tier"
                   hint={
                     PLAN_NAME_OPTIONS.find((o) => o.value === planName)?.description ??
                     "Sets monthly message, agent, and webhook quotas."
                   }
                 >
                   <select
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    id="project-plan-tier"
+                    className="flex h-10 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm"
                     value={planName}
                     onChange={(e) => setPlanName(e.target.value)}
                   >
@@ -535,13 +555,15 @@ export default function ProjectsPage() {
                 </FormField>
                 <FormField
                   label="Billing status"
+                  htmlFor="project-billing-status"
                   hint={
                     BILLING_STATUS_OPTIONS.find((o) => o.value === billingStatus)?.description ??
                     "How this tenant is billed."
                   }
                 >
                   <select
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                    id="project-billing-status"
+                    className="flex h-10 w-full rounded-sm border border-input bg-background px-3 py-2 text-sm"
                     value={billingStatus}
                     onChange={(e) => setBillingStatus(e.target.value)}
                   >
@@ -568,7 +590,7 @@ export default function ProjectsPage() {
                   </Link>
                   .
                 </p>
-                <div className="sm:col-span-2 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm text-muted-foreground">
+                <div className="sm:col-span-2 rounded-sm border border-border/60 bg-muted/30 p-3 text-sm text-muted-foreground tabular-nums">
                   <p className="font-medium text-foreground">{selectedPlanCatalog.label} limits</p>
                   <ul className="mt-2 space-y-1">
                     <li>Messages / month: {formatNumber(selectedPlanCatalog.messages)}</li>
@@ -578,10 +600,10 @@ export default function ProjectsPage() {
                 </div>
               </div>
               <div className="mt-6 flex flex-wrap gap-2">
-                <Button variant="neutral" onClick={() => void savePlan()} disabled={loading}>
+                <Button variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void savePlan()} disabled={loading}>
                   {loading ? "Saving…" : "Save changes"}
                 </Button>
-                <Button variant="ghost" onClick={() => setPanel("none")}>
+                <Button variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setPanel("none")}>
                   Cancel
                 </Button>
               </div>
@@ -589,7 +611,7 @@ export default function ProjectsPage() {
           ) : null}
 
           {panel === "none" && selectedProject ? (
-            <Panel className="rounded-2xl p-6">
+            <Panel className="p-5">
               <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -602,15 +624,21 @@ export default function ProjectsPage() {
                   </div>
                   <p className="mt-1 font-mono text-xs text-muted-foreground">{selectedProject.id}</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Created{" "}
-                    {selectedProject.created_at
-                      ? formatDateTime(selectedProject.created_at)
-                      : ""}
+                    {selectedProject.created_at ? (
+                      <>
+                        Created{" "}
+                        <time dateTime={selectedProject.created_at}>
+                          {formatDateTime(selectedProject.created_at)}
+                        </time>
+                      </>
+                    ) : (
+                      "Created date not available"
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {!isDashboardActive ? (
-                    <Button variant="neutral" size="sm" onClick={activateForDashboard}>
+                    <Button variant="neutral" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={activateForDashboard}>
                       Use in dashboard
                       <ChevronRight className="ml-1 h-4 w-4" />
                     </Button>
@@ -619,6 +647,7 @@ export default function ProjectsPage() {
                     <Button
                       variant="outline"
                       size="sm"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       onClick={() => {
                         setName(selectedProject.name);
                         setPanel("edit-name");
@@ -632,6 +661,7 @@ export default function ProjectsPage() {
                     <Button
                       variant="outline"
                       size="sm"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       onClick={() => {
                         syncPlanFormFromProject(selectedProject);
                         setPanel("edit-plan");
@@ -645,7 +675,7 @@ export default function ProjectsPage() {
               </div>
 
               <div className="grid gap-6 lg:grid-cols-2">
-                <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                <div className="rounded-sm border border-border/60 bg-muted/20 p-4">
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Subscription
                   </h3>
@@ -677,7 +707,7 @@ export default function ProjectsPage() {
                   )}
                 </div>
 
-                <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
+                <div className="rounded-sm border border-border/60 bg-muted/20 p-4">
                   <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Monthly quotas
                   </h3>
@@ -697,7 +727,11 @@ export default function ProjectsPage() {
                       />
                     </>
                   ) : (
-                    <p className="text-sm text-muted-foreground"></p>
+                    <p className="text-sm text-muted-foreground">
+                      {canManageTenantPlans
+                        ? "No plan on file. Use Edit plan to assign a tier."
+                        : "No plan on file. Upgrade from Billing when payments are enabled."}
+                    </p>
                   )}
                 </div>
               </div>
@@ -706,7 +740,7 @@ export default function ProjectsPage() {
           ) : null}
 
           {panel === "none" && !selectedProject ? (
-            <Panel className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 p-8 text-center">
+            <Panel className="flex min-h-[280px] flex-col items-center justify-center border-dashed border-border/80 p-8 text-center">
               <FolderOpen className="mb-3 h-10 w-10 text-muted-foreground/50" />
               <h2 className="font-heading text-lg font-medium">Select a project</h2>
               <p className="mt-1 max-w-sm text-sm text-muted-foreground">
@@ -716,7 +750,7 @@ export default function ProjectsPage() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="mt-4"
+                  className="mt-4 [@media(pointer:coarse)]:min-h-11"
                   onClick={() => setPanel("session")}
                 >
                   <Settings2 className="mr-1.5 h-4 w-4" />

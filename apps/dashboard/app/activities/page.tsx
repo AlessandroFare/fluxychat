@@ -9,7 +9,8 @@ import { useDashboardSession } from "../components/dashboard-session";
 import { RoomPicker } from "../components/room-picker";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
-import { Banner, Button, EmptyState, Panel, SkeletonCard } from "../components/ui";
+import { Button, EmptyState, Panel, SkeletonCard } from "../components/ui";
+import { ConsoleFeedback } from "../components/console-feedback";
 import { formatDateTime } from "@/lib/format-datetime";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -43,7 +44,7 @@ function statusVariant(status: string): "default" | "secondary" | "destructive" 
 }
 
 export default function ActivitiesPage() {
-  const { adminJwt, memberJwt, activeProject } = useDashboardSession();
+  const { adminJwt, memberJwt, activeProject, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
   const [roomId, setRoomId] = useState("");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
@@ -123,22 +124,22 @@ export default function ActivitiesPage() {
         description={
           <>
             Recent webhooks, agent runs, and automation events. Project:{" "}
-            <code>{activeProject?.name || "none"}</code>
+            {activeProject?.name ? <code>{activeProject.name}</code> : "no active project selected"}
           </>
         }
         actions={
-          <Button variant="outline" onClick={() => void loadActivities()} disabled={loading}>
+          <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadActivities()} disabled={loading}>
             <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
             Refresh
           </Button>
         }
       />
 
-      {error ? <Banner variant="error">{error}</Banner> : null}
+      <ConsoleFeedback error={error} className="mb-4" />
 
-      <Panel className="mb-4 rounded-2xl p-4">
+      <Panel className="mb-4 p-4">
         <div className="flex items-start gap-3">
-          <Zap className="mt-0.5 h-5 w-5 text-amber-500" />
+          <Zap className="mt-0.5 h-5 w-5 text-amber-700 dark:text-amber-300" />
           <div>
             <h3 className="text-sm font-semibold">Automation Engine</h3>
             <p className="text-xs text-muted-foreground">
@@ -148,10 +149,11 @@ export default function ActivitiesPage() {
         </div>
       </Panel>
 
-      <Panel className="mb-4 space-y-3 rounded-2xl p-4">
+      <Panel className="mb-4 space-y-3 p-4">
         <div>
-          <label className="text-xs text-muted-foreground">Search</label>
+          <label htmlFor="activities-search" className="text-xs text-muted-foreground">Search</label>
           <Input
+            id="activities-search"
             className="mt-1"
             placeholder="Filter by title, status, room, detail…"
             value={searchQuery}
@@ -167,6 +169,8 @@ export default function ActivitiesPage() {
               key={k}
               size="sm"
               variant={kindFilter === k ? "default" : "outline"}
+              className="[@media(pointer:coarse)]:min-h-11"
+              aria-pressed={kindFilter === k}
               onClick={() => {
                 setKindFilter(k);
                 setPage(0);
@@ -177,16 +181,34 @@ export default function ActivitiesPage() {
           ))}
         </div>
         <div>
-          <label className="text-xs text-muted-foreground">Room (optional)</label>
-          <div className="mt-1">
-            <RoomPicker token={token} value={roomId} onChange={setRoomId} placeholder="All rooms" />
-          </div>
+          <RoomPicker token={token} value={roomId} onChange={setRoomId} placeholder="All rooms" label="Room (optional)" />
         </div>
       </Panel>
 
-      <Panel className="rounded-2xl p-4">
-        {loading ? (
-          <SkeletonCard />
+      <Panel className="p-4">
+        {!hasHydrated || loading ? (
+          <div aria-busy="true">
+            <SkeletonCard />
+          </div>
+        ) : !token ? (
+          <EmptyState
+            icon={Activity}
+            title="Connect a session"
+            description="Connect a project session first."
+          />
+        ) : error && rows.length === 0 ? (
+          <div>
+            <p className="text-sm font-medium text-foreground">Could not load activities</p>
+            <p className="mt-1 text-sm text-muted-foreground">Try again to reload the same list.</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-3 [@media(pointer:coarse)]:min-h-11"
+              onClick={() => void loadActivities()}
+            >
+              Retry
+            </Button>
+          </div>
         ) : pageRows.length === 0 ? (
           <EmptyState
             icon={Activity}
@@ -200,7 +222,7 @@ export default function ActivitiesPage() {
                 <li
                   key={row.id}
                   className={cn(
-                    "rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5 text-sm",
+                    "rounded-sm border border-border/60 bg-muted/20 px-3 py-2.5 text-sm",
                   )}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -209,12 +231,12 @@ export default function ActivitiesPage() {
                       <span className="font-medium">{row.title}</span>
                       <Badge variant={statusVariant(row.status)}>{row.status}</Badge>
                     </div>
-                    <span className="text-xs text-muted-foreground">
+                    <time dateTime={row.createdAt} className="text-xs text-muted-foreground">
                       {formatDateTime(row.createdAt)}
-                    </span>
+                    </time>
                   </div>
                   {row.roomId ? (
-                    <p className="mt-1 font-mono text-[10px] text-muted-foreground">
+                    <p className="mt-1 font-mono text-[11px] text-muted-foreground">
                       room: {row.roomId}
                     </p>
                   ) : null}
@@ -224,7 +246,7 @@ export default function ActivitiesPage() {
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3 text-xs tabular-nums text-muted-foreground">
               <span>
                 {filteredRows.length} result{filteredRows.length === 1 ? "" : "s"}
                 {filteredRows.length !== rows.length ? ` (of ${rows.length})` : ""}
@@ -233,6 +255,7 @@ export default function ActivitiesPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={page <= 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                 >
@@ -245,6 +268,7 @@ export default function ActivitiesPage() {
                 <Button
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={page + 1 >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
                 >

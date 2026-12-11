@@ -27,7 +27,7 @@ export default function ProfileRedirect() {
   }, [clerkUser?.id, hasHydrated, memberJwt, router]);
 
   return (
-    <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
+    <div role="status" className="flex items-center justify-center py-12 text-sm text-muted-foreground">
       Loading profile…
     </div>
   );

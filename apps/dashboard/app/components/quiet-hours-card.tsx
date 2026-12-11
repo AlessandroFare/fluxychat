@@ -124,6 +124,11 @@ export function QuietHoursCard({ token, className }: QuietHoursCardProps) {
 
       {error ? <Banner variant="error">{error}</Banner> : null}
       {notice ? <Banner variant="success">{notice}</Banner> : null}
+      {loading ? (
+        <p role="status" className="mt-3 text-xs text-muted-foreground">
+          Loading quiet hours…
+        </p>
+      ) : null}
 
       <div className="mt-4 space-y-3 text-sm">
         <label className="flex items-center gap-2">
@@ -135,9 +140,12 @@ export function QuietHoursCard({ token, className }: QuietHoursCardProps) {
           />
           Enable quiet hours
         </label>
+        {!enabled && !loading ? (
+          <p className="text-xs text-muted-foreground">Enable quiet hours to edit the options below.</p>
+        ) : null}
 
         {enabled ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs tabular-nums text-muted-foreground">
             Status: {inQuietHours ? "quiet period active" : "delivering normally"}
             {pendingBatch > 0 ? ` · ${pendingBatch} batched` : ""}
           </p>
@@ -147,7 +155,7 @@ export function QuietHoursCard({ token, className }: QuietHoursCardProps) {
           <label className="block">
             <span className="text-xs text-muted-foreground">Timezone</span>
             <select
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
               value={timezone}
               disabled={loading || saving || !enabled}
               onChange={(e) => setTimezone(e.target.value)}
@@ -163,7 +171,7 @@ export function QuietHoursCard({ token, className }: QuietHoursCardProps) {
             <span className="text-xs text-muted-foreground">Quiet start</span>
             <input
               type="time"
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
               value={quietStart}
               disabled={loading || saving || !enabled}
               onChange={(e) => setQuietStart(e.target.value)}
@@ -173,7 +181,7 @@ export function QuietHoursCard({ token, className }: QuietHoursCardProps) {
             <span className="text-xs text-muted-foreground">Quiet end</span>
             <input
               type="time"
-              className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
               value={quietEnd}
               disabled={loading || saving || !enabled}
               onChange={(e) => setQuietEnd(e.target.value)}
@@ -204,11 +212,11 @@ export function QuietHoursCard({ token, className }: QuietHoursCardProps) {
       </div>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={loading || saving} onClick={() => void onSave()}>
+        <Button type="button" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={loading || saving} onClick={() => void onSave()}>
           {saving ? "Saving…" : "Save quiet hours"}
         </Button>
         {pendingBatch > 0 && !inQuietHours ? (
-          <Button type="button" size="sm" variant="outline" onClick={() => void onFlush()}>
+          <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void onFlush()}>
             Flush batch now
           </Button>
         ) : null}

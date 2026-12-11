@@ -73,7 +73,7 @@ export function SloOverviewCard() {
 
   if (!adminJwt.trim()) {
     return (
-      <section className="mb-8 rounded-2xl border border-dashed border-black/[0.1] bg-slate-50/80 p-5">
+      <section className="rounded-sm border border-dashed border-border bg-muted/20 p-5">
         <h2 className="font-heading text-base font-semibold text-foreground">SLO (7 days)</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Mint an admin JWT in quickstart to see request error rate and webhook delivery SLO.
@@ -88,23 +88,23 @@ export function SloOverviewCard() {
   const webhookPct = slo ? slo.sli.webhookSuccessRate * 100 : 0;
 
   return (
-    <section className="mb-8 rounded-2xl bg-card p-4 shadow-[var(--shadow-2)]">
+    <section className="rounded-sm border border-border bg-card p-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-3">
           {loading ? (
-            <Loader2 className="mt-0.5 h-5 w-5 animate-spin text-slate-500" aria-hidden />
+            <Loader2 className="mt-0.5 h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
           ) : (
             <BarChart3
-              className={cn("mt-0.5 h-5 w-5", healthy ? "text-emerald-600" : "text-amber-600")}
+              className={cn("mt-0.5 h-5 w-5", healthy ? "text-[var(--accent-text)]" : "text-amber-700 dark:text-amber-300")}
               aria-hidden
             />
           )}
           <div>
             <h2 className="font-heading text-base font-semibold text-foreground">SLO · last 7 days</h2>
             {error ? (
-              <p className="mt-1 text-sm text-red-600">{error}</p>
+              <p className="mt-1 text-sm text-destructive">{error}</p>
             ) : slo ? (
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-sm tabular-nums text-muted-foreground">
                 Health score {score}% · {slo.counters?.requestsTotal ?? 0} requests tracked
               </p>
             ) : (
@@ -114,7 +114,7 @@ export function SloOverviewCard() {
         </div>
         <Link
           href="/analytics"
-          className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+          className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-primary hover:underline [@media(pointer:coarse)]:min-h-11"
         >
           Full analytics
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -123,21 +123,21 @@ export function SloOverviewCard() {
 
       {slo ? (
         <dl className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-lg border border-black/[0.06] bg-slate-50/80 px-3 py-2">
+          <div className="rounded-sm border border-border bg-muted/20 px-3 py-2">
             <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">API success</dt>
-            <dd className={cn("mt-1 text-lg font-semibold", slo.sloStatus.requestErrorRateMet ? "text-emerald-700" : "text-amber-700")}>
+            <dd className={cn("mt-1 text-lg font-semibold tabular-nums", slo.sloStatus.requestErrorRateMet ? "text-[var(--accent-text)]" : "text-amber-700 dark:text-amber-300")}>
               {successPct.toFixed(2)}%
             </dd>
           </div>
-          <div className="rounded-lg border border-black/[0.06] bg-slate-50/80 px-3 py-2">
+          <div className="rounded-sm border border-border bg-muted/20 px-3 py-2">
             <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Webhook delivery</dt>
-            <dd className={cn("mt-1 text-lg font-semibold", slo.sloStatus.webhookSuccessRateMet ? "text-emerald-700" : "text-amber-700")}>
+            <dd className={cn("mt-1 text-lg font-semibold tabular-nums", slo.sloStatus.webhookSuccessRateMet ? "text-[var(--accent-text)]" : "text-amber-700 dark:text-amber-300")}>
               {webhookPct.toFixed(2)}%
             </dd>
           </div>
-          <div className="rounded-lg border border-black/[0.06] bg-slate-50/80 px-3 py-2">
+          <div className="rounded-sm border border-border bg-muted/20 px-3 py-2">
             <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">Error rate</dt>
-            <dd className="mt-1 text-lg font-semibold text-foreground">
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">
               {formatPct(slo.sli.requestErrorRate)}
             </dd>
           </div>
@@ -145,7 +145,7 @@ export function SloOverviewCard() {
       ) : null}
 
       {!loading && slo && !healthy ? (
-        <p className="mt-3 flex items-center gap-2 text-xs text-amber-800">
+        <p className="mt-3 flex items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
           <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden />
           One or more SLO targets missed. Review alerts in Analytics.
         </p>

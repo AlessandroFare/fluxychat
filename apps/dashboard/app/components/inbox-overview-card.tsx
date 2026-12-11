@@ -33,15 +33,15 @@ export function InboxOverviewCard() {
   const mentionCount = summary?.counts.mentions ?? 0;
 
   return (
-    <section className="mb-8 rounded-2xl bg-card p-4 shadow-[var(--shadow-2)] sm:p-6">
+    <section className="rounded-sm border border-border bg-card p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm bg-muted text-foreground">
             <Inbox className="h-5 w-5" aria-hidden />
           </div>
           <div>
             <h2 className="font-heading text-base font-semibold text-foreground">Inbox</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 text-sm tabular-nums text-muted-foreground">
               {isLoading
                 ? "Loading…"
                 : counter > 0 || mentionCount > 0
@@ -50,7 +50,7 @@ export function InboxOverviewCard() {
             </p>
           </div>
         </div>
-        <Button asChild variant="outline" size="sm" className="shrink-0 gap-1">
+        <Button asChild variant="outline" size="sm" className="shrink-0 gap-1 [@media(pointer:coarse)]:min-h-11">
           <Link href="/inbox">
             Open inbox
             <ArrowRight className="h-3.5 w-3.5" aria-hidden />

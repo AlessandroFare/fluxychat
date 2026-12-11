@@ -91,6 +91,11 @@ export function DigestPreferencesCard({ token, className }: DigestPreferencesCar
 
       {error ? <Banner variant="error">{error}</Banner> : null}
       {notice ? <Banner variant="success">{notice}</Banner> : null}
+      {loading ? (
+        <p role="status" className="mt-3 text-xs text-muted-foreground">
+          Loading digest settings…
+        </p>
+      ) : null}
 
       <div className="mt-4 space-y-3 text-sm">
         <label className="flex items-center gap-2">
@@ -102,12 +107,15 @@ export function DigestPreferencesCard({ token, className }: DigestPreferencesCar
           />
           Enable daily digest
         </label>
+        {!enabled && !loading ? (
+          <p className="text-xs text-muted-foreground">Enable the digest to edit the options below.</p>
+        ) : null}
 
         <label className="block">
           <span className="text-xs text-muted-foreground">Email (optional)</span>
           <input
             type="email"
-            className="mt-1 w-full max-w-md rounded-md border border-border bg-background px-3 py-2 text-sm"
+            className="mt-1 w-full max-w-md rounded-sm border border-border bg-background px-3 py-2 text-sm"
             placeholder="you@company.com"
             value={email}
             disabled={loading || saving || !enabled}
@@ -149,7 +157,7 @@ export function DigestPreferencesCard({ token, className }: DigestPreferencesCar
       <Button
         type="button"
         size="sm"
-        className="mt-4"
+        className="mt-4 [@media(pointer:coarse)]:min-h-11"
         disabled={loading || saving}
         onClick={() => void onSave()}
       >

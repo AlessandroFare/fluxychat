@@ -7,7 +7,8 @@ import { MessageSquare, RefreshCw } from "lucide-react";
 import { useDashboardSession } from "../components/dashboard-session";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
-import { Banner, Button, EmptyState, Panel, SkeletonCard } from "../components/ui";
+import { Button, EmptyState, Panel, SkeletonCard } from "../components/ui";
+import { ConsoleFeedback } from "../components/console-feedback";
 import { Badge } from "~/components/ui/badge";
 import { formatDateTime } from "@/lib/format-datetime";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -22,7 +23,7 @@ type ThreadsTab = "all" | "unread";
 
 export default function ThreadsPage() {
   const router = useRouter();
-  const { memberJwt, adminJwt } = useDashboardSession();
+  const { memberJwt, adminJwt, hasHydrated } = useDashboardSession();
   const token = memberJwt.trim() || adminJwt.trim();
 
   const [tab, setTab] = useState<ThreadsTab>("all");
@@ -66,7 +67,12 @@ export default function ThreadsPage() {
         description="Reply threads you participate in, with unread counts and jump to the parent message."
       />
 
-      {!token ? (
+      {!hasHydrated ? (
+        <div className="space-y-2" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <EmptyState
           icon={MessageSquare}
           title="Connect a session"
@@ -79,31 +85,35 @@ export default function ThreadsPage() {
       ) : (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-2">
+            <div role="tablist" aria-label="Thread filter" className="flex flex-wrap items-center gap-2">
             {(["all", "unread"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
+                role="tab"
+                aria-selected={tab === value}
                 onClick={() => setTab(value)}
                 className={cn(
-                  "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
+                  "rounded-sm border px-3 py-1.5 text-sm transition-colors [@media(pointer:coarse)]:min-h-11",
                   tab === value
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
+                    ? "border-primary bg-primary/10 font-semibold text-foreground"
+                    : "border-border font-medium text-muted-foreground hover:text-foreground",
                 )}
               >
                 {value === "all" ? "All threads" : "Unread"}
                 {value === "unread" && unreadTotal > 0 ? (
-                  <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">
+                  <span className="ml-1.5 rounded-sm bg-primary px-1.5 py-0.5 text-[11px] tabular-nums text-primary-foreground">
                     {unreadTotal > 99 ? "99+" : unreadTotal}
                   </span>
                 ) : null}
               </button>
             ))}
+            </div>
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="ml-auto"
+              className="ml-auto [@media(pointer:coarse)]:min-h-11"
               onClick={() => void loadThreads()}
               disabled={loading}
             >
@@ -112,12 +122,26 @@ export default function ThreadsPage() {
             </Button>
           </div>
 
-          {error ? <Banner variant="error" className="mb-4">{error}</Banner> : null}
+          <ConsoleFeedback error={error} className="mb-4" />
 
           {loading ? (
-            <div className="space-y-2">
+            <div className="space-y-2" aria-busy="true">
               <SkeletonCard />
               <SkeletonCard />
+            </div>
+          ) : error && threads.length === 0 ? (
+            <div className="rounded-sm border border-border bg-surface-card p-4">
+              <p className="text-sm font-medium text-foreground">Could not load threads</p>
+              <p className="mt-1 text-sm text-muted-foreground">Try again to reload the same list.</p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3 [@media(pointer:coarse)]:min-h-11"
+                onClick={() => void loadThreads()}
+              >
+                Retry
+              </Button>
             </div>
           ) : threads.length === 0 ? (
             <EmptyState
@@ -144,17 +168,20 @@ export default function ThreadsPage() {
                           {thread.rootPreview || "(empty message)"}
                         </p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          {thread.rootUserId} · room{" "}
+                          Started by {thread.rootUserId} · room{" "}
                           <Link
                             href={`/rooms?room=${encodeURIComponent(thread.roomId)}`}
-                            className="text-brand underline underline-offset-2"
+                            className="text-primary underline underline-offset-2"
                           >
                             {thread.roomId}
                           </Link>
                         </p>
-                        <p className="mt-2 text-xs text-muted-foreground">
+                        <p className="mt-2 text-xs tabular-nums text-muted-foreground">
                           {thread.replyCount} repl{thread.replyCount === 1 ? "y" : "ies"} · last by{" "}
-                          {thread.lastReply.userId} · {formatDateTime(thread.lastReply.createdAt)}
+                          {thread.lastReply.userId} ·{" "}
+                          <time dateTime={thread.lastReply.createdAt}>
+                            {formatDateTime(thread.lastReply.createdAt)}
+                          </time>
                         </p>
                         {thread.lastReply.preview ? (
                           <p className="mt-1 text-xs text-foreground/80 line-clamp-1">
@@ -164,13 +191,13 @@ export default function ThreadsPage() {
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
                         {thread.unreadCount > 0 ? (
-                          <Badge variant="default">
+                          <Badge variant="default" className="tabular-nums">
                             {thread.unreadCount} unread
                           </Badge>
                         ) : null}
                         <Link
                           href={threadDeepLink(thread.roomId, thread.rootMessageId)}
-                          className="text-xs font-medium text-brand underline underline-offset-2"
+                          className="inline-flex items-center text-xs font-medium text-primary underline underline-offset-2 [@media(pointer:coarse)]:min-h-11"
                         >
                           Open thread
                         </Link>

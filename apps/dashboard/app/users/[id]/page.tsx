@@ -140,7 +140,7 @@ export default function UserProfilePage() {
     return (
       <ConsoleShell className="max-w-2xl">
         <ConsolePageHeader title="User profile" description="Loading…" />
-        <Panel className="p-6">
+        <Panel className="p-6" aria-busy="true">
           <div className="animate-pulse space-y-3">
             <div className="h-16 w-16 rounded-full bg-muted" />
             <div className="h-4 w-48 rounded bg-muted" />
@@ -157,7 +157,7 @@ export default function UserProfilePage() {
         <ConsolePageHeader title="User profile" />
         <EmptyState
           icon={UserIcon}
-          title="User not found"
+          title={error ? "Could not load profile" : "User not found"}
           description={error || "This user doesn't have a profile yet."}
           action={{
             label: "Go back",
@@ -199,26 +199,38 @@ export default function UserProfilePage() {
           <div className="min-w-0 flex-1">
             {editing ? (
               <div className="space-y-2">
-                <input
-                  type="text"
-                  value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
-                  placeholder="Display name"
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                />
-                <textarea
-                  value={editBio}
-                  onChange={(e) => setEditBio(e.target.value)}
-                  placeholder="Bio (optional)"
-                  rows={3}
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-                />
+                <div>
+                  <label htmlFor="user-display-name" className="mb-1 block text-sm font-medium text-foreground">
+                    Display name
+                  </label>
+                  <input
+                    id="user-display-name"
+                    type="text"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    placeholder="Display name"
+                    className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="user-bio" className="mb-1 block text-sm font-medium text-foreground">
+                    Bio (optional)
+                  </label>
+                  <textarea
+                    id="user-bio"
+                    value={editBio}
+                    onChange={(e) => setEditBio(e.target.value)}
+                    placeholder="Bio (optional)"
+                    rows={3}
+                    className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
+                  />
+                </div>
                 <div className="flex gap-2">
-                  <Button size="sm" onClick={handleSave} disabled={saving}>
+                  <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={handleSave} disabled={saving}>
                     <Save className="mr-1 size-3.5" />
                     {saving ? "Saving…" : "Save"}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                  <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setEditing(false)}>
                     Cancel
                   </Button>
                 </div>
@@ -233,7 +245,10 @@ export default function UserProfilePage() {
                   <p className="mt-2 text-sm text-foreground">{profile.bio}</p>
                 ) : null}
                 <p className="mt-2 text-xs text-muted-foreground">
-                  Member since {new Date(profile.created_at).toLocaleDateString()}
+                  Member since{" "}
+                  <time dateTime={profile.created_at}>
+                    {new Date(profile.created_at).toLocaleDateString()}
+                  </time>
                 </p>
               </>
             )}
@@ -243,12 +258,12 @@ export default function UserProfilePage() {
         {/* Actions for self */}
         {isMe && !editing ? (
           <div className="mt-6 flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setEditing(true)}>
               <Edit3 className="mr-1.5 size-3.5" />
               Edit profile
             </Button>
             {isClerkClientConfigured() ? (
-              <Button size="sm" variant="outline" onClick={() => openUserProfile()}>
+              <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => openUserProfile()}>
                 <ExternalLink className="mr-1.5 size-3.5" />
                 Manage on Clerk
               </Button>
@@ -256,6 +271,7 @@ export default function UserProfilePage() {
             <Button
               size="sm"
               variant="ghost"
+              className="[@media(pointer:coarse)]:min-h-11"
               onClick={() => setImgKey((k) => k + 1)}
               disabled={syncingFromClerk}
             >
@@ -267,7 +283,7 @@ export default function UserProfilePage() {
       </Panel>
 
       <div className="mt-4">
-        <Button size="sm" variant="ghost" onClick={() => window.history.back()}>
+        <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => window.history.back()}>
           <ArrowLeft className="mr-1.5 size-3.5" />
           Back
         </Button>

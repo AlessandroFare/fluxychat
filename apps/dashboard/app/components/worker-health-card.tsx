@@ -62,13 +62,13 @@ export function WorkerHealthCard() {
 
   const icon =
     view.kind === "loading" ? (
-      <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-hidden />
+      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden />
     ) : view.kind === "ok" ? (
-      <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden />
+      <CheckCircle2 className="h-4 w-4 text-[var(--accent-text)]" aria-hidden />
     ) : view.kind === "degraded" ? (
-      <Activity className="h-4 w-4 text-amber-600" aria-hidden />
+      <Activity className="h-4 w-4 text-amber-700 dark:text-amber-300" aria-hidden />
     ) : (
-      <AlertCircle className="h-4 w-4 text-red-600" aria-hidden />
+      <AlertCircle className="h-4 w-4 text-destructive" aria-hidden />
     );
 
   const title =
@@ -90,13 +90,13 @@ export function WorkerHealthCard() {
         : workerUrl;
 
   return (
-    <section className="mb-8 rounded-2xl bg-card p-4 shadow-[var(--shadow-2)]">
+    <section className="rounded-sm border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         {icon}
         <div className="min-w-0 flex-1">
           <h2 className="font-heading text-base font-semibold text-foreground">{title}</h2>
-          <p className={cn("mt-1 truncate text-sm text-muted-foreground")}>{detail}</p>
-          <p className="mt-2 truncate font-mono text-[11px] text-slate-500">{workerUrl}</p>
+          <p className={cn("mt-1 text-sm text-muted-foreground")}>{detail}</p>
+          <p className="mt-2 truncate font-mono text-[11px] text-muted-foreground">{workerUrl}</p>
         </div>
       </div>
     </section>
