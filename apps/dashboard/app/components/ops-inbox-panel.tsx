@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
-import { Button, Section } from "./ui";
+import { ChevronDown } from "lucide-react";
+import { Button, Section, SkeletonCard } from "./ui";
+import { ConsoleFeedback } from "./console-feedback";
 import { messageFromUnknown } from "@/lib/error-message";
 import {
   opsCompleteTask,
@@ -23,6 +24,8 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
     Array<{ id: string; stepId?: string; runId?: string; payloadHash?: string; payload?: { versionId?: string } }>
   >([]);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +41,7 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
       setError(messageFromUnknown(err, "Could not load process tasks"));
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, [memberJwt]);
 
@@ -55,17 +59,42 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
       title="Process tasks"
       description="Human steps and publish approvals. Writes stay blocked until the hashed payload is approved."
       actions={
-        <Button type="button" size="sm" variant="outline" onClick={() => void load()}>
+        <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
           Refresh
         </Button>
       }
     >
-      {error ? <p className="mb-2 text-sm text-red-800 dark:text-red-200">{error}</p> : null}
-      {loading && !tasks.length && !approvals.length ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading
-        </p>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="[@media(pointer:coarse)]:min-h-11"
+          aria-expanded={open}
+          aria-controls="ops-inbox-body"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <ChevronDown className={`mr-1.5 h-3.5 w-3.5 transition-transform duration-100 ${open ? "rotate-180" : ""}`} aria-hidden />
+          {open ? "Hide process tasks" : "Show process tasks"}
+        </Button>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {!hasLoaded ? "Loading process tasks" : `${approvals.length + tasks.length} waiting`}
+        </span>
+      </div>
+      {error ? (
+        <div className="mb-3">
+          <ConsoleFeedback error={error} />
+          <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
       ) : null}
+      {!hasLoaded && loading ? (
+        <div className="space-y-2" aria-busy="true" aria-label="Loading process tasks">
+          <SkeletonCard />
+        </div>
+      ) : null}
+      <div id="ops-inbox-body" hidden={!open}>
       {approvals.length === 0 && tasks.length === 0 && !loading ? (
         <p className="text-sm text-muted-foreground">
           No process work waiting.{" "}
@@ -76,11 +105,12 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
       ) : null}
       <ul className="space-y-2">
         {approvals.map((row) => (
-          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border px-3 py-2 text-sm transition-colors duration-100 hover:bg-muted/40">
             <span>{row.stepId === "publish" ? "Publish process" : `Approve ${row.stepId || "step"}`}</span>
             <Button
               type="button"
               size="sm"
+              className="[@media(pointer:coarse)]:min-h-11"
               disabled={busy === row.id}
               onClick={async () => {
                 setBusy(row.id);
@@ -100,8 +130,8 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
           </li>
         ))}
         {tasks.map((task) => (
-          <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2 text-sm">
-            <span>
+          <li key={task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border px-3 py-2 text-sm transition-colors duration-100 hover:bg-muted/40">
+            <span className="tabular-nums">
               {task.stepId} · {task.runId.slice(0, 8)}
               {task.role ? ` · ${task.role}` : ""}
             </span>
@@ -109,6 +139,7 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
               type="button"
               size="sm"
               variant="outline"
+              className="[@media(pointer:coarse)]:min-h-11"
               disabled={busy === task.id}
               onClick={async () => {
                 setBusy(task.id);
@@ -127,6 +158,7 @@ export function OpsInboxPanel({ memberJwt }: OpsInboxPanelProps) {
           </li>
         ))}
       </ul>
+      </div>
     </Section>
   );
 }

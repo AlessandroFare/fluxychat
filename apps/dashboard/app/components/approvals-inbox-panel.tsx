@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Download, Inbox, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, Download, Inbox, Loader2, X } from "lucide-react";
 import Link from "next/link";
-import { Button, Section } from "./ui";
+import { Button, Section, SkeletonCard } from "./ui";
+import { ConsoleFeedback } from "./console-feedback";
 import { Badge } from "~/components/ui/badge";
 import {
   fetchHitlDecisionsExport,
@@ -32,6 +33,8 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
     uniqueCurrentApprovers: number;
   } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState<Record<string, string>>({});
@@ -58,6 +61,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
       setError(messageFromUnknown(err, "Failed to load approvals inbox"));
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }, [memberJwt]);
 
@@ -132,7 +136,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
   }
 
   const exportControlClass =
-    "rounded-md border border-border bg-background px-2 py-1 text-xs text-foreground";
+    "rounded-sm border border-border bg-background px-2 py-1 text-xs text-foreground [@media(pointer:coarse)]:min-h-11";
 
   return (
     <Section
@@ -140,21 +144,49 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
       description="HITL and askHuman pauses assigned to you. Accept and ignore go through Agent Inbox decide."
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" variant="outline" disabled={loading} onClick={() => void load()}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="[@media(pointer:coarse)]:min-h-11"
+          aria-expanded={open}
+          aria-controls="approvals-inbox-body"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <ChevronDown className={`mr-1.5 h-3.5 w-3.5 transition-transform duration-100 ${open ? "rotate-180" : ""}`} aria-hidden />
+          {open ? "Hide approvals" : "Show approvals"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={loading} onClick={() => void load()}>
           {loading ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Inbox className="mr-1.5 h-3.5 w-3.5" />}
           Refresh
         </Button>
-        {pending.length ? (
-          <Badge variant="secondary">{pending.length} pending</Badge>
-        ) : null}
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {!hasLoaded ? "Loading approvals" : `${pending.length} pending`}
+        </span>
         {metrics ? (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs tabular-nums text-muted-foreground">
             {metrics.decidedLast24h} decided in 24h · {metrics.uniqueCurrentApprovers} current
             approvers
           </span>
         ) : null}
       </div>
 
+      {error ? (
+        <div className="mt-3">
+          <ConsoleFeedback error={error} />
+          <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load()}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
+      {!hasLoaded && loading ? (
+        <div className="mt-3 space-y-2" aria-busy="true" aria-label="Loading approvals">
+          <SkeletonCard />
+        </div>
+      ) : null}
+
+      <div id="approvals-inbox-body" hidden={!open}>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <select
           aria-label="Decision status"
@@ -196,6 +228,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
           type="button"
           size="sm"
           variant="outline"
+          className="[@media(pointer:coarse)]:min-h-11"
           disabled={exporting || !(adminJwt?.trim() || memberJwt.trim())}
           onClick={() => void exportDecisions()}
         >
@@ -214,12 +247,12 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
         <p className="mt-2 text-xs text-muted-foreground">{exportNotice}</p>
       ) : null}
 
-      {pending.length === 0 && !loading ? (
+      {pending.length === 0 && hasLoaded && !loading ? (
         <p className="mt-3 text-sm text-muted-foreground">No pending approvals for your user id.</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {pending.map((item) => (
-            <li key={item.id} className="rounded-lg border bg-background p-3 text-sm">
+            <li key={item.id} className="rounded-sm border bg-background p-3 text-sm transition-colors duration-100 hover:bg-muted/40">
               <div className="flex flex-wrap items-center gap-2">
                 <code className="text-xs font-semibold">{item.toolName}</code>
                 <Badge variant="outline">{routeHitlRisk(item.toolName).tier}</Badge>
@@ -227,9 +260,9 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
                   room {item.roomId}
                 </Link>
                 {item.startedAt ? (
-                  <span className="text-[10px] text-muted-foreground">
+                  <time dateTime={item.startedAt} className="text-xs tabular-nums text-muted-foreground">
                     {new Date(item.startedAt).toLocaleString()}
-                  </span>
+                  </time>
                 ) : null}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">Request id: {item.id}</p>
@@ -248,6 +281,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
                 <Button
                   type="button"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy === item.id}
                   onClick={() => void decide(item.id, "approve")}
                 >
@@ -258,6 +292,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy === item.id}
                   onClick={() => void decide(item.id, "reject")}
                 >
@@ -267,12 +302,14 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
                   type="button"
                   size="sm"
                   variant="ghost"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   onClick={() => void downloadEvidence(item.id)}
                 >
                   Evidence JSON
                 </Button>
                 <input
-                  className="min-w-40 flex-1 rounded-md border border-border bg-background px-2 py-1 text-xs"
+                  aria-label={`Reply to askHuman for ${item.toolName}`}
+                  className="min-w-40 flex-1 rounded-sm border border-border bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11"
                   placeholder="Reply to askHuman"
                   value={replyDraft[item.id] || ""}
                   onChange={(e) =>
@@ -283,6 +320,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy === item.id || !(replyDraft[item.id] || "").trim()}
                   onClick={() => {
                     const reply = (replyDraft[item.id] || "").trim();
@@ -301,7 +339,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
                   Reply
                 </Button>
                 {confirmId === item.id ? (
-                  <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmId(null)}>
+                  <Button type="button" size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setConfirmId(null)}>
                     Cancel
                   </Button>
                 ) : null}
@@ -311,7 +349,7 @@ export function ApprovalsInboxPanel({ memberJwt, adminJwt }: ApprovalsInboxPanel
         </ul>
       )}
 
-      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+      </div>
     </Section>
   );
 }
