@@ -7,7 +7,7 @@ import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
 import { RoomPicker } from "../../components/room-picker";
-import { Button, Input, Panel, Section } from "../../components/ui";
+import { Button, EmptyState, Input, Panel, Section, SkeletonCard } from "../../components/ui";
 import { docsSiteHref } from "@/lib/hosted-product";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
@@ -40,7 +40,7 @@ function statusBadge(status: string) {
 }
 
 export default function MatrixBridgesPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [loading, setLoading] = useState(true);
@@ -257,7 +257,7 @@ export default function MatrixBridgesPage() {
         actions={
           <Link
             href="/bridges"
-            className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted"
+            className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted [@media(pointer:coarse)]:min-h-11"
           >
             Slack &amp; Discord
           </Link>
@@ -272,7 +272,7 @@ export default function MatrixBridgesPage() {
 
       <ConsoleFeedback error={error} notice={notice} className="mt-4" />
 
-      {!token && (
+      {hasHydrated && !token && (
         <Panel className="mt-4 p-4 text-sm text-muted-foreground">
           Admin JWT required. Copy from <Link href="/projects" className="text-primary underline">Projects</Link>.
         </Panel>
@@ -280,19 +280,20 @@ export default function MatrixBridgesPage() {
 
       {stats ? (
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Badge variant="outline">
+          <Badge variant="outline" className="tabular-nums">
             <Orbit className="mr-1 h-3 w-3" aria-hidden />
             {stats.totalBridges} bridge(s)
           </Badge>
-          <Badge variant="outline">{stats.totalMappings} mapping(s)</Badge>
+          <Badge variant="outline" className="tabular-nums">{stats.totalMappings} mapping(s)</Badge>
           {stats.byStatus.map((s) => (
-            <Badge key={s.status} variant="secondary">
+            <Badge key={s.status} variant="secondary" className="tabular-nums">
               {s.status}: {s.count}
             </Badge>
           ))}
           <Button
             size="sm"
             variant="outline"
+            className="[@media(pointer:coarse)]:min-h-11"
             disabled={!!busy}
             onClick={() => void handleHealthAll()}
             aria-label="Run health check on all connected bridges"
@@ -303,24 +304,38 @@ export default function MatrixBridgesPage() {
         </div>
       ) : null}
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      {loading || !hasHydrated ? (
+        <div className="mt-8 space-y-2" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : (
         <div className="mt-8 space-y-8">
           <Section title="Create Matrix bridge">
             <Panel className="max-w-xl space-y-3 p-4">
-              <Input placeholder="Homeserver URL" value={homeserverUrl} onChange={(e) => setHomeserverUrl(e.target.value)} />
-              <Input
-                type="password"
-                placeholder="Bot access token"
-                value={accessToken}
-                onChange={(e) => setAccessToken(e.target.value)}
-              />
-              <Input placeholder="Bot Matrix user ID (@bot:server)" value={botUserId} onChange={(e) => setBotUserId(e.target.value)} />
-              <Input placeholder="Display name" value={botDisplayName} onChange={(e) => setBotDisplayName(e.target.value)} />
-              <Button size="sm" disabled={!token || busy === "create"} onClick={() => void handleCreate()}>
+              <div>
+                <label htmlFor="matrix-homeserver" className="mb-1 block text-xs font-medium text-muted-foreground">Homeserver URL</label>
+                <Input id="matrix-homeserver" placeholder="Homeserver URL" value={homeserverUrl} onChange={(e) => setHomeserverUrl(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="matrix-access-token" className="mb-1 block text-xs font-medium text-muted-foreground">Bot access token</label>
+                <Input
+                  id="matrix-access-token"
+                  type="password"
+                  placeholder="Bot access token"
+                  value={accessToken}
+                  onChange={(e) => setAccessToken(e.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="matrix-bot-user" className="mb-1 block text-xs font-medium text-muted-foreground">Bot Matrix user ID</label>
+                <Input id="matrix-bot-user" placeholder="Bot Matrix user ID (@bot:server)" value={botUserId} onChange={(e) => setBotUserId(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="matrix-display-name" className="mb-1 block text-xs font-medium text-muted-foreground">Display name</label>
+                <Input id="matrix-display-name" placeholder="Display name" value={botDisplayName} onChange={(e) => setBotDisplayName(e.target.value)} />
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "create"} onClick={() => void handleCreate()}>
                 {busy === "create" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Plus className="mr-1 h-3 w-3" />}
                 Create bridge
               </Button>
@@ -328,8 +343,30 @@ export default function MatrixBridgesPage() {
           </Section>
 
           <Section title={`Bridges (${bridges.length})`}>
-            {bridges.length === 0 ? (
-              <Panel className="p-4 text-sm text-muted-foreground">No Matrix bridges yet.</Panel>
+            {error && bridges.length === 0 ? (
+              <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+                <p className="text-sm font-medium text-foreground">Could not load Matrix bridges</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 [@media(pointer:coarse)]:min-h-11"
+                  onClick={() => void loadAll()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : bridges.length === 0 ? (
+              <EmptyState
+                compact
+                icon={Orbit}
+                title="No Matrix bridges yet"
+                description="Create a bridge above, then add a room mapping."
+                action={{
+                  label: "Create a bridge",
+                  onClick: () => document.getElementById("matrix-homeserver")?.focus(),
+                }}
+              />
             ) : (
               <div className="space-y-3">
                 {bridges.map((bridge) => {
@@ -338,33 +375,35 @@ export default function MatrixBridgesPage() {
                     <Panel key={bridge.id} className={`space-y-2 p-4 ${isSelected ? "ring-1 ring-primary" : ""}`}>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="text-sm font-semibold">{bridge.botDisplayName ?? bridge.id}</p>
+                          <p className={`text-sm ${isSelected ? "font-semibold" : "font-medium"}`}>{bridge.botDisplayName ?? bridge.id}</p>
                           <p className="font-mono text-xs text-muted-foreground">{bridge.homeserverUrl}</p>
-                          <p className="text-xs text-muted-foreground">Created {formatDateTime(bridge.createdAt)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Created <time dateTime={bridge.createdAt}>{formatDateTime(bridge.createdAt)}</time>
+                          </p>
                         </div>
                         <div className="flex items-center gap-2">
                           {statusBadge(bridge.status)}
-                          <Button size="sm" variant="outline" onClick={() => void loadDetail(bridge.id)}>
+                          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-current={isSelected || undefined} onClick={() => void loadDetail(bridge.id)}>
                             Mappings
                           </Button>
-                          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleHealth(bridge.id)}>
+                          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!!busy} onClick={() => void handleHealth(bridge.id)}>
                             Health
                           </Button>
                           {bridge.status === "connected" ? (
-                            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleDisconnect(bridge.id)}>
-                              <Unplug className="h-3 w-3" />
+                            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Disconnect Matrix bridge ${bridge.botDisplayName ?? bridge.id}`} disabled={!!busy} onClick={() => void handleDisconnect(bridge.id)}>
+                              <Unplug className="h-3 w-3" aria-hidden />
                             </Button>
                           ) : (
-                            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleConnect(bridge.id)}>
-                              <Zap className="h-3 w-3" />
+                            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Connect Matrix bridge ${bridge.botDisplayName ?? bridge.id}`} disabled={!!busy} onClick={() => void handleConnect(bridge.id)}>
+                              <Zap className="h-3 w-3" aria-hidden />
                             </Button>
                           )}
-                          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => void handleDelete(bridge.id)}>
-                            <Trash2 className="h-3 w-3" />
+                          <Button size="sm" variant="destructive" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Delete Matrix bridge ${bridge.botDisplayName ?? bridge.id}`} disabled={!!busy} onClick={() => void handleDelete(bridge.id)}>
+                            <Trash2 className="h-3 w-3" aria-hidden />
                           </Button>
                         </div>
                       </div>
-                      {bridge.errorMessage ? <p className="text-xs text-red-600">{bridge.errorMessage}</p> : null}
+                      {bridge.errorMessage ? <p className="text-xs text-destructive">{bridge.errorMessage}</p> : null}
                       {isSelected && bridge.appserviceWebhookPath ? (
                         <div className="mt-2 space-y-1 rounded-md border border-border bg-muted/30 p-2 text-xs">
                           <p>
@@ -389,7 +428,7 @@ export default function MatrixBridgesPage() {
                             </Button>
                           </div>
                           {revealedAppserviceToken && selectedId === bridge.id ? (
-                            <pre className="mt-1 max-h-16 overflow-auto rounded border border-amber-200 bg-amber-50 p-2 font-mono text-[10px] text-amber-900">
+                            <pre className="mt-1 max-h-16 overflow-auto rounded border border-amber-500/40 bg-amber-500/10 p-2 font-mono text-xs text-foreground break-all">
                               {revealedAppserviceToken}
                             </pre>
                           ) : null}
@@ -406,16 +445,22 @@ export default function MatrixBridgesPage() {
             <Section title={`Room mappings: ${selectedBridge.id}`}>
               <Panel className="space-y-3 p-4">
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <RoomPicker token={token} value={mapRoomId} onChange={setMapRoomId} />
-                  <Input placeholder="Matrix room ID (!abc:matrix.org)" value={matrixRoomId} onChange={(e) => setMatrixRoomId(e.target.value)} />
-                  <Input
-                    className="sm:col-span-2"
-                    placeholder="Matrix space ID (optional)"
-                    value={matrixSpaceId}
-                    onChange={(e) => setMatrixSpaceId(e.target.value)}
-                  />
+                  <RoomPicker token={token} value={mapRoomId} onChange={setMapRoomId} label="Room" />
+                  <div>
+                    <label htmlFor="matrix-room-id" className="mb-1 block text-xs font-medium text-muted-foreground">Matrix room ID</label>
+                    <Input id="matrix-room-id" placeholder="Matrix room ID (!abc:matrix.org)" value={matrixRoomId} onChange={(e) => setMatrixRoomId(e.target.value)} />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label htmlFor="matrix-space-id" className="mb-1 block text-xs font-medium text-muted-foreground">Matrix space ID (optional)</label>
+                    <Input
+                      id="matrix-space-id"
+                      placeholder="Matrix space ID (optional)"
+                      value={matrixSpaceId}
+                      onChange={(e) => setMatrixSpaceId(e.target.value)}
+                    />
+                  </div>
                 </div>
-                <Button size="sm" disabled={!token || busy === "mapping"} onClick={() => void handleAddMapping()}>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "mapping"} onClick={() => void handleAddMapping()}>
                   {busy === "mapping" ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Plus className="mr-1 h-3 w-3" />}
                   Add mapping
                 </Button>
@@ -427,8 +472,8 @@ export default function MatrixBridgesPage() {
                       <span>
                         Room <code>{m.fluxychatRoomId}</code> ↔ <code>{m.matrixRoomId}</code>
                       </span>
-                      <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => void handleRemoveMapping(m.id)}>
-                        <Trash2 className="h-3 w-3" />
+                      <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Remove mapping to ${m.matrixRoomId}`} disabled={!!busy} onClick={() => void handleRemoveMapping(m.id)}>
+                        <Trash2 className="h-3 w-3" aria-hidden />
                       </Button>
                     </div>
                   ))

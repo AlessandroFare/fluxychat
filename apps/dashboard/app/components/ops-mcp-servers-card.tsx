@@ -284,9 +284,25 @@ export function OpsMcpServersCard({ token }: { token: string }) {
       {!token ? (
         <p className="text-sm text-muted-foreground">Sign in with a project token to manage MCP servers.</p>
       ) : loading ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading
         </p>
+      ) : null}
+
+      {error && token && !servers.length ? (
+        <div className="mb-3 rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load MCP servers</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2 [@media(pointer:coarse)]:min-h-11"
+            onClick={reload}
+          >
+            Retry
+          </Button>
+        </div>
       ) : null}
 
       {servers.length ? (
@@ -295,7 +311,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
             const tools = catalog[server.id] || toolCatalog(server);
             const selected = selectedTools(server);
             return (
-              <li key={server.id} className="rounded-lg border border-border px-3 py-2 text-sm">
+              <li key={server.id} className="rounded-sm border border-border px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-medium">
@@ -321,6 +337,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       disabled={!token || busy !== null}
                       onClick={() => void refreshTools(server)}
                     >
@@ -330,6 +347,8 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                       type="button"
                       size="sm"
                       variant="outline"
+                      className="[@media(pointer:coarse)]:min-h-11"
+                      aria-pressed={server.enabled}
                       disabled={!token || busy !== null}
                       onClick={() => void toggleEnabled(server)}
                     >
@@ -339,6 +358,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                       type="button"
                       size="sm"
                       variant="secondary"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       disabled={!token || busy !== null}
                       onClick={() => void removeServer(server)}
                     >
@@ -367,7 +387,7 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                           </label>
                           {tool.changed ? (
                             <>
-                              <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">
+                              <span className="rounded-sm bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
                                 definition changed: calls blocked
                               </span>
                               <Button
@@ -400,15 +420,19 @@ export function OpsMcpServersCard({ token }: { token: string }) {
                         <p className="text-xs font-medium">
                           Try {tryTarget.tool} on {tryTarget.serverName} (read-only tool, call audited)
                         </p>
+                        <label htmlFor="mcp-try-args" className="mt-2 mb-1 block text-xs font-medium text-muted-foreground">
+                          Tool arguments (JSON)
+                        </label>
                         <Textarea
-                          className="mt-1 font-mono text-xs"
+                          id="mcp-try-args"
+                          className="font-mono text-xs"
                           rows={3}
                           aria-label="Tool arguments"
                           placeholder="{}"
                           value={tryArgs}
                           onChange={(event) => setTryArgs(event.target.value)}
                         />
-                        {tryError ? <p className="mt-1 text-xs text-red-500">{tryError}</p> : null}
+                        {tryError ? <p role="alert" className="mt-1 text-xs text-destructive">{tryError}</p> : null}
                         {tryResult ? (
                           <pre className="mt-1 max-h-48 overflow-auto rounded bg-muted/40 p-2 text-xs">{tryResult}</pre>
                         ) : null}
@@ -447,73 +471,104 @@ export function OpsMcpServersCard({ token }: { token: string }) {
             );
           })}
         </ul>
-      ) : token && !loading ? (
+      ) : token && !loading && !error ? (
         <p className="text-sm text-muted-foreground">No MCP server registered.</p>
       ) : null}
 
       <div className="mt-4 border-t border-border pt-4">
         <p className="mb-2 text-sm font-medium">Register a server</p>
         <div className="mb-2 grid gap-2 sm:grid-cols-3">
-          <Input placeholder="name (a-z, 0-9, -)" value={name} onChange={(event) => setName(event.target.value)} />
-          <Input placeholder="https://mcp.example.com/mcp" value={url} onChange={(event) => setUrl(event.target.value)} />
-          <label className="block">
-            <span className="sr-only">Authentication</span>
+          <div>
+            <label htmlFor="mcp-server-name" className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
+            <Input id="mcp-server-name" placeholder="name (a-z, 0-9, -)" value={name} onChange={(event) => setName(event.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="mcp-server-url" className="mb-1 block text-xs font-medium text-muted-foreground">Server URL</label>
+            <Input id="mcp-server-url" placeholder="https://mcp.example.com/mcp" value={url} onChange={(event) => setUrl(event.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="mcp-auth-mode" className="mb-1 block text-xs font-medium text-muted-foreground">Authentication</label>
             <select
+              id="mcp-auth-mode"
               aria-label="Authentication"
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
               value={authMode}
               onChange={(event) => setAuthMode(event.target.value === "oauth" ? "oauth" : "secret")}
             >
               <option value="secret">Shared bearer secret</option>
               <option value="oauth">Per-user OAuth</option>
             </select>
-          </label>
+          </div>
           {authMode === "secret" ? (
-            <Input
-              type="password"
-              placeholder="bearer secret (optional)"
-              value={secret}
-              onChange={(event) => setSecret(event.target.value)}
-            />
+            <div>
+              <label htmlFor="mcp-bearer-secret" className="mb-1 block text-xs font-medium text-muted-foreground">Bearer secret (optional)</label>
+              <Input
+                id="mcp-bearer-secret"
+                type="password"
+                placeholder="bearer secret (optional)"
+                value={secret}
+                onChange={(event) => setSecret(event.target.value)}
+              />
+            </div>
           ) : (
             <>
-              <Input
-                placeholder="OAuth client id (optional with dynamic registration)"
-                value={oauthClientId}
-                onChange={(event) => setOauthClientId(event.target.value)}
-              />
-              <Input
-                type="password"
-                placeholder="OAuth client secret (optional)"
-                value={oauthClientSecret}
-                onChange={(event) => setOauthClientSecret(event.target.value)}
-              />
-              <Input
-                placeholder="scopes, space separated (optional)"
-                value={oauthScopes}
-                onChange={(event) => setOauthScopes(event.target.value)}
-              />
-              <Input
-                placeholder="authorization URL (optional, overrides discovery)"
-                value={oauthAuthorizeUrl}
-                onChange={(event) => setOauthAuthorizeUrl(event.target.value)}
-              />
-              <Input
-                placeholder="token URL (optional, overrides discovery)"
-                value={oauthTokenUrl}
-                onChange={(event) => setOauthTokenUrl(event.target.value)}
-              />
+              <div>
+                <label htmlFor="mcp-oauth-client-id" className="mb-1 block text-xs font-medium text-muted-foreground">OAuth client id (optional)</label>
+                <Input
+                  id="mcp-oauth-client-id"
+                  placeholder="OAuth client id (optional with dynamic registration)"
+                  value={oauthClientId}
+                  onChange={(event) => setOauthClientId(event.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="mcp-oauth-client-secret" className="mb-1 block text-xs font-medium text-muted-foreground">OAuth client secret (optional)</label>
+                <Input
+                  id="mcp-oauth-client-secret"
+                  type="password"
+                  placeholder="OAuth client secret (optional)"
+                  value={oauthClientSecret}
+                  onChange={(event) => setOauthClientSecret(event.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="mcp-oauth-scopes" className="mb-1 block text-xs font-medium text-muted-foreground">Scopes (optional)</label>
+                <Input
+                  id="mcp-oauth-scopes"
+                  placeholder="scopes, space separated (optional)"
+                  value={oauthScopes}
+                  onChange={(event) => setOauthScopes(event.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="mcp-oauth-authorize-url" className="mb-1 block text-xs font-medium text-muted-foreground">Authorization URL (optional)</label>
+                <Input
+                  id="mcp-oauth-authorize-url"
+                  placeholder="authorization URL (optional, overrides discovery)"
+                  value={oauthAuthorizeUrl}
+                  onChange={(event) => setOauthAuthorizeUrl(event.target.value)}
+                />
+              </div>
+              <div>
+                <label htmlFor="mcp-oauth-token-url" className="mb-1 block text-xs font-medium text-muted-foreground">Token URL (optional)</label>
+                <Input
+                  id="mcp-oauth-token-url"
+                  placeholder="token URL (optional, overrides discovery)"
+                  value={oauthTokenUrl}
+                  onChange={(event) => setOauthTokenUrl(event.target.value)}
+                />
+              </div>
             </>
           )}
         </div>
-        <Button type="button" disabled={!token || busy !== null || !name.trim() || !url.trim()} onClick={() => void register()}>
+        <Button type="button" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy !== null || !name.trim() || !url.trim()} onClick={() => void register()}>
           {authMode === "oauth" ? "Register OAuth server" : "Register and discover"}
         </Button>
         <p className="mt-2 text-xs text-muted-foreground">
           {authMode === "oauth"
             ? "Each member connects their own account; mcp.call uses the run actor's token. Without metadata, set both URLs. The authorization server host must also be in ALLOWED_SSRF_HOSTS."
             : "Register and discover tools now. Secrets are encrypted with WEBHOOK_SECRET_ENCRYPTION_KEY."}{" "}
-          The MCP host must be in the Worker&apos;s <code className="text-[10px]">ALLOWED_SSRF_HOSTS</code>; loopback and
+          The MCP host must be in the Worker&apos;s <code className="text-xs">ALLOWED_SSRF_HOSTS</code>; loopback and
           private addresses stay blocked.
         </p>
       </div>

@@ -48,7 +48,7 @@ export function FirstChatStep({ wizard: w }: FirstChatStepProps) {
             key={chip.id}
             type="button"
             disabled={!canChat}
-            className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50"
+            className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium hover:bg-muted disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
             onClick={() => setQueuedPrompt(chip.prompt)}
           >
             {chip.label}
@@ -57,7 +57,7 @@ export function FirstChatStep({ wizard: w }: FirstChatStepProps) {
       </div>
 
       {!canChat ? (
-        <p className="text-sm text-muted-foreground">
+        <p role="status" aria-busy={Boolean(w.creatingRoom || w.creatingAgent)} className="text-sm text-muted-foreground">
           {w.creatingRoom || w.creatingAgent
             ? "Setting up the room…"
             : "Waiting for the room. Create the project on the previous screen if this stays empty."}
@@ -87,7 +87,7 @@ export function FirstChatStep({ wizard: w }: FirstChatStepProps) {
         </p>
       </details>
 
-      {w.error ? <p className="text-xs text-red-500">{w.error}</p> : null}
+      {w.error ? <p role="alert" className="text-xs text-destructive">{w.error}</p> : null}
     </div>
   );
 }

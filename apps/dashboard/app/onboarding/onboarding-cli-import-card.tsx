@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { Terminal, ChevronDown, ChevronUp } from "lucide-react";
 import { Button, Textarea } from "../components/ui";
 import { parseCliEnvContent, validateCliEnvImport } from "@/lib/parse-cli-env";
-import { cn } from "@/lib/utils";
 import type { OnboardingWizard } from "./use-onboarding-wizard";
 
 interface OnboardingCliImportCardProps {
@@ -36,10 +35,11 @@ export function OnboardingCliImportCard({ wizard: w, defaultOpen = false }: Onbo
   }
 
   return (
-    <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4">
+    <div className="rounded-sm border border-dashed border-border bg-muted/20 p-4">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-2 text-left"
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 text-left [@media(pointer:coarse)]:min-h-11"
         onClick={() => setOpen((v) => !v)}
       >
         <span className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -57,14 +57,18 @@ export function OnboardingCliImportCard({ wizard: w, defaultOpen = false }: Onbo
         <div className="mt-3 space-y-3">
           <p className="text-xs text-muted-foreground">
             Ran{" "}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
               npx @fluxy-chat/create-fluxy-chat@latest my-app --full -y
             </code>{" "}
             and{" "}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-[10px]">pnpm setup</code>? Paste
-            your generated <code className="font-mono text-[10px]">.env</code> here to jump to First Chat.
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">pnpm setup</code>? Paste
+            your generated <code className="font-mono text-xs">.env</code> here to jump to First Chat.
           </p>
+          <label htmlFor="onboarding-cli-env" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Generated .env content
+          </label>
           <Textarea
+            id="onboarding-cli-env"
             value={paste}
             onChange={(e) => setPaste(e.target.value)}
             placeholder={`VITE_FLUXYCHAT_WORKER_URL=...\nVITE_FLUXYCHAT_MEMBER_JWT=eyJ...\nVITE_FLUXYCHAT_ROOM_ID=...`}
@@ -72,11 +76,11 @@ export function OnboardingCliImportCard({ wizard: w, defaultOpen = false }: Onbo
             className="font-mono text-xs"
           />
           {(localError || w.error) && (
-            <p className={cn("text-xs", localError || w.error ? "text-red-500" : "")}>
+            <p role="alert" className="text-xs text-destructive">
               {localError ?? w.error}
             </p>
           )}
-          <Button variant="secondary" size="sm" onClick={handleImport} disabled={!paste.trim()}>
+          <Button variant="secondary" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={handleImport} disabled={!paste.trim()}>
             Import &amp; open First Chat
           </Button>
         </div>

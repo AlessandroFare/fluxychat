@@ -24,7 +24,7 @@ function StatusRow({ label, ok, detail }: StatusRowProps) {
   return (
     <div className="flex items-start justify-between gap-3 border-b border-border/50 py-2.5 last:border-0">
       <span className="text-sm text-muted-foreground">{label}</span>
-      <span className={cn("text-right text-sm font-medium", ok ? "text-brand" : "text-amber-600 dark:text-amber-400")}>
+      <span className={cn("text-right text-sm font-medium", ok ? "text-[var(--accent-text)]" : "text-amber-700 dark:text-amber-400")}>
         {detail}
       </span>
     </div>
@@ -34,11 +34,13 @@ function StatusRow({ label, ok, detail }: StatusRowProps) {
 export function IntegrationsStatusCard({ className }: { className?: string }) {
   const turnstileSite = isDemoTurnstileEnabled();
   const [guestHardening, setGuestHardening] = useState<PublicGuestHardeningConfig | null>(null);
+  const [guestLoaded, setGuestLoaded] = useState(false);
 
   useEffect(() => {
     void fetchPublicGuestHardening()
       .then(setGuestHardening)
-      .catch(() => setGuestHardening(null));
+      .catch(() => setGuestHardening(null))
+      .finally(() => setGuestLoaded(true));
   }, []);
 
   return (
@@ -66,7 +68,7 @@ export function IntegrationsStatusCard({ className }: { className?: string }) {
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             href="/demo"
-            className="inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted"
+            className="inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
           >
             Open Playground
           </Link>
@@ -94,13 +96,15 @@ export function IntegrationsStatusCard({ className }: { className?: string }) {
         </div>
         <StatusRow
           label="Turnstile on Worker"
-          ok={guestHardening?.turnstile.configured ?? false}
+          ok={guestLoaded && (guestHardening?.turnstile.configured ?? false)}
           detail={
-            guestHardening?.turnstile.configured
-              ? guestHardening.turnstile.required
-                ? "Required"
-                : "Configured"
-              : "Not configured"
+            !guestLoaded
+              ? "Loading..."
+              : guestHardening?.turnstile.configured
+                ? guestHardening.turnstile.required
+                  ? "Required"
+                  : "Configured"
+                : "Not configured"
           }
         />
         <StatusRow
@@ -110,8 +114,8 @@ export function IntegrationsStatusCard({ className }: { className?: string }) {
         />
         <StatusRow
           label="Public guest enabled"
-          ok={guestHardening?.publicGuestEnabled ?? false}
-          detail={guestHardening?.publicGuestEnabled ? "Yes" : "Unknown / disabled"}
+          ok={guestLoaded && (guestHardening?.publicGuestEnabled ?? false)}
+          detail={!guestLoaded ? "Loading..." : guestHardening?.publicGuestEnabled ? "Yes" : "No"}
         />
         <p className="mt-3 text-xs text-muted-foreground">
           Live config from <code className="text-[10px]">GET /public/guest-hardening</code>. Set{" "}
@@ -120,7 +124,7 @@ export function IntegrationsStatusCard({ className }: { className?: string }) {
         </p>
         <Link
           href="/embed"
-          className="mt-3 inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted"
+          className="mt-3 inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
         >
           Embed widget settings
         </Link>
@@ -141,13 +145,13 @@ export function IntegrationsStatusCard({ className }: { className?: string }) {
         <div className="mt-3 flex flex-wrap gap-2">
           <Link
             href="/notifications"
-            className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+            className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary/90 [@media(pointer:coarse)]:min-h-11"
           >
             SMS preferences
           </Link>
           <Link
             href="/guides/offline-notify-in-app-plus-sms"
-            className="inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted"
+            className="inline-flex h-8 items-center rounded-md border border-input bg-background px-3 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
           >
             Integration guide
           </Link>

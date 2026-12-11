@@ -107,30 +107,44 @@ export function UserWatchlistCard({ jwt, userId }: UserWatchlistCardProps) {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              value={roomTarget}
-              onChange={(e) => setRoomTarget(e.target.value)}
-              placeholder="Follow room id"
-              className="max-w-xs"
-            />
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label htmlFor="watchlist-room-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+                Follow room ID
+              </label>
+              <Input
+                id="watchlist-room-id"
+                value={roomTarget}
+                onChange={(e) => setRoomTarget(e.target.value)}
+                placeholder="Follow room id"
+                className="max-w-xs"
+              />
+            </div>
             <Button
               type="button"
               variant="outline"
+              className="[@media(pointer:coarse)]:min-h-11"
               disabled={busy || !client}
               onClick={() => void addTarget("room", roomTarget)}
             >
               Follow room
             </Button>
-            <Input
-              value={userTarget}
-              onChange={(e) => setUserTarget(e.target.value)}
-              placeholder="Follow user id"
-              className="max-w-xs"
-            />
+            <div>
+              <label htmlFor="watchlist-user-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+                Follow user ID
+              </label>
+              <Input
+                id="watchlist-user-id"
+                value={userTarget}
+                onChange={(e) => setUserTarget(e.target.value)}
+                placeholder="Follow user id"
+                className="max-w-xs"
+              />
+            </div>
             <Button
               type="button"
               variant="outline"
+              className="[@media(pointer:coarse)]:min-h-11"
               disabled={busy || !client}
               onClick={() => void addTarget("user", userTarget)}
             >
@@ -139,6 +153,7 @@ export function UserWatchlistCard({ jwt, userId }: UserWatchlistCardProps) {
             <Button
               type="button"
               variant="outline"
+              className="[@media(pointer:coarse)]:min-h-11"
               disabled={busy || !client}
               onClick={() => void terminateConnections()}
             >
@@ -157,7 +172,8 @@ export function UserWatchlistCard({ jwt, userId }: UserWatchlistCardProps) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-6 px-2 text-xs"
+                    className="h-6 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
+                    aria-label={`Remove ${t.type} ${t.targetId} from watchlist`}
                     disabled={busy}
                     onClick={() => void removeTarget(t.type, t.targetId)}
                   >

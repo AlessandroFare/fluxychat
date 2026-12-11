@@ -14,12 +14,6 @@ import {
   Section,
   Textarea,
 } from "../components/ui";
-import {
-  consoleDarkCardClass,
-  consoleDarkCardMutedClass,
-  consoleDarkCodeClass,
-} from "@/lib/console-dark-surface";
-
 import { formatDateTime } from "@/lib/format-datetime";
 import { messageFromUnknown } from "@/lib/error-message";
 import { readJwtSub } from "@/lib/jwt-claims";
@@ -116,14 +110,17 @@ export default function AdminPage() {
   const [announcement, setAnnouncement] = useState("");
   const [reports, setReports] = useState<Report[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [reportsLoaded, setReportsLoaded] = useState(false);
   const [dsaNotices, setDsaNotices] = useState<DsaNotice[]>([]);
   const [loadingDsa, setLoadingDsa] = useState(false);
+  const [dsaLoaded, setDsaLoaded] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvents, setWebhookEvents] = useState(
     "message.created,report.created,moderation.auto_flag,room.occupied,room.vacated,client_event,cache_miss,user.event,member_joined,member_left,subscription_count"
   );
   const [webhookSecret, setWebhookSecret] = useState("");
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [auditLoaded, setAuditLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [webhookRows, setWebhookRows] = useState<WebhookRow[]>([]);
   const [webhookListLoading, setWebhookListLoading] = useState(false);
@@ -220,6 +217,7 @@ export default function AdminPage() {
       ]);
     } finally {
       setLoadingReports(false);
+      setReportsLoaded(true);
     }
   };
 
@@ -239,6 +237,7 @@ export default function AdminPage() {
       setLog((logs) => [messageFromUnknown(err, "Failed to load DSA notices"), ...logs]);
     } finally {
       setLoadingDsa(false);
+      setDsaLoaded(true);
     }
   };
 
@@ -259,11 +258,13 @@ export default function AdminPage() {
       );
       setAuditEvents(json.events || []);
       setNotice(`Loaded ${json.events?.length || 0} audit events.`);
+      setAuditLoaded(true);
     } catch (err: unknown) {
       setLog((logs) => [
         messageFromUnknown(err, "Failed to load audit events"),
         ...logs,
       ]);
+      setAuditLoaded(true);
     }
   };
 
@@ -303,28 +304,27 @@ export default function AdminPage() {
           <>
             Mute, ban, reports, announcements, and webhooks. For the flagged-message review queue
             use <Link href="/moderation" className="underline underline-offset-2">Moderation</Link>. Project:{" "}
-            <code>{activeProject?.name || "none selected"}</code>
+            <code>{activeProject?.name || "Not configured"}</code>
           </>
         }
       />
       {notice ? <Banner variant="success">{notice}</Banner> : null}
 
       <Section title="User actions">
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
-          <RoomPicker token={sessionToken} value={roomId} onChange={setRoomId} placeholder="Room ID" />
-          <Input
-            value={userId}
-            onChange={(e) => setUserId(e.target.value)}
-            placeholder="User ID"
-            aria-label="User ID"
-          />
+        <div className="mb-3 flex flex-col gap-2">
+          <RoomPicker token={sessionToken} value={roomId} onChange={setRoomId} placeholder="Room ID" label="Room" />
+          <div>
+            <label htmlFor="admin-user-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+              User ID
+            </label>
+            <Input
+              id="admin-user-id"
+              value={userId}
+              onChange={(e) => setUserId(e.target.value)}
+              placeholder="User ID"
+              aria-label="User ID"
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             Check the room and user ID in the confirmation before acting.
           </p>
@@ -334,7 +334,7 @@ export default function AdminPage() {
               aria-label="Mute duration"
               value={duration}
               onChange={(e) => setDuration(Number(e.target.value))}
-              className="ml-2 h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+              className="ml-2 h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground [@media(pointer:coarse)]:min-h-11"
             >
               {MUTE_DURATION_PRESETS.map((preset) => (
                 <option key={preset.seconds} value={preset.seconds}>
@@ -347,16 +347,16 @@ export default function AdminPage() {
         <div className="flex flex-col gap-4">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Mute</p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button onClick={() => requestAction("mute")}>Mute</Button>
-              <Button variant="outline" onClick={() => requestAction("unmute")}>Unmute</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => requestAction("mute")}>Mute</Button>
+              <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => requestAction("unmute")}>Unmute</Button>
             </div>
           </div>
           <div className="border-t border-border pt-4">
-            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-red-700">Ban</p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button variant="destructive" onClick={() => requestAction("ban")}>Ban</Button>
-              <Button variant="outline" onClick={() => requestAction("unban")}>Unban</Button>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-destructive">Ban</p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="destructive" className="[@media(pointer:coarse)]:min-h-11" onClick={() => requestAction("ban")}>Ban</Button>
+              <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => requestAction("unban")}>Unban</Button>
             </div>
           </div>
         </div>
@@ -365,41 +365,41 @@ export default function AdminPage() {
       <Section
         title="Reports queue"
         actions={
-          <Button onClick={loadReports} disabled={loadingReports}>
+          <Button className="[@media(pointer:coarse)]:min-h-11" onClick={loadReports} disabled={loadingReports}>
             {loadingReports ? "Loading…" : "Refresh"}
           </Button>
         }
       >
         {reports.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No reports yet. When users report messages via the API, they will
-            appear here.
+            {reportsLoaded
+              ? "No reports yet. When users report messages via the API, they will appear here."
+              : "Reports not loaded yet. Use Refresh to load them."}
           </p>
         ) : (
-          <div
-            className="flex flex-col gap-2 text-sm"
-          >
+          <div className="flex flex-col gap-2 text-sm">
             {reports.map((r) => (
-              <div key={r.id} className={`flex flex-col gap-1 ${consoleDarkCardClass}`}>
-                <div className={`flex items-center justify-between ${consoleDarkCardMutedClass}`}>
+              <div key={r.id} className="flex flex-col gap-1 rounded-sm border border-border bg-card p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span>
-                    Room: <code className={consoleDarkCodeClass}>{r.room_id}</code> · User:{" "}
-                    <code className={consoleDarkCodeClass}>{r.user_id}</code>
-                    {typeof r.target_message_id === "number"
-                      ? ` · msg #${r.target_message_id}`
-                      : ""}
+                    Room: <code className="font-mono text-foreground">{r.room_id}</code> · User:{" "}
+                    <code className="font-mono text-foreground">{r.user_id}</code>
+                    {typeof r.target_message_id === "number" ? (
+                      <span className="tabular-nums"> · msg #{r.target_message_id}</span>
+                    ) : (
+                      ""
+                    )}
                   </span>
-                  <span>
-                    {formatDateTime(r.created_at)}
-                  </span>
+                  <time dateTime={r.created_at}>{formatDateTime(r.created_at)}</time>
                 </div>
                 {r.reason && (
-                  <div className="text-sm text-[#e5e7eb]">
+                  <div className="text-sm text-foreground break-words">
                     Reason: {r.reason}
                   </div>
                 )}
                 <div className="mt-1 flex gap-2">
                   <Button
+                    className="[@media(pointer:coarse)]:min-h-11"
                     onClick={() => {
                       requestAction("mute", { roomId: r.room_id, userId: r.user_id });
                     }}
@@ -408,6 +408,7 @@ export default function AdminPage() {
                   </Button>
                   <Button
                     variant="destructive"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     onClick={() => {
                       requestAction("ban", { roomId: r.room_id, userId: r.user_id });
                     }}
@@ -424,7 +425,7 @@ export default function AdminPage() {
       <Section
         title="DSA notices"
         actions={
-          <Button onClick={() => void loadDsaNotices()} disabled={loadingDsa}>
+          <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadDsaNotices()} disabled={loadingDsa}>
             {loadingDsa ? "Loading..." : "Refresh"}
           </Button>
         }
@@ -434,20 +435,22 @@ export default function AdminPage() {
           already revoked. This is not legal advice.
         </p>
         {dsaNotices.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No DSA notices loaded.</p>
+          <p className="text-sm text-muted-foreground">
+            {dsaLoaded ? "No DSA notices loaded." : "DSA notices not loaded yet. Use Refresh to load them."}
+          </p>
         ) : (
           <div className="flex flex-col gap-2 text-sm">
             {dsaNotices.map((n) => (
-              <div key={n.id} className={consoleDarkCardClass}>
-                <div className={`flex items-center justify-between ${consoleDarkCardMutedClass}`}>
-                  <code className={consoleDarkCodeClass}>{n.status}</code>
-                  <span>{formatDateTime(n.created_at)}</span>
+              <div key={n.id} className="rounded-sm border border-border bg-card p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <code className="font-mono text-foreground">{n.status}</code>
+                  <time dateTime={n.created_at}>{formatDateTime(n.created_at)}</time>
                 </div>
-                <p className="mt-1 break-all text-[#e5e7eb]">{n.content_url}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{n.explanation.slice(0, 280)}</p>
+                <p className="mt-1 break-all text-foreground">{n.content_url}</p>
+                <p className="mt-1 text-xs text-muted-foreground break-words">{n.explanation}</p>
                 {n.status === "open" ? (
                   <Button
-                    className="mt-2"
+                    className="mt-2 [@media(pointer:coarse)]:min-h-11"
                     onClick={() => {
                       void (async () => {
                         try {
@@ -483,24 +486,27 @@ export default function AdminPage() {
 
       <Section
         title="Audit events"
-        actions={<Button onClick={loadAuditEvents}>Refresh</Button>}
+        actions={<Button className="[@media(pointer:coarse)]:min-h-11" onClick={loadAuditEvents}>Refresh</Button>}
       >
         {auditEvents.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No audit events loaded yet.
+            {auditLoaded ? "No audit events loaded yet." : "Audit events not loaded yet. Use Refresh to load them."}
           </p>
         ) : (
           <div className="flex flex-col gap-2">
             {auditEvents.map((event) => (
-              <div key={event.id} className={consoleDarkCardClass}>
+              <div key={event.id} className="rounded-sm border border-border bg-card p-3 text-sm">
                 <div>
-                  <strong className="text-slate-100">{event.action}</strong> by{" "}
-                  <code className={consoleDarkCodeClass}>{event.actor_user_id}</code>
+                  <strong className="text-foreground">{event.action}</strong> by{" "}
+                  <code className="font-mono text-foreground">{event.actor_user_id}</code>
                 </div>
-                <div className={`mt-1 ${consoleDarkCardMutedClass}`}>
-                  {event.target_type || "target"}:{" "}
-                  <code className={consoleDarkCodeClass}>{event.target_id || "-"}</code> ·{" "}
-                  {formatDateTime(event.created_at)}
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                  <span>
+                    {event.target_type || "target"}:{" "}
+                    <code className="font-mono text-foreground">{event.target_id || "Not recorded"}</code>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <time dateTime={event.created_at}>{formatDateTime(event.created_at)}</time>
                 </div>
               </div>
             ))}
@@ -523,31 +529,43 @@ export default function AdminPage() {
           (with <code>tid</code> = project id) to associate the webhook with a
           project.
         </p>
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-            marginBottom: 12,
-          }}
-        >
-          <Input
-            value={webhookUrl}
-            onChange={(e) => setWebhookUrl(e.target.value)}
-            placeholder="Webhook URL (https://...)"
-          />
-          <Input
-            value={webhookEvents}
-            onChange={(e) => setWebhookEvents(e.target.value)}
-            placeholder="Event types (comma-separated, e.g. message.created,report.created)"
-          />
-          <Input
-            value={webhookSecret}
-            onChange={(e) => setWebhookSecret(e.target.value)}
-            placeholder="Optional signing secret (used for X-Fluxy-Signature)"
-          />
+        <div className="mb-3 flex flex-col gap-2">
+          <div>
+            <label htmlFor="admin-webhook-url" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Webhook URL
+            </label>
+            <Input
+              id="admin-webhook-url"
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder="Webhook URL (https://...)"
+            />
+          </div>
+          <div>
+            <label htmlFor="admin-webhook-events" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Event types (comma-separated)
+            </label>
+            <Input
+              id="admin-webhook-events"
+              value={webhookEvents}
+              onChange={(e) => setWebhookEvents(e.target.value)}
+              placeholder="Event types (comma-separated, e.g. message.created,report.created)"
+            />
+          </div>
+          <div>
+            <label htmlFor="admin-webhook-secret" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Signing secret (optional)
+            </label>
+            <Input
+              id="admin-webhook-secret"
+              value={webhookSecret}
+              onChange={(e) => setWebhookSecret(e.target.value)}
+              placeholder="Optional signing secret (used for X-Fluxy-Signature)"
+            />
+          </div>
         </div>
         <Button
+          className="[@media(pointer:coarse)]:min-h-11"
           onClick={async () => {
             if (!webhookUrl || !webhookEvents || !adminJwt.trim()) {
               setLog((logs) => [
@@ -591,14 +609,16 @@ export default function AdminPage() {
         >
           Register webhook
         </Button>
-        <div style={{ marginTop: 16 }}>
+        <div className="mt-4">
           <div className="mb-2 flex items-center gap-2">
             <strong className="text-sm">Registered webhooks</strong>
-            <Button onClick={() => void loadWebhooks()} disabled={webhookListLoading}>
+            <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadWebhooks()} disabled={webhookListLoading}>
               {webhookListLoading ? "Loading…" : "Refresh"}
             </Button>
           </div>
-          {webhookRows.length === 0 ? (
+          {webhookListLoading && webhookRows.length === 0 ? (
+            <p role="status" className="text-sm text-muted-foreground">Loading webhooks...</p>
+          ) : webhookRows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No webhooks yet.</p>
           ) : (
             <div className="flex flex-col gap-3">
@@ -628,14 +648,24 @@ export default function AdminPage() {
       <UserWatchlistCard jwt={adminJwt.trim()} userId={watchlistUserId} />
 
       <Section title="Announcements">
+        <label htmlFor="admin-announcement" className="mb-1 block text-xs font-medium text-muted-foreground">
+          Announcement message
+        </label>
         <Textarea
+          id="admin-announcement"
+          className="mb-2"
           value={announcement}
           onChange={(e) => setAnnouncement(e.target.value)}
           rows={4}
           placeholder="Share release notes or admin updates with the room."
-          style={{ marginBottom: 8 }}
+          aria-describedby={!roomId || !announcement.trim() ? "admin-announcement-hint" : undefined}
         />
-        <Button onClick={sendAnnouncement}>Send announcement</Button>
+        <Button className="[@media(pointer:coarse)]:min-h-11" onClick={sendAnnouncement}>Send announcement</Button>
+        {!roomId || !announcement.trim() ? (
+          <p id="admin-announcement-hint" className="mt-2 text-xs text-muted-foreground">
+            Choose a room above and write a message to send an announcement.
+          </p>
+        ) : null}
       </Section>
 
       <Section title="AI system bot">
@@ -645,6 +675,7 @@ export default function AdminPage() {
           configured on the Worker.
         </p>
         <Button
+          className="[@media(pointer:coarse)]:min-h-11"
           onClick={async () => {
             try {
               await fetchWorkerJson(`${WORKER_URL}/automation/trigger`, {
@@ -674,11 +705,12 @@ export default function AdminPage() {
       </Section>
 
       <section
-        className={`${consoleDarkCardClass} p-4`}
+        className="rounded-sm border border-border bg-card p-4"
       >
         <h2 className="mb-3 text-lg font-semibold">Activity log</h2>
         <div
-          className="flex flex-col gap-1.5 text-sm text-[#e5e7eb]"
+          role="log"
+          className="flex flex-col gap-1.5 text-sm text-foreground"
         >
           {log.length === 0 && (
             <p className="text-muted-foreground">No actions yet.</p>
@@ -790,30 +822,39 @@ function WebhookRowCard({
   };
 
   return (
-    <div className={`${consoleDarkCardClass} p-3 text-sm`}>
-      <div className="mb-2">
-        <code className="text-blue-300">{row.id}</code>
-        <span className="ml-2 text-[#6b7280]">{formatDateTime(row.created_at)}</span>
+    <div className="rounded-sm border border-border bg-card p-3 text-sm">
+      <div className="mb-2 flex flex-wrap items-center gap-x-2">
+        <code className="font-mono text-foreground">{row.id}</code>
+        <time dateTime={row.created_at} className="text-xs text-muted-foreground">
+          {formatDateTime(row.created_at)}
+        </time>
       </div>
-      <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="URL" />
+      <Input
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+        placeholder="URL"
+        aria-label={`Webhook URL for ${row.id}`}
+      />
       <Input
         value={events}
         onChange={(e) => setEvents(e.target.value)}
         placeholder="event types, comma-separated"
-        style={{ marginTop: 8 }}
+        className="mt-2"
+        aria-label={`Event types for webhook ${row.id}`}
       />
       <Input
         value={secret}
         onChange={(e) => setSecret(e.target.value)}
         placeholder="New secret (optional; leave empty to keep)"
-        style={{ marginTop: 8 }}
+        className="mt-2"
+        aria-label={`New secret for webhook ${row.id} (leave empty to keep the current secret)`}
       />
-      {patchError ? <p className="mt-2 text-sm text-red-400">{patchError}</p> : null}
+      {patchError ? <p role="alert" className="mt-2 text-sm text-destructive">{patchError}</p> : null}
       <div className="mt-2.5 flex gap-2">
-        <Button variant="primary" onClick={() => void patch()} disabled={saving || !adminJwt}>
+        <Button variant="primary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void patch()} disabled={saving || !adminJwt}>
           {saving ? "Saving…" : "Save changes"}
         </Button>
-        <Button onClick={() => setDeleteOpen(true)} disabled={!adminJwt}>
+        <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => setDeleteOpen(true)} disabled={!adminJwt}>
           Delete
         </Button>
       </div>

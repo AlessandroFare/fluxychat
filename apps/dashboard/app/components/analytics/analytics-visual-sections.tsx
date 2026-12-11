@@ -143,7 +143,7 @@ export function AnalyticsVisualSections({
     <label className="flex items-center gap-2 text-xs text-muted-foreground">
       <span className="whitespace-nowrap">Display currency</span>
       <select
-        className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground"
+        className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground [@media(pointer:coarse)]:min-h-11"
         value={currency}
         onChange={(e) => onCurrencyChange(e.target.value as AnalyticsCurrency)}
         aria-label="Display currency"
@@ -202,7 +202,7 @@ export function AnalyticsVisualSections({
             />
 
             {costs.plan && costs.usage ? (
-              <div className="rounded-xl border border-border bg-muted/20 p-5">
+              <div className="rounded-sm border border-border bg-muted/20 p-5">
                 <p className="mb-4 text-sm text-muted-foreground">
                   Plan <code className="font-mono text-xs">{costs.plan.planName}</code> - {costs.usage.monthKey}
                 </p>
@@ -227,7 +227,7 @@ export function AnalyticsVisualSections({
             ) : null}
 
             {costs.pricing?.guardrails?.length ? (
-              <ul className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
+              <ul className="space-y-2 rounded-sm border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-900 dark:text-amber-200">
                 {costs.pricing.guardrails.map((g) => (
                   <li key={g.code}>
                     <span className="font-semibold">[{g.level}]</span> {g.message}
@@ -239,7 +239,7 @@ export function AnalyticsVisualSections({
             <p className="text-xs text-muted-foreground">{costs.note}</p>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Loading cost data...</p>
+          <p className="text-sm text-muted-foreground">Cost data not loaded yet. Refresh analytics above.</p>
         )}
       </Section>
 
@@ -272,7 +272,7 @@ export function AnalyticsVisualSections({
               accent={(alerts?.openAlerts ?? 0) > 0 ? "danger" : "success"}
             />
             {alerts?.alerts?.length ? (
-              <ul className="divide-y divide-border rounded-xl bg-card shadow-[var(--shadow-2)]">
+              <ul className="divide-y divide-border rounded-sm border border-border bg-card">
                 {alerts.alerts.slice(0, 5).map((alert) => (
                   <li key={alert.id} className="px-4 py-3 text-sm">
                     <span className="font-medium text-foreground">[{alert.severity}]</span>{" "}
@@ -285,7 +285,7 @@ export function AnalyticsVisualSections({
             )}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Loading SLO data...</p>
+          <p className="text-sm text-muted-foreground">SLO data not loaded yet. Refresh analytics above.</p>
         )}
       </Section>
 
@@ -295,7 +295,7 @@ export function AnalyticsVisualSections({
         actions={perfExportAction}
       >
         {perfLoading && !perfChecks ? (
-          <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
+          <div role="status" className="flex items-center gap-3 rounded-sm border border-border bg-muted/20 p-4 text-sm text-muted-foreground">
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-muted-foreground" aria-hidden />
             Running benchmark (200 DB iterations)... this can take a few seconds.
           </div>
@@ -312,8 +312,8 @@ export function AnalyticsVisualSections({
                   key={c.label}
                   className={
                     c.ok
-                      ? "rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-900 dark:text-emerald-200"
-                      : "rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-900 dark:text-red-200"
+                      ? "rounded-sm border border-[var(--accent-text)]/40 bg-success/10 p-4 text-sm text-foreground"
+                      : "rounded-sm border border-destructive/40 bg-destructive/10 p-4 text-sm text-foreground"
                   }
                 >
                   <p className="font-semibold">{c.label}</p>
@@ -361,7 +361,7 @@ export function AnalyticsVisualSections({
             />
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Loading launch KPI data...</p>
+          <p className="text-sm text-muted-foreground">Launch KPI data not loaded yet. Refresh analytics above.</p>
         )}
       </Section>
     </>

@@ -5,6 +5,7 @@ import { Panel, Button, Banner, Input } from "./ui";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { fetchWorkerJson } from "@/lib/worker-fetch";
 import { messageFromUnknown } from "@/lib/error-message";
+import { formatDateTime } from "@/lib/format-datetime";
 
 const WORKER_URL = getPublicWorkerUrl();
 
@@ -81,41 +82,61 @@ export function SentContactsCard({ adminJwt }: { adminJwt: string }) {
     <Panel className="p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-foreground">Sent.dm contacts (opt-out mirror)</h3>
-        <Button type="button" variant="outline" size="sm" disabled={loading} onClick={() => void load()}>
+        <Button type="button" variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={loading} onClick={() => void load()}>
           Refresh
         </Button>
       </div>
       {error ? <Banner variant="error">{error}</Banner> : null}
-      <div className="mb-3 flex flex-wrap gap-2">
-        <Input
-          className="max-w-[180px]"
-          value={e164}
-          onChange={(e) => setE164(e.target.value)}
-          placeholder="+14155551234"
-        />
-        <Input
-          className="max-w-[140px]"
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-          placeholder="user id (optional)"
-        />
-        <Button type="button" size="sm" onClick={() => void syncContact()}>
+      <div className="mb-3 flex flex-wrap items-end gap-2">
+        <div>
+          <label htmlFor="sent-contact-e164" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Phone number (E.164)
+          </label>
+          <Input
+            id="sent-contact-e164"
+            className="max-w-[180px]"
+            value={e164}
+            onChange={(e) => setE164(e.target.value)}
+            placeholder="+14155551234"
+          />
+        </div>
+        <div>
+          <label htmlFor="sent-contact-user-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+            User ID (optional)
+          </label>
+          <Input
+            id="sent-contact-user-id"
+            className="max-w-[140px]"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="user id (optional)"
+          />
+        </div>
+        <Button type="button" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void syncContact()}>
           Sync from Sent
         </Button>
       </div>
-      {syncMsg ? <p className="mb-2 text-xs text-muted-foreground">{syncMsg}</p> : null}
-      {!rows.length && !loading ? (
+      {syncMsg ? <p role="status" className="mb-2 text-xs text-muted-foreground">{syncMsg}</p> : null}
+      {loading ? (
+        <p role="status" className="text-xs text-muted-foreground">Loading contacts...</p>
+      ) : !rows.length && !error ? (
         <p className="text-xs text-muted-foreground">No mirrored contacts yet.</p>
-      ) : (
+      ) : rows.length ? (
         <ul className="max-h-40 space-y-2 overflow-y-auto text-xs">
           {rows.map((row) => (
-            <li key={row.id} className="rounded border border-border/60 p-2 font-mono">
+            <li key={row.id} className="rounded-sm border border-border p-2 font-mono">
               {row.e164} · {row.opt_out ? "opt-out" : "ok"}
               {row.user_id ? ` · ${row.user_id}` : null}
+              {row.synced_at ? (
+                <>
+                  {" · "}
+                  <time dateTime={row.synced_at}>{formatDateTime(row.synced_at)}</time>
+                </>
+              ) : null}
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
     </Panel>
   );
 }

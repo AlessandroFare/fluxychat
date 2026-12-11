@@ -41,7 +41,7 @@ import {
 } from "@/lib/cross-channel-client";
 
 export default function CustomersPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [loading, setLoading] = useState(true);
@@ -254,32 +254,46 @@ export default function CustomersPage() {
       />
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token && (
+      {hasHydrated && !token && (
         <Panel className="p-4 text-sm text-muted-foreground">
           Admin JWT required. Copy one from <Link href="/projects" className="text-primary underline">Projects</Link>.
         </Panel>
       )}
 
-      {loading ? (
+      {loading || !hasHydrated ? (
         <div className="space-y-3" aria-busy="true">
           <SkeletonCard />
           <SkeletonCard />
         </div>
       ) : (
         <div className="space-y-8">
+          {error && !stats && customers.length === 0 ? (
+            <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+              <p className="text-sm font-medium text-foreground">Could not load customer data</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2 [@media(pointer:coarse)]:min-h-11"
+                onClick={() => void loadAll()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : null}
           {stats && (
             <div className="grid gap-3 sm:grid-cols-3">
               <Panel className="p-4">
                 <p className="text-xs text-muted-foreground">Total customers</p>
-                <p className="text-2xl font-semibold">{stats.totalCustomers ?? 0}</p>
+                <p className="text-2xl font-semibold tabular-nums">{stats.totalCustomers ?? 0}</p>
               </Panel>
               <Panel className="p-4">
                 <p className="text-xs text-muted-foreground">Recent events (30d)</p>
-                <p className="text-2xl font-semibold">{stats.recentEvents ?? 0}</p>
+                <p className="text-2xl font-semibold tabular-nums">{stats.recentEvents ?? 0}</p>
               </Panel>
               <Panel className="p-4">
                 <p className="text-xs text-muted-foreground">Broadcast campaigns</p>
-                <p className="text-2xl font-semibold">{campaigns.length}</p>
+                <p className="text-2xl font-semibold tabular-nums">{campaigns.length}</p>
               </Panel>
             </div>
           )}
@@ -287,10 +301,25 @@ export default function CustomersPage() {
           <Section title="Customer profiles">
             <div className="grid gap-4 lg:grid-cols-2">
               <Panel className="p-4 space-y-2">
-                <Input id="customer-external-id" placeholder="External ID" value={extId} onChange={(e) => setExtId(e.target.value)} />
-                <Input placeholder="Name" value={custName} onChange={(e) => setCustName(e.target.value)} />
-                <Input placeholder="Email" value={custEmail} onChange={(e) => setCustEmail(e.target.value)} />
-                <Button size="sm" disabled={!token || busy === "customer"} onClick={() => void handleUpsertCustomer()}>
+                <div>
+                  <label htmlFor="customer-external-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    External ID
+                  </label>
+                  <Input id="customer-external-id" placeholder="External ID" value={extId} onChange={(e) => setExtId(e.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="customer-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Name
+                  </label>
+                  <Input id="customer-name" placeholder="Name" value={custName} onChange={(e) => setCustName(e.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="customer-email" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Email
+                  </label>
+                  <Input id="customer-email" placeholder="Email" value={custEmail} onChange={(e) => setCustEmail(e.target.value)} />
+                </div>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "customer"} onClick={() => void handleUpsertCustomer()}>
                   {busy === "customer" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                   Upsert customer
                 </Button>
@@ -312,11 +341,12 @@ export default function CustomersPage() {
                     <button
                       key={c.id}
                       type="button"
+                      aria-current={selectedCustomerId === c.id || undefined}
                       onClick={() => void handleLoadJourney(c.id)}
-                      className={`flex w-full justify-between border-b border-border pb-2 text-left text-sm last:border-0 ${selectedCustomerId === c.id ? "text-primary" : ""}`}
+                      className={`flex w-full justify-between border-b border-border py-2 text-left text-sm last:border-0 [@media(pointer:coarse)]:min-h-11 ${selectedCustomerId === c.id ? "font-semibold text-foreground" : ""}`}
                     >
                       <span>{c.name || c.externalId}</span>
-                      <span className="text-xs text-muted-foreground">{c.email} · {c.lifecycleStage}</span>
+                      <span className="text-xs text-muted-foreground">{c.email ? `${c.email} · ` : ""}{c.lifecycleStage}</span>
                     </button>
                   ))
                 )}
@@ -326,23 +356,28 @@ export default function CustomersPage() {
 
           <Section title="Segments">
             <Panel className="p-4 space-y-3">
-              <div className="flex gap-2 max-w-md">
-                <Input placeholder="Segment name" value={segName} onChange={(e) => setSegName(e.target.value)} />
-                <Button size="sm" disabled={!token || busy === "segment"} onClick={() => void handleCreateSegment()}>
+              <div className="flex max-w-md items-end gap-2">
+                <div className="flex-1">
+                  <label htmlFor="segment-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Segment name
+                  </label>
+                  <Input id="segment-name" placeholder="Segment name" value={segName} onChange={(e) => setSegName(e.target.value)} />
+                </div>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "segment"} onClick={() => void handleCreateSegment()}>
                   <Users className="h-3 w-3 mr-1" /> Create
                 </Button>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 text-sm">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1">CDP segments ({cdpSegments.length})</p>
+                  <p className="mb-1 text-xs font-medium text-muted-foreground tabular-nums">CDP segments ({cdpSegments.length})</p>
                   {cdpSegments.map((s) => (
-                    <p key={s.id}>{s.name} <Badge variant="outline" className="text-[9px]">{s.customerCount} members</Badge></p>
+                    <p key={s.id}>{s.name} <Badge variant="outline" className="tabular-nums">{s.customerCount} members</Badge></p>
                   ))}
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1">Broadcast segments ({broadcastSegments.length})</p>
+                  <p className="mb-1 text-xs font-medium text-muted-foreground tabular-nums">Broadcast segments ({broadcastSegments.length})</p>
                   {broadcastSegments.map((s) => (
-                    <p key={s.id}>{s.name} <Badge variant="outline" className="text-[9px]">{s.segmentType}</Badge></p>
+                    <p key={s.id}>{s.name} <Badge variant="outline">{s.segmentType}</Badge></p>
                   ))}
                 </div>
               </div>
@@ -351,24 +386,39 @@ export default function CustomersPage() {
 
           <Section title="Broadcast campaigns">
             <Panel className="p-4 space-y-3">
-              <Input placeholder="Campaign name" value={campName} onChange={(e) => setCampName(e.target.value)} />
-              <Textarea rows={2} placeholder="Message template" value={campMessage} onChange={(e) => setCampMessage(e.target.value)} />
-              <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm w-full max-w-xs" value={campSegmentId} onChange={(e) => setCampSegmentId(e.target.value)}>
-                <option value="">All users (no segment)</option>
-                {broadcastSegments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
-              <Button size="sm" disabled={!token || busy === "campaign"} onClick={() => void handleCreateCampaign()}>
+              <div>
+                <label htmlFor="campaign-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Campaign name
+                </label>
+                <Input id="campaign-name" placeholder="Campaign name" value={campName} onChange={(e) => setCampName(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="campaign-message" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Message template
+                </label>
+                <Textarea id="campaign-message" rows={2} placeholder="Message template" value={campMessage} onChange={(e) => setCampMessage(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="campaign-segment" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Segment
+                </label>
+                <select id="campaign-segment" className="w-full max-w-xs rounded-md border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={campSegmentId} onChange={(e) => setCampSegmentId(e.target.value)}>
+                  <option value="">All users (no segment)</option>
+                  {broadcastSegments.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                </select>
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "campaign"} onClick={() => void handleCreateCampaign()}>
                 <Megaphone className="h-3 w-3 mr-1" /> Create campaign
               </Button>
               {campaigns.length > 0 && (
                 <div className="border-t border-border pt-3 space-y-2">
                   {campaigns.map((c) => (
                     <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span>{c.name} · <Badge variant="secondary" className="text-[9px]">{c.status}</Badge></span>
+                      <span>{c.name} · <Badge variant="secondary">{c.status}</Badge></span>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                        <span>{formatDateTime(c.createdAt)}</span>
+                        <time dateTime={c.createdAt}>{formatDateTime(c.createdAt)}</time>
                         {c.status === "draft" && (
-                          <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleSendCampaign(c.id)}>
+                          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Send campaign ${c.name}`} disabled={!!busy} onClick={() => void handleSendCampaign(c.id)}>
                             <Send className="h-3 w-3" />
                           </Button>
                         )}
@@ -385,40 +435,60 @@ export default function CustomersPage() {
               <p className="text-xs text-muted-foreground">
                 Selected customer: {selectedCustomerId || "click a profile above"}
               </p>
-              <div className="grid gap-2 sm:grid-cols-3 max-w-2xl">
-                <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={bindChannel} onChange={(e) => setBindChannel(e.target.value)}>
-                  {["web", "mobile", "whatsapp", "sms", "voice", "email", "slack", "discord"].map((ch) => (
-                    <option key={ch} value={ch}>{ch}</option>
-                  ))}
-                </select>
-                <Input placeholder="Channel user ID" value={bindUserId} onChange={(e) => setBindUserId(e.target.value)} />
-                <Button size="sm" disabled={!token || !selectedCustomerId || busy === "bind"} onClick={() => void handleBindIdentity()}>
+              {!selectedCustomerId ? (
+                <p id="customer-select-hint" className="text-xs text-muted-foreground">
+                  Select a customer profile above to bind, merge, or record a touchpoint.
+                </p>
+              ) : null}
+              <div className="grid max-w-2xl items-end gap-2 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="bind-channel" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Channel
+                  </label>
+                  <select id="bind-channel" className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={bindChannel} onChange={(e) => setBindChannel(e.target.value)}>
+                    {["web", "mobile", "whatsapp", "sms", "voice", "email", "slack", "discord"].map((ch) => (
+                      <option key={ch} value={ch}>{ch}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="bind-user-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Channel user ID
+                  </label>
+                  <Input id="bind-user-id" placeholder="Channel user ID" value={bindUserId} onChange={(e) => setBindUserId(e.target.value)} />
+                </div>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={selectedCustomerId ? undefined : "customer-select-hint"} disabled={!token || !selectedCustomerId || busy === "bind"} onClick={() => void handleBindIdentity()}>
                   Bind identity
                 </Button>
               </div>
-              <div className="flex gap-2 max-w-xl">
-                <Input placeholder="Secondary customer ID to merge" value={mergeSecondaryId} onChange={(e) => setMergeSecondaryId(e.target.value)} />
-                <Button size="sm" variant="outline" disabled={!token || !selectedCustomerId || busy === "merge"} onClick={() => void handleMergeProfiles()}>
+              <div className="flex max-w-xl items-end gap-2">
+                <div className="flex-1">
+                  <label htmlFor="merge-secondary-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Secondary customer ID to merge
+                  </label>
+                  <Input id="merge-secondary-id" placeholder="Secondary customer ID to merge" value={mergeSecondaryId} onChange={(e) => setMergeSecondaryId(e.target.value)} />
+                </div>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={selectedCustomerId ? undefined : "customer-select-hint"} disabled={!token || !selectedCustomerId || busy === "merge"} onClick={() => void handleMergeProfiles()}>
                   Merge
                 </Button>
-                <Button size="sm" variant="outline" disabled={!token || !selectedCustomerId} onClick={() => void handleRecordJourney()}>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={selectedCustomerId ? undefined : "customer-select-hint"} disabled={!token || !selectedCustomerId} onClick={() => void handleRecordJourney()}>
                   Record touchpoint
                 </Button>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 text-xs">
                 <div>
-                  <p className="font-medium mb-1">Bindings ({bindings.length})</p>
+                  <p className="font-medium mb-1 tabular-nums">Bindings ({bindings.length})</p>
                   {bindings.slice(0, 8).map((b) => (
                     <p key={b.id}>{b.channel}: {b.channelUserId} → {b.customerId.slice(0, 12)}…</p>
                   ))}
                 </div>
                 <div>
-                  <p className="font-medium mb-1">Journey ({journey.length})</p>
+                  <p className="font-medium mb-1 tabular-nums">Journey ({journey.length})</p>
                   {journey.length === 0 ? (
                     <p className="text-muted-foreground">Select a customer to view journey.</p>
                   ) : (
                     journey.map((j, i) => (
-                      <p key={i}>{j.type} · {j.channel} · {formatDateTime(j.timestamp)}</p>
+                      <p key={i}>{j.type} · {j.channel} · <time dateTime={j.timestamp}>{formatDateTime(j.timestamp)}</time></p>
                     ))
                   )}
                 </div>

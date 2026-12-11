@@ -42,15 +42,15 @@ function CrmDemo() {
   function addLog(msg: string) { setLog((p) => [msg, ...p.slice(0, 19)]); }
 
   return (
-    <Panel className="rounded-2xl p-5">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4 text-blue-500" /> CRM / Helpdesk</h3>
+    <Panel className="rounded-sm p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><Users className="h-4 w-4 text-muted-foreground" aria-hidden /> CRM / Helpdesk</h3>
       <p className="mt-1 text-xs text-muted-foreground">Salesforce, Zendesk, HubSpot, Intercom: lookup contacts, create/update tickets with sync direction.</p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {/* Config */}
         <div className="space-y-3">
-          <label className="text-xs font-medium text-muted-foreground">Provider</label>
-          <select className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+          <label htmlFor="crm-provider" className="block text-xs font-medium text-muted-foreground">Provider</label>
+          <select id="crm-provider" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
             value={provider} onChange={(e) => { setProvider(e.target.value as CrmProvider); crm.updateConfig({ provider: e.target.value as CrmProvider }); }}>
             {(["salesforce", "zendesk", "hubspot", "intercom"] as CrmProvider[]).map((p) => (
               <option key={p} value={p}>{p}</option>
@@ -58,8 +58,14 @@ function CrmDemo() {
           </select>
 
           <div className="flex gap-2">
-            <Input placeholder="Contact name" className="flex-1" value={contactName} onChange={(e) => setContactName(e.target.value)} />
-            <Input placeholder="Email" className="flex-1" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+            <div className="flex-1">
+              <label htmlFor="crm-contact-name" className="mb-1 block text-xs font-medium text-muted-foreground">Contact name</label>
+              <Input id="crm-contact-name" placeholder="Contact name" value={contactName} onChange={(e) => setContactName(e.target.value)} />
+            </div>
+            <div className="flex-1">
+              <label htmlFor="crm-contact-email" className="mb-1 block text-xs font-medium text-muted-foreground">Email</label>
+              <Input id="crm-contact-email" placeholder="Email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
+            </div>
           </div>
           <div className="flex gap-2">
             <Button size="sm" className="flex-1" onClick={async () => {
@@ -75,10 +81,16 @@ function CrmDemo() {
           </div>
 
           <div className="flex gap-2">
-            <Input placeholder="Ticket subject" className="flex-2" value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} />
-            <select className="rounded-md border border-border bg-background px-2 py-1 text-xs" value={ticketPriority} onChange={(e) => setTicketPriority(e.target.value as any)}>
-              {(["low", "medium", "high", "urgent"] as const).map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+            <div className="flex-2">
+              <label htmlFor="crm-ticket-subject" className="mb-1 block text-xs font-medium text-muted-foreground">Ticket subject</label>
+              <Input id="crm-ticket-subject" placeholder="Ticket subject" value={ticketSubject} onChange={(e) => setTicketSubject(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="crm-ticket-priority" className="mb-1 block text-xs font-medium text-muted-foreground">Priority</label>
+              <select id="crm-ticket-priority" className="rounded-md border border-border bg-background px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11" value={ticketPriority} onChange={(e) => setTicketPriority(e.target.value as any)}>
+                {(["low", "medium", "high", "urgent"] as const).map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </div>
           </div>
           <Button size="sm" className="w-full" variant="secondary" onClick={async () => {
             if (!ticketSubject.trim()) { addLog("Fill ticket subject"); return; }
@@ -92,10 +104,13 @@ function CrmDemo() {
 
         {/* Sync & lists */}
         <div className="space-y-3">
-          <div className="flex gap-2 items-center">
-            <select className="rounded-md border border-border bg-background px-2 py-2 text-xs" value={syncDirection} onChange={(e) => setSyncDirection(e.target.value as any)}>
-              {(["in", "out", "bidirectional"] as const).map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
+          <div className="flex gap-2 items-end">
+            <div>
+              <label htmlFor="crm-sync-direction" className="mb-1 block text-xs font-medium text-muted-foreground">Sync direction</label>
+              <select id="crm-sync-direction" className="rounded-md border border-border bg-background px-2 py-2 text-xs [@media(pointer:coarse)]:min-h-11" value={syncDirection} onChange={(e) => setSyncDirection(e.target.value as any)}>
+                {(["in", "out", "bidirectional"] as const).map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
             <Button size="sm" variant="outline" onClick={async () => {
               const r = await crm.sync(syncDirection);
               addLog(`Synced: ${r.contactsSynced} contacts, ${r.ticketsSynced} tickets${r.errors.length ? ` (${r.errors.length} errors)` : ""}`);
@@ -104,7 +119,7 @@ function CrmDemo() {
 
           {contacts.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-28 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Contacts ({contacts.length})</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1 tabular-nums">Contacts ({contacts.length})</p>
               {contacts.map((c) => (
                 <div key={c.id} className="flex items-center gap-2 text-xs py-0.5">
                   <span className="font-medium">{c.name}</span>
@@ -116,11 +131,11 @@ function CrmDemo() {
 
           {tickets.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-28 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Tickets ({tickets.length})</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1 tabular-nums">Tickets ({tickets.length})</p>
               {tickets.map((t) => (
                 <div key={t.id} className="flex items-center gap-2 text-xs py-0.5">
-                  <span className="font-medium truncate">{t.subject}</span>
-                  <Badge variant="outline" className="text-[9px]">{t.status}</Badge>
+                  <span className="font-medium min-w-0 break-words">{t.subject}</span>
+                  <Badge variant="outline">{t.status}</Badge>
                 </div>
               ))}
             </div>
@@ -154,20 +169,26 @@ function KnowledgeBaseDemo() {
   function addLog(msg: string) { setLog((p) => [msg, ...p.slice(0, 19)]); }
 
   return (
-    <Panel className="rounded-2xl p-5">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><BookOpen className="h-4 w-4 text-emerald-500" /> Knowledge Base</h3>
+    <Panel className="rounded-sm p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><BookOpen className="h-4 w-4 text-muted-foreground" aria-hidden /> Knowledge Base</h3>
       <p className="mt-1 text-xs text-muted-foreground">Confluence, Notion, SharePoint, Google Drive: document ingest, chunking, semantic search, RAG context.</p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         {/* Source config */}
         <div className="space-y-3">
           <div className="flex gap-2">
-            <Input placeholder="Source name" className="flex-1" value={sourceName} onChange={(e) => setSourceName(e.target.value)} />
-            <select className="rounded-md border border-border bg-background px-2 py-2 text-xs" value={sourceType} onChange={(e) => setSourceType(e.target.value)}>
-              {(["confluence", "notion", "sharepoint", "google_drive"] as const).map((t) => (
-                <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
-              ))}
-            </select>
+            <div className="flex-1">
+              <label htmlFor="kb-demo-source-name" className="mb-1 block text-xs font-medium text-muted-foreground">Source name</label>
+              <Input id="kb-demo-source-name" placeholder="Source name" value={sourceName} onChange={(e) => setSourceName(e.target.value)} />
+            </div>
+            <div>
+              <label htmlFor="kb-demo-source-type" className="mb-1 block text-xs font-medium text-muted-foreground">Source type</label>
+              <select id="kb-demo-source-type" className="rounded-md border border-border bg-background px-2 py-2 text-xs [@media(pointer:coarse)]:min-h-11" value={sourceType} onChange={(e) => setSourceType(e.target.value)}>
+                {(["confluence", "notion", "sharepoint", "google_drive"] as const).map((t) => (
+                  <option key={t} value={t}>{t.replace(/_/g, " ")}</option>
+                ))}
+              </select>
+            </div>
           </div>
           <Button size="sm" className="w-full" onClick={() => {
             if (!sourceName.trim()) { addLog("Enter source name"); return; }
@@ -178,8 +199,14 @@ function KnowledgeBaseDemo() {
             setSourceName("");
           }}><Plus className="h-3 w-3 mr-1" /> Add source</Button>
 
-          <Input placeholder="Document title" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
-          <textarea className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm resize-none h-20" placeholder="Paste document content here..." value={docContent} onChange={(e) => setDocContent(e.target.value)} />
+          <div>
+            <label htmlFor="kb-demo-doc-title" className="mb-1 block text-xs font-medium text-muted-foreground">Document title</label>
+            <Input id="kb-demo-doc-title" placeholder="Document title" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="kb-demo-doc-content" className="mb-1 block text-xs font-medium text-muted-foreground">Document content</label>
+            <textarea id="kb-demo-doc-content" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm resize-none h-20" placeholder="Paste document content here..." value={docContent} onChange={(e) => setDocContent(e.target.value)} />
+          </div>
           <Button size="sm" className="w-full" variant="secondary" onClick={() => {
             const sid = sourceId || sources[0]?.id;
             if (!sid) { addLog("Add a source first"); return; }
@@ -192,15 +219,18 @@ function KnowledgeBaseDemo() {
 
         {/* Search */}
         <div className="space-y-3">
-          <div className="flex gap-2">
-            <Input placeholder="Search knowledge base..." className="flex-1" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
+          <div className="flex items-end gap-2">
+            <div className="flex-1">
+              <label htmlFor="kb-demo-search" className="mb-1 block text-xs font-medium text-muted-foreground">Search knowledge base</label>
+              <Input id="kb-demo-search" placeholder="Search knowledge base..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") {
                 if (!searchQuery.trim()) return;
                 const res = kb.search({ text: searchQuery.trim(), maxResults: 5 });
                 setResults(res.map((r) => ({ title: r.document.title, score: r.score, snippet: r.chunk.content.slice(0, 80) })));
                 addLog(`Search "${searchQuery}" → ${res.length} results`);
               }}} />
-            <Button size="sm" variant="outline" aria-label="Search knowledge base" onClick={() => {
+            </div>
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label="Search knowledge base" onClick={() => {
               if (!searchQuery.trim()) return;
               const res = kb.search({ text: searchQuery.trim(), maxResults: 5 });
               setResults(res.map((r) => ({ title: r.document.title, score: r.score, snippet: r.chunk.content.slice(0, 80) })));
@@ -210,11 +240,11 @@ function KnowledgeBaseDemo() {
 
           {sources.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-20 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Sources ({sources.length})</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1 tabular-nums">Sources ({sources.length})</p>
               {sources.map((s) => (
                 <div key={s.id} className="flex items-center justify-between text-xs py-0.5">
                   <span>{s.name} <span className="text-muted-foreground">({s.type})</span></span>
-                  <button className="text-red-400 hover:text-red-600" aria-label={`Remove source ${s.name}`} onClick={() => { kb.removeSource(s.id); setSources((p) => p.filter((x) => x.id !== s.id)); addLog(`Removed source "${s.name}"`); }}>
+                  <button className="flex items-center justify-center text-destructive [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11" aria-label={`Remove source ${s.name}`} onClick={() => { kb.removeSource(s.id); setSources((p) => p.filter((x) => x.id !== s.id)); addLog(`Removed source "${s.name}"`); }}>
                     <Trash2 className="h-3 w-3" />
                   </button>
                 </div>
@@ -224,14 +254,14 @@ function KnowledgeBaseDemo() {
 
           {results.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-32 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Results</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1">Results</p>
               {results.map((r, i) => (
                 <div key={i} className="py-1.5 border-b border-border/40 last:border-0">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium">{r.title}</span>
-                    <Badge variant="outline" className="text-[9px]">{(r.score * 100).toFixed(0)}%</Badge>
+                    <Badge variant="outline" className="tabular-nums">{(r.score * 100).toFixed(0)}%</Badge>
                   </div>
-                  <p className="text-[10px] text-muted-foreground truncate">{r.snippet}...</p>
+                  <p className="text-xs text-muted-foreground break-words">{r.snippet}...</p>
                 </div>
               ))}
             </div>
@@ -261,15 +291,21 @@ function ResourceLinksDemo() {
   function addLog(msg: string) { setLog((p) => [msg, ...p.slice(0, 19)]); }
 
   return (
-    <Panel className="rounded-2xl p-5">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><Link2 className="h-4 w-4 text-purple-500" /> Resource Links</h3>
+    <Panel className="rounded-sm p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><Link2 className="h-4 w-4 text-muted-foreground" aria-hidden /> Resource Links</h3>
       <p className="mt-1 text-xs text-muted-foreground">URI validation with policy (allowed schemes, blocked domains), lazy fetch with caching.</p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="space-y-3">
           <div className="flex gap-2">
-            <Input placeholder="https://..." className="flex-1 font-mono text-xs" value={linkUri} onChange={(e) => setLinkUri(e.target.value)} />
-            <Input placeholder="Link name" className="flex-1" value={linkName} onChange={(e) => setLinkName(e.target.value)} />
+            <div className="flex-1">
+              <label htmlFor="link-uri" className="mb-1 block text-xs font-medium text-muted-foreground">Link URI</label>
+              <Input id="link-uri" placeholder="https://..." className="font-mono text-xs" value={linkUri} onChange={(e) => setLinkUri(e.target.value)} />
+            </div>
+            <div className="flex-1">
+              <label htmlFor="link-name" className="mb-1 block text-xs font-medium text-muted-foreground">Link name</label>
+              <Input id="link-name" placeholder="Link name" value={linkName} onChange={(e) => setLinkName(e.target.value)} />
+            </div>
           </div>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => {
@@ -292,14 +328,15 @@ function ResourceLinksDemo() {
         <div className="space-y-3">
           {links.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-32 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Links ({links.length})</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1 tabular-nums">Links ({links.length})</p>
               {links.map((l, i) => (
                 <div key={i} className="flex items-center gap-2 text-xs py-0.5">
-                  {l.valid ? <CheckCircle2 className="h-3 w-3 text-emerald-500" /> : <XCircle className="h-3 w-3 text-red-500" />}
+                  {l.valid ? <CheckCircle2 className="h-3 w-3 shrink-0 text-[var(--accent-text)]" aria-hidden /> : <XCircle className="h-3 w-3 shrink-0 text-destructive" aria-hidden />}
+                  <span className="shrink-0 font-medium">{l.valid ? "Valid" : "Blocked"}</span>
                   <span className="truncate font-mono">{l.uri}</span>
                   <span className="text-muted-foreground shrink-0">{l.name}</span>
-                  <button onClick={() => { setLinks((p) => p.filter((_, j) => j !== i)); addLog("Link removed"); }} aria-label={`Remove ${l.name || l.uri}`}>
-                    <Trash2 className="h-3 w-3 text-muted-foreground hover:text-red-500" />
+                  <button className="flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11" onClick={() => { setLinks((p) => p.filter((_, j) => j !== i)); addLog("Link removed"); }} aria-label={`Remove ${l.name || l.uri}`}>
+                    <Trash2 className="h-3 w-3 text-muted-foreground hover:text-destructive" />
                   </button>
                 </div>
               ))}
@@ -307,7 +344,7 @@ function ResourceLinksDemo() {
           )}
           {cache.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-20 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Cache ({cache.length})</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1 tabular-nums">Cache ({cache.length})</p>
               {cache.map((c, i) => (
                 <p key={i} className="text-xs font-mono text-muted-foreground truncate py-0.5">{c.uri}</p>
               ))}
@@ -344,23 +381,32 @@ function TranslationDemo() {
   const LANGUAGES = { en: "English", it: "Italian", fr: "French", de: "German", es: "Spanish", zh: "Chinese", ja: "Japanese", ar: "Arabic", ru: "Russian" };
 
   return (
-    <Panel className="rounded-2xl p-5">
-      <h3 className="flex items-center gap-2 text-sm font-semibold"><Languages className="h-4 w-4 text-amber-500" /> Real-time Translation</h3>
+    <Panel className="rounded-sm p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold"><Languages className="h-4 w-4 text-muted-foreground" aria-hidden /> Real-time Translation</h3>
       <p className="mt-1 text-xs text-muted-foreground">Per-user language preference, glossary terms, auto-detect, live translate with original access.</p>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="space-y-3">
           <div className="flex gap-2">
-            <select className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm" value={sourceLang} onChange={(e) => setSourceLang(e.target.value)}>
-              {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
-            <ArrowRightLeft className="h-5 w-5 self-center text-muted-foreground" />
-            <select className="flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm" value={targetLang} onChange={(e) => setTargetLang(e.target.value)}>
-              {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            <div className="flex-1">
+              <label htmlFor="translate-source-lang" className="mb-1 block text-xs font-medium text-muted-foreground">Source language</label>
+              <select id="translate-source-lang" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" value={sourceLang} onChange={(e) => setSourceLang(e.target.value)}>
+                {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </div>
+            <ArrowRightLeft className="h-5 w-5 self-center text-muted-foreground" aria-hidden />
+            <div className="flex-1">
+              <label htmlFor="translate-target-lang" className="mb-1 block text-xs font-medium text-muted-foreground">Target language</label>
+              <select id="translate-target-lang" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" value={targetLang} onChange={(e) => setTargetLang(e.target.value)}>
+                {Object.entries(LANGUAGES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </div>
           </div>
 
-          <textarea className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm resize-none h-20" placeholder="Type text to translate..." value={text} onChange={(e) => setText(e.target.value)} />
+          <div>
+            <label htmlFor="translate-text" className="mb-1 block text-xs font-medium text-muted-foreground">Text to translate</label>
+            <textarea id="translate-text" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm resize-none h-20" placeholder="Type text to translate..." value={text} onChange={(e) => setText(e.target.value)} />
+          </div>
 
           <div className="flex gap-2">
             <Button size="sm" onClick={() => {
@@ -383,8 +429,8 @@ function TranslationDemo() {
           {result && (
             <div className="rounded-md border border-border bg-muted/20 p-3">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-[10px] font-semibold text-muted-foreground">Translation</span>
-                <Badge variant="outline" className="text-[9px]">{(result.confidence * 100).toFixed(0)}% confidence</Badge>
+                <span className="text-xs font-semibold text-muted-foreground">Translation</span>
+                <Badge variant="outline" className="tabular-nums">{(result.confidence * 100).toFixed(0)}% confidence</Badge>
               </div>
               <p className="text-xs text-muted-foreground line-through">{result.original}</p>
               <p className="text-sm font-medium mt-1">{result.translated}</p>
@@ -395,8 +441,14 @@ function TranslationDemo() {
         {/* Glossary */}
         <div className="space-y-3">
           <div className="flex gap-2">
-            <Input placeholder="Source term" className="flex-1" value={glossarySource} onChange={(e) => setGlossarySource(e.target.value)} />
-            <Input placeholder="Target term" className="flex-1" value={glossaryTarget} onChange={(e) => setGlossaryTarget(e.target.value)} />
+            <div className="flex-1">
+              <label htmlFor="glossary-source" className="mb-1 block text-xs font-medium text-muted-foreground">Source term</label>
+              <Input id="glossary-source" placeholder="Source term" value={glossarySource} onChange={(e) => setGlossarySource(e.target.value)} />
+            </div>
+            <div className="flex-1">
+              <label htmlFor="glossary-target" className="mb-1 block text-xs font-medium text-muted-foreground">Target term</label>
+              <Input id="glossary-target" placeholder="Target term" value={glossaryTarget} onChange={(e) => setGlossaryTarget(e.target.value)} />
+            </div>
           </div>
           <Button size="sm" className="w-full" variant="secondary" onClick={() => {
             if (!glossarySource.trim() || !glossaryTarget.trim()) return;
@@ -407,12 +459,12 @@ function TranslationDemo() {
 
           {glossary.length > 0 && (
             <div className="rounded-md border border-border bg-muted/20 p-2 max-h-32 overflow-y-auto">
-              <p className="text-[10px] font-semibold text-muted-foreground mb-1">Glossary ({glossary.length})</p>
+              <p className="text-xs font-semibold text-muted-foreground mb-1 tabular-nums">Glossary ({glossary.length})</p>
               {glossary.map((g, i) => (
                 <div key={i} className="flex items-center justify-between text-xs py-0.5">
-                  <span>{g.source} <ArrowRightLeft className="h-3 w-3 inline text-muted-foreground" /> {g.target}</span>
-                  <button onClick={() => { setGlossary((p) => p.filter((_, j) => j !== i)); addLog(`Removed "${g.source}"`); }} aria-label={`Remove glossary term ${g.source}`}>
-                    <Trash2 className="h-3 w-3 text-red-400 hover:text-red-600" />
+                  <span>{g.source} <ArrowRightLeft className="h-3 w-3 inline text-muted-foreground" aria-hidden /> {g.target}</span>
+                  <button className="flex items-center justify-center [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11" onClick={() => { setGlossary((p) => p.filter((_, j) => j !== i)); addLog(`Removed "${g.source}"`); }} aria-label={`Remove glossary term ${g.source}`}>
+                    <Trash2 className="h-3 w-3 text-destructive" />
                   </button>
                 </div>
               ))}

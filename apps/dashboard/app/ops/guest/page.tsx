@@ -35,6 +35,7 @@ function OpsGuestInner() {
         </p>
         <Button
           type="button"
+          className="[@media(pointer:coarse)]:min-h-11"
           disabled={busy || !projectId || !token}
           onClick={async () => {
             setBusy(true);
@@ -67,7 +68,7 @@ export default function OpsGuestPage() {
     <Suspense
       fallback={
         <ConsoleShell>
-          <p className="text-sm text-muted-foreground">Opening invite…</p>
+          <p role="status" className="text-sm text-muted-foreground">Opening invite…</p>
         </ConsoleShell>
       }
     >

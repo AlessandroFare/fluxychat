@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { ClipboardCheck, Loader2, Send } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
-import { Banner, Button, Panel, Section, Textarea } from "../components/ui";
+import { Banner, Button, Panel, Section, SkeletonCard, Textarea } from "../components/ui";
 import { useDashboardSession } from "../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
 import {
@@ -28,7 +28,7 @@ const EXAMPLES = [
 ];
 
 export default function OpsBuilderPage() {
-  const { memberJwt, adminJwt } = useDashboardSession();
+  const { memberJwt, adminJwt, hasHydrated } = useDashboardSession();
   const token = memberJwt.trim() || adminJwt.trim();
   const [text, setText] = useState("");
   const [sessionId, setSessionId] = useState<string | undefined>();
@@ -38,6 +38,7 @@ export default function OpsBuilderPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [pendingApprovalId, setPendingApprovalId] = useState<string | null>(null);
   const [templates, setTemplates] = useState<OpsTemplate[]>([]);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
   const [templateContexts, setTemplateContexts] = useState<Record<string, string>>({});
   const [installed, setInstalled] = useState<Record<string, string>>({});
   const [templateBusy, setTemplateBusy] = useState<string | null>(null);
@@ -45,12 +46,16 @@ export default function OpsBuilderPage() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading synchronously; data itself arrives from async callbacks
+    setTemplatesLoading(true);
     void (async () => {
       try {
         const next = await opsListTemplates(token);
         if (!cancelled) setTemplates(next.templates || []);
       } catch {
         /* the builder still works without the template list */
+      } finally {
+        if (!cancelled) setTemplatesLoading(false);
       }
     })();
     return () => {
@@ -196,13 +201,13 @@ export default function OpsBuilderPage() {
           <div className="flex gap-2">
             <Link
               href="/ops/runs"
-              className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold hover:bg-muted/60"
+              className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold hover:bg-muted/60 [@media(pointer:coarse)]:min-h-11"
             >
               Runs
             </Link>
             <Link
               href="/ops/settings"
-              className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold hover:bg-muted/60"
+              className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold hover:bg-muted/60 [@media(pointer:coarse)]:min-h-11"
             >
               Tools and policy
             </Link>
@@ -210,7 +215,7 @@ export default function OpsBuilderPage() {
         }
       />
 
-      {!token ? (
+      {hasHydrated && !token ? (
         <Banner variant="warn">Sign in to the console with a project token to draft processes.</Banner>
       ) : null}
       {error ? <Banner variant="error">{error}</Banner> : null}
@@ -226,25 +231,34 @@ export default function OpsBuilderPage() {
               <button
                 key={example}
                 type="button"
-                className="rounded-full border border-border px-3 py-1 text-left text-xs text-muted-foreground hover:bg-muted"
+                className="rounded-full border border-border px-3 py-1 text-left text-xs text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11"
                 onClick={() => void submit(example)}
               >
                 {example.slice(0, 48)}…
               </button>
             ))}
           </div>
+          <label htmlFor="ops-describe" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Process description
+          </label>
           <Textarea
+            id="ops-describe"
             rows={6}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Example: When a new hire starts, security approves laptop access, IT provisions accounts, then notify the manager."
           />
           <div className="mt-3 flex justify-end">
-            <Button type="button" onClick={() => void submit()} disabled={busy || !token || !text.trim()}>
+            <Button type="button" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={!busy && token && !text.trim() ? "ops-draft-hint" : undefined} onClick={() => void submit()} disabled={busy || !token || !text.trim()}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}
               Draft process
             </Button>
           </div>
+          {!busy && token && !text.trim() ? (
+            <p id="ops-draft-hint" className="mt-2 text-right text-xs text-muted-foreground">
+              Describe the work above to draft a process.
+            </p>
+          ) : null}
           {result?.reply ? <p className="mt-4 text-sm leading-relaxed text-foreground">{result.reply}</p> : null}
         </Section>
 
@@ -270,9 +284,9 @@ export default function OpsBuilderPage() {
                   ))}
               </ol>
               {lintOk ? (
-                <p className="mb-3 text-sm text-emerald-800 dark:text-emerald-200">Guardrails passed. Ready for human publish.</p>
+                <p id="ops-lint-status" className="mb-3 text-sm text-[var(--accent-text)]">Guardrails passed. Ready for human publish.</p>
               ) : (
-                <ul className="mb-3 text-sm text-red-800 dark:text-red-200">
+                <ul id="ops-lint-status" className="mb-3 text-sm text-destructive">
                   {(result.drafted.lint?.errors || []).map((err) => (
                     <li key={err.code + err.message}>{err.message}</li>
                   ))}
@@ -282,15 +296,15 @@ export default function OpsBuilderPage() {
                 <p className="mb-3 text-xs text-muted-foreground">Assumptions: {result.panel.assumptions.join(" ")}</p>
               ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" onClick={() => void requestPublish()} disabled={busy || !lintOk}>
+                <Button type="button" size="sm" className="[@media(pointer:coarse)]:min-h-11" aria-describedby={!lintOk ? "ops-lint-status" : undefined} onClick={() => void requestPublish()} disabled={busy || !lintOk}>
                   Request publish
                 </Button>
                 {pendingApprovalId ? (
-                  <Button type="button" size="sm" variant="secondary" onClick={() => void approvePublish()} disabled={busy}>
+                  <Button type="button" size="sm" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void approvePublish()} disabled={busy}>
                     Reviewer: approve publish
                   </Button>
                 ) : null}
-                <Button type="button" size="sm" variant="outline" onClick={() => void startRun()} disabled={busy}>
+                <Button type="button" size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void startRun()} disabled={busy}>
                   Start a run
                 </Button>
               </div>
@@ -303,14 +317,18 @@ export default function OpsBuilderPage() {
         title="Start from a template"
         description="Installs a published process into this project. Agent steps use your model and only read tools; every write has its own approval."
       >
-        {!templates.length ? (
+        {hasHydrated && token && templatesLoading ? (
+          <div aria-busy="true">
+            <SkeletonCard />
+          </div>
+        ) : !templates.length ? (
           <p className="text-sm text-muted-foreground">
             {token ? "No templates available." : "Sign in to load the templates."}
           </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {templates.map((template) => (
-              <div key={template.slug} className="flex flex-col rounded-lg border border-border p-4">
+              <div key={template.slug} className="flex flex-col rounded-sm border border-border p-4">
                 <p className="font-medium">{template.title}</p>
                 <p className="mt-1 text-sm text-muted-foreground">{template.description}</p>
                 <p className="mt-2 text-xs text-muted-foreground">
@@ -321,9 +339,13 @@ export default function OpsBuilderPage() {
                   {template.tools?.length ? ` · tools: ${template.tools.join(", ")}` : ""}
                   {installed[template.slug] ? ` · installed ${installed[template.slug]}` : ""}
                 </p>
+                <label htmlFor={`ops-template-context-${template.slug}`} className="mt-3 mb-1 block text-xs font-medium text-muted-foreground">
+                  Run context (JSON)
+                </label>
                 <Textarea
+                  id={`ops-template-context-${template.slug}`}
                   rows={3}
-                  className="mt-3 font-mono text-xs"
+                  className="font-mono text-xs"
                   value={templateContexts[template.slug] ?? "{}"}
                   onChange={(e) =>
                     setTemplateContexts((current) => ({ ...current, [template.slug]: e.target.value }))
@@ -335,6 +357,7 @@ export default function OpsBuilderPage() {
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     disabled={!token || templateBusy === `install:${template.slug}`}
                     onClick={() => void installTemplate(template.slug)}
                   >
@@ -346,6 +369,7 @@ export default function OpsBuilderPage() {
                   <Button
                     type="button"
                     size="sm"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     disabled={!token || templateBusy === `start:${template.slug}`}
                     onClick={() => void startTemplate(template.slug)}
                   >

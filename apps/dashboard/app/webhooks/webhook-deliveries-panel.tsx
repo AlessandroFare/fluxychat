@@ -24,16 +24,16 @@ export interface WebhookDelivery {
 }
 
 const STATUS_TONE: Record<string, string> = {
-  delivered: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  failed: "bg-red-50 text-red-700 border-red-200",
-  pending: "bg-slate-50 text-slate-600 border-slate-200",
-  processing: "bg-slate-50 text-slate-600 border-slate-200",
-  cancelled: "bg-slate-50 text-slate-600 border-slate-200",
+  delivered: "bg-success/10 text-[var(--accent-text)] border-[var(--accent-text)]/40",
+  failed: "bg-destructive/10 text-destructive border-destructive/40",
+  pending: "bg-muted text-muted-foreground border-border",
+  processing: "bg-muted text-muted-foreground border-border",
+  cancelled: "bg-muted text-muted-foreground border-border",
 };
 
 const RESENDABLE = new Set(["failed", "delivered", "pending"]);
 
-export function WebhookDeliveriesPanel({ token }: { token: string }) {
+export function WebhookDeliveriesPanel({ token, hydrated = true }: { token: string; hydrated?: boolean }) {
   const [deliveries, setDeliveries] = useState<WebhookDelivery[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +85,15 @@ export function WebhookDeliveriesPanel({ token }: { token: string }) {
     [load, token],
   );
 
+  if (!hydrated) {
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true">
+        <SkeletonCard />
+        <SkeletonCard />
+      </div>
+    );
+  }
+
   if (!token.trim()) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -98,9 +107,24 @@ export function WebhookDeliveriesPanel({ token }: { token: string }) {
       {error ? <Banner variant="error">{error}</Banner> : null}
       {actionError ? <Banner variant="error">{actionError}</Banner> : null}
       {loading && deliveries == null ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2" aria-busy="true">
           <SkeletonCard />
           <SkeletonCard />
+        </div>
+      ) : error && (deliveries == null || deliveries.length === 0) ? (
+        <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load deliveries</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2 [@media(pointer:coarse)]:min-h-11"
+            onClick={() => void load()}
+            disabled={loading}
+          >
+            Retry
+          </Button>
         </div>
       ) : deliveries == null ? null : deliveries.length === 0 ? (
         <EmptyState
@@ -114,26 +138,27 @@ export function WebhookDeliveriesPanel({ token }: { token: string }) {
           {deliveries.map((d) => (
             <li
               key={d.id}
-              className="flex flex-col gap-2 rounded-xl bg-muted/20 p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 rounded-sm border border-border p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="font-mono text-xs text-slate-800">{d.eventType}</code>
+                  <code className="font-mono text-xs text-foreground">{d.eventType}</code>
                   <span
-                    className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${STATUS_TONE[d.status] ?? STATUS_TONE.pending}`}
+                    className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium uppercase tracking-wide ${STATUS_TONE[d.status] ?? STATUS_TONE.pending}`}
                   >
                     {d.status}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-xs text-muted-foreground tabular-nums">
                     Attempts: {d.attemptCount}
                   </span>
                 </div>
-                <p className="mt-1 truncate text-xs text-muted-foreground">
-                  {d.webhookUrl ?? d.webhookId} · {formatDateTime(d.createdAt)}
-                  {d.lastHttpStatus != null ? ` · HTTP ${d.lastHttpStatus}` : ""}
+                <p className="mt-1 break-words text-xs text-muted-foreground">
+                  {d.webhookUrl ?? d.webhookId} ·{" "}
+                  <time dateTime={d.createdAt}>{formatDateTime(d.createdAt)}</time>
+                  {d.lastHttpStatus != null ? <span className="tabular-nums"> · HTTP {d.lastHttpStatus}</span> : ""}
                 </p>
                 {d.lastError ? (
-                  <p className="mt-1 truncate text-xs text-red-700">Last error: {d.lastError}</p>
+                  <p className="mt-1 break-all text-xs text-destructive">Last error: {d.lastError}</p>
                 ) : null}
               </div>
               {RESENDABLE.has(d.status) ? (
@@ -141,6 +166,7 @@ export function WebhookDeliveriesPanel({ token }: { token: string }) {
                   type="button"
                   variant="outline"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busyId === d.id}
                   onClick={() => setPendingResend(d)}
                 >
@@ -156,6 +182,7 @@ export function WebhookDeliveriesPanel({ token }: { token: string }) {
           type="button"
           variant="outline"
           size="sm"
+          className="[@media(pointer:coarse)]:min-h-11"
           onClick={() => void load()}
           disabled={loading}
         >

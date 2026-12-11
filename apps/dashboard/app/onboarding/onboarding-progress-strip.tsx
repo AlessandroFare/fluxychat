@@ -32,6 +32,7 @@ export function OnboardingProgressStrip({ stepContext, activeStep, onStepClick }
             <li key={step.title} className="flex items-center">
               <button
                 type="button"
+                aria-current={current ? "step" : undefined}
                 onClick={() => canNavigate && onStepClick?.(index)}
                 disabled={!canNavigate}
                 className={cn(
@@ -44,10 +45,10 @@ export function OnboardingProgressStrip({ stepContext, activeStep, onStepClick }
                   className={cn(
                     "flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-200",
                     done
-                      ? "border-emerald-500 bg-emerald-50 text-emerald-600"
+                      ? "border-[var(--accent-text)] bg-success/10 text-[var(--accent-text)]"
                       : current
-                        ? "border-primary bg-primary/10 text-[var(--brand-hover)]"
-                        : "border-muted-foreground/30 bg-transparent text-muted-foreground/40",
+                        ? "border-primary bg-primary/10 text-[var(--brand-text)]"
+                        : "border-muted-foreground/30 bg-transparent text-muted-foreground",
                   )}
                 >
                   {done ? (
@@ -58,12 +59,12 @@ export function OnboardingProgressStrip({ stepContext, activeStep, onStepClick }
                 </div>
                 <span
                   className={cn(
-                    "mt-1.5 max-w-[72px] text-center text-[10px] font-medium leading-tight transition-colors duration-200",
+                    "mt-1.5 max-w-[72px] text-center text-xs font-medium leading-tight transition-colors duration-200",
                     done
-                      ? "text-emerald-700"
+                      ? "text-[var(--accent-text)]"
                       : current
-                        ? "text-foreground"
-                        : "text-muted-foreground/50",
+                        ? "font-semibold text-foreground"
+                        : "text-muted-foreground",
                   )}
                 >
                   {step.title}
@@ -73,7 +74,7 @@ export function OnboardingProgressStrip({ stepContext, activeStep, onStepClick }
                 <div
                   className={cn(
                     "mx-1 mb-5 h-px w-6 sm:w-10 md:w-16 transition-colors duration-200",
-                    done ? "bg-emerald-400" : "bg-muted-foreground/20",
+                    done ? "bg-[var(--accent-text)]" : "bg-muted-foreground/20",
                   )}
                 />
               ) : null}

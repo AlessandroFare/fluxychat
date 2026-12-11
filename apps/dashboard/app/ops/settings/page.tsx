@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ClipboardCheck, Loader2 } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { OpsMcpServersCard } from "../../components/ops-mcp-servers-card";
 import { OpsMcpConnectionsCard } from "../../components/ops-mcp-connections-card";
-import { Banner, Button, Input, Section, Textarea } from "../../components/ui";
+import { Banner, Button, Input, Section, SkeletonCard, Textarea } from "../../components/ui";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
 import { opsGetPolicy, opsGetSources, opsListTools, opsPatchTool, opsPutPolicy } from "@/lib/ops-client";
 
 export default function OpsSettingsPage() {
-  const { memberJwt, adminJwt } = useDashboardSession();
+  const { memberJwt, adminJwt, hasHydrated } = useDashboardSession();
   const token = memberJwt.trim() || adminJwt.trim();
   const [tools, setTools] = useState<Array<{ name: string; description: string; side: string; risk: string; enabled: boolean }>>(
     [],
@@ -79,21 +79,23 @@ export default function OpsSettingsPage() {
         actions={
           <Link
             href="/ops"
-            className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold hover:bg-muted/60"
+            className="inline-flex h-7 items-center rounded-md border border-border bg-background px-2.5 text-xs font-semibold hover:bg-muted/60 [@media(pointer:coarse)]:min-h-11"
           >
             Builder
           </Link>
         }
       />
-      {!token ? <Banner variant="warn">Sign in with a project token to change policy.</Banner> : null}
+      {hasHydrated && !token ? <Banner variant="warn">Sign in with a project token to change policy.</Banner> : null}
       {error ? <Banner variant="error">{error}</Banner> : null}
       {notice ? <Banner variant="info">{notice}</Banner> : null}
-      {loading && token ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading
-        </p>
+      {!hasHydrated || (loading && token) ? (
+        <div aria-busy="true">
+          <SkeletonCard />
+        </div>
       ) : null}
 
+      {hasHydrated ? (
+        <>
       {sources ? (
         <Banner variant={sources.aiSearch || sources.r2 ? "info" : "warn"}>
           Search: {sources.aiSearch ? "AI Search bound" : "D1/Vectorize fallback"}. Files:{" "}
@@ -102,9 +104,24 @@ export default function OpsSettingsPage() {
       ) : null}
 
       <Section title="Enabled tools" description="Turn off anything this workspace must not call. Writes still need a hashed human approval.">
+        {error && tools.length === 0 ? (
+          <div className="mb-3 rounded-sm border border-dashed border-border bg-muted/30 p-3">
+            <p className="text-sm font-medium text-foreground">Could not load tools</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2 [@media(pointer:coarse)]:min-h-11"
+              onClick={reload}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : null}
         <ul className="space-y-2">
           {tools.map((tool) => (
-            <li key={tool.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
+            <li key={tool.name} className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border px-3 py-2 text-sm">
               <div>
                 <p className="font-medium">{tool.name}</p>
                 <p className="text-muted-foreground">
@@ -114,7 +131,9 @@ export default function OpsSettingsPage() {
               <Button
                 type="button"
                 size="sm"
-                variant={tool.enabled ? "outline" : "secondary"}
+                className="[@media(pointer:coarse)]:min-h-11"
+                aria-pressed={tool.enabled}
+                aria-label={`${tool.enabled ? "Disable" : "Enable"} tool ${tool.name}`}
                 disabled={!token || busy === tool.name}
                 onClick={async () => {
                   setBusy(tool.name);
@@ -154,10 +173,11 @@ export default function OpsSettingsPage() {
             placeholder="deepseek-v4-flash-free"
             value={agentModel}
             disabled={!agentLlmEnabled}
+            aria-describedby={!agentLlmEnabled ? "ops-agent-model-hint" : undefined}
             onChange={(e) => setAgentModel(e.target.value)}
           />
         </label>
-        <p className="mb-3 text-xs text-muted-foreground">
+        <p id="ops-agent-model-hint" className="mb-3 text-xs text-muted-foreground">
           Uses the project&apos;s custom-provider key under LLM keys. Empty model = the worker{" "}
           <code>AI_MODEL</code> or <code>deepseek-v4-flash-free</code>. Without a key, agent steps
           run their allow-listed reads deterministically.
@@ -309,6 +329,8 @@ export default function OpsSettingsPage() {
           show up in the incident room timeline.
         </p>
       </Section>
+        </>
+      ) : null}
     </ConsoleShell>
   );
 }

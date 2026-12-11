@@ -10,7 +10,7 @@ import type { OpsStats } from "../components/analytics/analytics-pro-charts";
 import { StatCard } from "../components/analytics/analytics-charts";
 import { RoomPicker } from "../components/room-picker";
 import { ConsoleFeedback } from "../components/console-feedback";
-import { Button, Section, Panel } from "../components/ui";
+import { Button, Section, Panel, SkeletonCard } from "../components/ui";
 import { Input } from "~/components/ui/input";
 import { Badge } from "~/components/ui/badge";
 import { createJourneyMapping, createConversationAnalytics, secureRandomInt, secureRandomIntInRange } from "@fluxy-chat/sdk";
@@ -226,7 +226,7 @@ function buildPerfSignalSummary(input: {
 }
 
 export default function AnalyticsPage() {
-  const { adminJwt, memberJwt, activeProject, authHeader } = useDashboardSession();
+  const { adminJwt, memberJwt, activeProject, authHeader, hasHydrated } = useDashboardSession();
   const readToken = memberJwt.trim() || adminJwt.trim();
   const [roomId, setRoomId] = useState("");
   const [roomStats, setRoomStats] = useState<RoomStats | null>(null);
@@ -406,7 +406,7 @@ export default function AnalyticsPage() {
         description={
           <>
             Room stats and cost estimates from D1. Project:{" "}
-            <code>{activeProject?.name || "none selected"}</code>
+            <code>{activeProject?.name || "Not configured"}</code>
           </>
         }
       />
@@ -415,31 +415,38 @@ export default function AnalyticsPage() {
       <Section
         title="Room overview"
         actions={
-          <Button onClick={fetchStats} disabled={loading || !readToken}>
+          <Button className="[@media(pointer:coarse)]:min-h-11" onClick={fetchStats} disabled={loading || !readToken}>
             {loading ? "Loading..." : "Refresh"}
           </Button>
         }
       >
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
-            <RoomPicker token={readToken} value={roomId} onChange={setRoomId} placeholder="Select room" />
+            <RoomPicker token={readToken} value={roomId} onChange={setRoomId} placeholder="Select room" label="Room" />
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            <select
-              className="h-9 rounded-md border border-input bg-background px-2 text-sm"
-              value={exportFormat}
-              onChange={(e) =>
-                setExportFormat(e.target.value as "csv" | "markdown" | "pdf" | "json")
-              }
-              aria-label="Export format"
-            >
-              <option value="csv">CSV (messages)</option>
-              <option value="json">JSON (messages)</option>
-              <option value="markdown">Markdown (room)</option>
-              <option value="pdf">PDF (room)</option>
-            </select>
+          <div className="flex flex-wrap items-end gap-2 sm:justify-end">
+            <div>
+              <label htmlFor="analytics-export-format" className="mb-1 block text-xs font-medium text-muted-foreground">
+                Export format
+              </label>
+              <select
+                id="analytics-export-format"
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
+                value={exportFormat}
+                onChange={(e) =>
+                  setExportFormat(e.target.value as "csv" | "markdown" | "pdf" | "json")
+                }
+                aria-label="Export format"
+              >
+                <option value="csv">CSV (messages)</option>
+                <option value="json">JSON (messages)</option>
+                <option value="markdown">Markdown (room)</option>
+                <option value="pdf">PDF (room)</option>
+              </select>
+            </div>
             <Button
               variant="primary"
+              className="[@media(pointer:coarse)]:min-h-11"
               onClick={() => void exportRoomData(exportFormat)}
               disabled={
                 !readToken ||
@@ -462,27 +469,29 @@ export default function AnalyticsPage() {
             <StatCard label="Active users" value={String(roomStats.activeUsers)} hint="Distinct senders" />
             <StatCard
               label="Webhook delivery"
-              value={slo ? `${(slo.sli.webhookSuccessRate * 100).toFixed(1)}%` : "None"}
+              value={slo ? `${(slo.sli.webhookSuccessRate * 100).toFixed(1)}%` : "Not recorded"}
               hint={slo ? `${slo.counters?.webhookDeliveriesDelivered ?? 0} delivered` : "Load SLO stats"}
             />
             <StatCard
               label="Agent invokes"
-              value={costs ? formatNumber(costs.totals.aiRuns) : "None"}
+              value={costs ? formatNumber(costs.totals.aiRuns) : "Not recorded"}
               hint={costs ? `${costs.totals.agentRunsFailed} failed` : "Admin JWT"}
             />
             <StatCard
               label="Request errors"
-              value={slo ? `${(slo.sli.requestErrorRate * 100).toFixed(2)}%` : "None"}
-              hint={slo?.sloStatus.overallHealthy ? "SLO healthy" : "Check alerts"}
+              value={slo ? `${(slo.sli.requestErrorRate * 100).toFixed(2)}%` : "Not recorded"}
+              hint={slo ? (slo.sloStatus.overallHealthy ? "SLO healthy" : "Check alerts") : "Load SLO stats"}
             />
+          </div>
+        ) : loading || !hasHydrated ? (
+          <div aria-busy="true">
+            <SkeletonCard />
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {loading
-              ? "Loading room stats…"
-              : roomId.trim()
-                ? "No stats for this room yet. Refresh to load them."
-                : "Select a room to load room stats."}
+            {roomId.trim()
+              ? "No stats for this room yet. Refresh to load them."
+              : "Select a room to load room stats."}
           </p>
         )}
       </Section>
@@ -508,12 +517,13 @@ export default function AnalyticsPage() {
           <div className="flex flex-wrap gap-2">
             <Button
               variant="neutral"
+              className="[@media(pointer:coarse)]:min-h-11"
               onClick={() => void runBenchmark(true)}
               disabled={benchmarkLoading || !adminJwt.trim()}
             >
               {benchmarkLoading ? "Running benchmark..." : "Run benchmark"}
             </Button>
-            <Button variant="neutral" onClick={downloadPerfSignalReport} disabled={!benchmark || !slo}>
+            <Button variant="neutral" className="[@media(pointer:coarse)]:min-h-11" onClick={downloadPerfSignalReport} disabled={!benchmark || !slo}>
               Export perf signal JSON
             </Button>
           </div>
@@ -569,17 +579,16 @@ function JourneyMappingSection() {
   }
 
   const avgSteps = jm.getAverageStepsPerJourney();
-  const channelColors: Record<string, string> = {
-    web: "#3b82f6", mobile: "#8b5cf6", voice: "#f59e0b", bot: "#10b981",
-    email: "#ef4444", sms: "#06b6d4", push: "#ec4899",
-  };
 
   return (
     <Section title="Customer Journey Mapping" description="Track user touchpoints across channels and visualize transition paths via createJourneyMapping(). Interactive in-memory demo.">
-      <div className="flex flex-wrap gap-2 mb-4">
-        <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="User ID" className="max-w-[140px]" />
-        <Button size="sm" onClick={recordRandomStep}><Play className="h-3.5 w-3.5 mr-1" /> Record step</Button>
-        <Button size="sm" variant="outline" onClick={() => simulateJourney(10)}>Simulate 10 steps</Button>
+      <div className="flex flex-wrap items-end gap-2 mb-4">
+        <div>
+          <label htmlFor="analytics-journey-user" className="mb-1 block text-xs font-medium text-muted-foreground">User ID</label>
+          <Input id="analytics-journey-user" value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="User ID" className="max-w-[140px]" />
+        </div>
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={recordRandomStep}><Play className="h-3.5 w-3.5 mr-1" /> Record step</Button>
+        <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => simulateJourney(10)}>Simulate 10 steps</Button>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
@@ -593,16 +602,16 @@ function JourneyMappingSection() {
               {paths.sort((a, b) => b.count - a.count).slice(0, 8).map((p, i) => (
                 <div key={i} className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-3 py-2">
                   <span className="inline-flex items-center gap-0.5 text-xs font-medium">
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white" style={{ backgroundColor: channelColors[p.from] || "#94a3b8" }}>
+                    <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">
                       {p.from}
                     </span>
-                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white" style={{ backgroundColor: channelColors[p.to] || "#94a3b8" }}>
+                    <ArrowRight className="h-3 w-3 text-muted-foreground" aria-hidden />
+                    <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">
                       {p.to}
                     </span>
                   </span>
-                  <Badge variant="outline" className="text-[9px] ml-auto">{p.count}x</Badge>
-                  <span className="text-[10px] text-muted-foreground">{(p.avgDurationMs / 1000).toFixed(1)}s avg</span>
+                  <Badge variant="outline" className="ml-auto tabular-nums">{p.count}x</Badge>
+                  <span className="text-xs text-muted-foreground tabular-nums">{(p.avgDurationMs / 1000).toFixed(1)}s avg</span>
                 </div>
               ))}
             </div>
@@ -613,7 +622,7 @@ function JourneyMappingSection() {
         <Panel className="p-4">
           <h4 className="text-sm font-semibold mb-3 flex items-center gap-1.5"><Activity className="h-4 w-4" /> Recent steps</h4>
           <div className="flex gap-4 mb-3 text-xs text-muted-foreground">
-            <span>Avg steps/journey: <strong>{avgSteps.toFixed(1)}</strong></span>
+            <span className="tabular-nums">Avg steps/journey: <strong>{avgSteps.toFixed(1)}</strong></span>
           </div>
           {steps.length === 0 ? (
             <p className="text-xs text-muted-foreground">No steps recorded yet.</p>
@@ -621,13 +630,13 @@ function JourneyMappingSection() {
             <div className="max-h-60 overflow-y-auto space-y-1">
               {steps.slice(-10).reverse().map((s, i) => (
                 <div key={i} className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-2 py-1.5 text-xs">
-                  <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold text-white" style={{ backgroundColor: channelColors[s.channel] || "#94a3b8" }}>
+                  <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs font-semibold text-foreground">
                     {s.channel}
                   </span>
                   <span className="text-muted-foreground">{s.action}</span>
-                  <span className="ml-auto text-[10px] text-muted-foreground">
+                  <time dateTime={new Date(s.ts).toISOString()} className="ml-auto text-xs text-muted-foreground tabular-nums">
                     {new Date(s.ts).toLocaleTimeString()}
-                  </span>
+                  </time>
                 </div>
               ))}
             </div>
@@ -669,17 +678,18 @@ function ConversationAnalyticsSection() {
     setStats(ca.getAggregatedStats());
   }
 
-  const SENTIMENT_EMOJI: Record<string, string> = { positive: "😊", negative: "😟", neutral: "😐", mixed: "🤔" };
-  const SENTIMENT_COLOR: Record<string, string> = { positive: "text-emerald-400", negative: "text-red-400", neutral: "text-slate-400", mixed: "text-amber-400" };
+  const SENTIMENT_COLOR: Record<string, string> = { positive: "text-[var(--accent-text)]", negative: "text-destructive", neutral: "text-muted-foreground", mixed: "text-amber-700 dark:text-amber-300" };
 
   return (
     <Section title="Conversation Analytics" description="Sentiment, intent detection, topic clustering, and knowledge gap identification via createConversationAnalytics(). In-memory NLP demo.">
-      <div className="flex gap-2 mb-4">
-        <Input value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") handleAnalyze(); }}
-          placeholder="Type a message to analyze (e.g. 'this product is amazing!')"
-          className="flex-1" />
-        <Button size="sm" onClick={handleAnalyze}><Search className="h-3.5 w-3.5 mr-1" /> Analyze</Button>
+      <div className="flex items-end gap-2 mb-4">
+        <div className="flex-1">
+          <label htmlFor="analytics-sentiment-input" className="mb-1 block text-xs font-medium text-muted-foreground">Message to analyze</label>
+          <Input id="analytics-sentiment-input" value={text} onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleAnalyze(); }}
+            placeholder="Type a message to analyze (e.g. 'this product is amazing!')" />
+        </div>
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={handleAnalyze}><Search className="h-3.5 w-3.5 mr-1" /> Analyze</Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -693,9 +703,9 @@ function ConversationAnalyticsSection() {
               {results.slice().reverse().map((r, i) => (
                 <div key={i} className="rounded-md border border-border bg-muted/20 px-3 py-2">
                   <p className="text-xs">{r.text}</p>
-                  <div className="mt-1 flex items-center gap-2 text-[10px]">
-                    <span className={SENTIMENT_COLOR[r.sentiment.label]}>
-                      {SENTIMENT_EMOJI[r.sentiment.label]} {r.sentiment.label} ({(r.sentiment.confidence * 100).toFixed(0)}%)
+                  <div className="mt-1 flex items-center gap-2 text-xs tabular-nums">
+                    <span className={`font-medium ${SENTIMENT_COLOR[r.sentiment.label]}`}>
+                      {r.sentiment.label} ({(r.sentiment.confidence * 100).toFixed(0)}%)
                     </span>
                     <span className="text-muted-foreground">· Intent: <strong>{r.intent.intent}</strong> ({(r.intent.confidence * 100).toFixed(0)}%)</span>
                   </div>
@@ -713,9 +723,8 @@ function ConversationAnalyticsSection() {
               <div className="flex justify-around">
                 {(Object.entries(stats.sentimentDistribution) as [string, number][]).filter(([, v]) => v > 0).map(([k, v]) => (
                   <div key={k} className="text-center">
-                    <span className={SENTIMENT_COLOR[k]}>{SENTIMENT_EMOJI[k]}</span>
-                    <p className="text-xs font-semibold">{v}</p>
-                    <p className="text-[9px] text-muted-foreground">{k}</p>
+                    <p className={`text-xs font-semibold tabular-nums ${SENTIMENT_COLOR[k]}`}>{v}</p>
+                    <p className="text-xs text-muted-foreground">{k}</p>
                   </div>
                 ))}
               </div>
@@ -729,7 +738,7 @@ function ConversationAnalyticsSection() {
                 {topics.slice(0, 5).map((t, i) => (
                   <div key={i} className="flex items-center justify-between text-xs">
                     <span className="truncate">{t.name}</span>
-                    <Badge variant="outline" className="text-[9px]">{t.count}</Badge>
+                    <Badge variant="outline" className="tabular-nums">{t.count}</Badge>
                   </div>
                 ))}
               </div>
@@ -743,9 +752,9 @@ function ConversationAnalyticsSection() {
                 {gaps.slice(0, 5).map((g, i) => (
                   <div key={i} className="text-xs">
                     <span className="font-medium">{g.topic}</span>
-                    <p className="text-[10px] text-muted-foreground">{g.frequency} mentions · {g.unanswered} unanswered</p>
-                    {/* Mini bar */}
-                    <div className="mt-0.5 h-1 rounded-full bg-muted/50">
+                    <p className="text-xs text-muted-foreground tabular-nums">{g.frequency} mentions · {g.unanswered} unanswered</p>
+                    {/* Mini bar duplicates the counts above, so it stays decorative for assistive tech. */}
+                    <div aria-hidden="true" className="mt-0.5 h-1 rounded-full bg-muted/50">
                       <div className="h-full rounded-full bg-amber-400" style={{ width: `${Math.min(100, (g.unanswered / Math.max(g.frequency, 1)) * 100)}%` }} />
                     </div>
                   </div>

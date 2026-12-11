@@ -34,10 +34,10 @@ export function OnboardingPlayground({ wizard: w }: OnboardingPlaygroundProps) {
         userId={w.clerkUser?.id ?? w.userId}
       />
 
-      <div className="sticky bottom-0 z-10 rounded-2xl bg-background/95 p-4 shadow-[var(--shadow-3)] backdrop-blur-sm">
+      <div className="sticky bottom-0 z-10 rounded-sm border border-border bg-background/95 p-4 backdrop-blur-sm">
         <div className="mx-auto flex items-center justify-between">
           {step > 0 ? (
-            <Button variant="outline" onClick={() => w.goBack()}>
+            <Button variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => w.goBack()}>
               <ChevronLeft className="mr-1 h-4 w-4" />
               Back
             </Button>
@@ -48,8 +48,10 @@ export function OnboardingPlayground({ wizard: w }: OnboardingPlaygroundProps) {
           {step < 2 ? (
             <Button
               variant="primary"
+              className="[@media(pointer:coarse)]:min-h-11"
               onClick={() => w.goNext()}
               disabled={!isStepReady(step, w)}
+              aria-describedby={!isStepReady(step, w) ? "onboarding-step-hint" : undefined}
             >
               {step === 0 ? "See the approval" : "Put it in your app"}
               <ChevronRight className="ml-1 h-4 w-4" />
@@ -59,7 +61,7 @@ export function OnboardingPlayground({ wizard: w }: OnboardingPlaygroundProps) {
           )}
         </div>
         {!isStepReady(step, w) && step < 2 ? (
-          <p className="mt-2 text-center text-xs text-muted-foreground">{getBlockerHint(step, w)}</p>
+          <p id="onboarding-step-hint" className="mt-2 text-center text-xs text-muted-foreground">{getBlockerHint(step, w)}</p>
         ) : null}
       </div>
     </div>

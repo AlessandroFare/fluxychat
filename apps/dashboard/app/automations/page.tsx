@@ -13,7 +13,7 @@ import { messageFromUnknown } from "@/lib/error-message";
 import { createWorkflow, listWorkflows, runWorkflow, type WorkflowDefinition } from "@/lib/automations-client";
 
 export default function AutomationsPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]);
@@ -108,7 +108,12 @@ export default function AutomationsPage() {
 
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token ? (
+      {!hasHydrated ? (
+        <div className="space-y-2" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
           Admin JWT required. <Link href="/projects" className="font-medium underline-offset-2 hover:underline">Projects</Link>.
         </Panel>
@@ -118,13 +123,31 @@ export default function AutomationsPage() {
             <p className="mb-3 text-sm text-muted-foreground">
               Example: when message contains <strong>help</strong> → invoke agent → notify agent queue.
             </p>
+            <label htmlFor="workflow-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Rule name
+            </label>
             <Input id="workflow-name" className="mb-2" value={name} onChange={(e) => setName(e.target.value)} placeholder="Rule name" />
             <div className="grid gap-2 md:grid-cols-3">
-              <Input value={triggerKeyword} onChange={(e) => setTriggerKeyword(e.target.value)} placeholder="Trigger keyword" />
-              <Input value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="Agent id" />
-              <Input value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="Room id (optional)" />
+              <div>
+                <label htmlFor="workflow-keyword" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Trigger keyword
+                </label>
+                <Input id="workflow-keyword" value={triggerKeyword} onChange={(e) => setTriggerKeyword(e.target.value)} placeholder="Trigger keyword" />
+              </div>
+              <div>
+                <label htmlFor="workflow-agent" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Agent id
+                </label>
+                <Input id="workflow-agent" value={agentId} onChange={(e) => setAgentId(e.target.value)} placeholder="Agent id" />
+              </div>
+              <div>
+                <label htmlFor="workflow-room" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Room id (optional)
+                </label>
+                <Input id="workflow-room" value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="Room id (optional)" />
+              </div>
             </div>
-            <Button className="mt-3" size="sm" disabled={busy === "create"} onClick={() => void handleCreate()}>
+            <Button className="mt-3 [@media(pointer:coarse)]:min-h-11" size="sm" disabled={busy === "create"} onClick={() => void handleCreate()}>
               {busy === "create" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Create workflow
             </Button>
@@ -135,6 +158,19 @@ export default function AutomationsPage() {
               <div className="space-y-2" aria-busy="true">
                 <SkeletonCard />
                 <SkeletonCard />
+              </div>
+            ) : error && workflows.length === 0 ? (
+              <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+                <p className="text-sm font-medium text-foreground">Could not load workflows</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 [@media(pointer:coarse)]:min-h-11"
+                  onClick={() => void loadWorkflows()}
+                >
+                  Retry
+                </Button>
               </div>
             ) : workflows.length === 0 ? (
               <EmptyState
@@ -148,17 +184,17 @@ export default function AutomationsPage() {
                 }}
               />
             ) : (
-              <ul className="divide-y rounded-lg border bg-white/90">
+              <ul className="divide-y rounded-sm border border-border bg-card">
                 {workflows.map((w) => (
                   <li key={w.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <div>
                       <p className="font-medium">{w.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs text-muted-foreground tabular-nums">
                         <Badge variant="outline" className="mr-2">{w.status}</Badge>
                         {w.triggerType} · runs {w.runCount ?? 0}
                       </p>
                     </div>
-                    <Button size="sm" variant="outline" disabled={busy === `run-${w.id}`} onClick={() => void handleRun(w.id)}>
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === `run-${w.id}`} onClick={() => void handleRun(w.id)}>
                       {busy === `run-${w.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="mr-1 h-3 w-3" />}
                       Run
                     </Button>

@@ -80,23 +80,24 @@ function Chat() {
         </div>
         <div
           data-tour="all-set"
-          className="flex items-center gap-2 rounded-xl border border-border bg-[#0d1117] p-3"
+          className="flex items-center gap-2 rounded-sm border border-border bg-foreground p-3"
         >
-          <code className="flex-1 font-mono text-xs text-[#e6edf3]">{npxCommand}</code>
+          <code className="flex-1 font-mono text-xs text-background">{npxCommand}</code>
           <button
             type="button"
             onClick={() => copy(npxCommand)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 text-[#e6edf3]"
+            aria-label="Copy command"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-background/30 text-background [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
             title="Copy command"
           >
-            {copied ? <Check className="h-4 w-4 text-emerald-400" /> : <Copy className="h-4 w-4" />}
+            {copied ? <Check className="h-4 w-4 text-background" /> : <Copy className="h-4 w-4" />}
           </button>
         </div>
       </div>
 
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground">Snippet (Worker URL already filled)</p>
-        <pre className="max-h-48 overflow-auto rounded-xl border border-border bg-[#0d1117] p-3 font-mono text-[11px] text-[#e6edf3]">
+        <pre className="max-h-48 overflow-auto rounded-sm border border-border bg-foreground p-3 font-mono text-xs text-background">
           {snippet}
         </pre>
         <p className="text-xs text-muted-foreground">
@@ -106,13 +107,13 @@ function Chat() {
       </div>
 
       <div className="grid gap-2 sm:grid-cols-3" data-tour="explore-features">
-        <Link href="/settings/agent-tools" className="rounded-xl border border-border p-3 text-sm hover:bg-muted">
+        <Link href="/settings/agent-tools" className="rounded-sm border border-border p-3 text-sm hover:bg-muted [@media(pointer:coarse)]:min-h-11">
           Add an approval rule
         </Link>
-        <Link href="/integrations" className="rounded-xl border border-border p-3 text-sm hover:bg-muted">
+        <Link href="/integrations" className="rounded-sm border border-border p-3 text-sm hover:bg-muted [@media(pointer:coarse)]:min-h-11">
           Connect Slack or Telegram
         </Link>
-        <Link href="/rooms" className="rounded-xl border border-border p-3 text-sm hover:bg-muted">
+        <Link href="/rooms" className="rounded-sm border border-border p-3 text-sm hover:bg-muted [@media(pointer:coarse)]:min-h-11">
           Invite a teammate
         </Link>
       </div>
@@ -128,27 +129,27 @@ function Chat() {
         <button
           type="button"
           onClick={handleOpenConsole}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-primary px-8 text-sm font-semibold text-white"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-sm bg-primary px-8 text-sm font-semibold text-primary-foreground"
         >
           Open console
           <ExternalLink className="h-4 w-4" />
         </button>
         <Link
           href="/docs"
-          className="inline-flex h-11 items-center justify-center rounded-lg border border-border px-6 text-sm font-medium"
+          className="inline-flex h-11 items-center justify-center rounded-sm border border-border px-6 text-sm font-medium"
         >
           Docs
         </Link>
         <Link
           href="https://discord.gg/fluxychat"
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-border px-6 text-sm font-medium"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-sm border border-border px-6 text-sm font-medium"
         >
           <MessageSquare className="h-4 w-4" />
           Discord
         </Link>
       </div>
 
-      {w.error ? <p className="text-center text-xs text-red-500">{w.error}</p> : null}
+      {w.error ? <p role="alert" className="text-center text-xs text-destructive">{w.error}</p> : null}
     </div>
   );
 }

@@ -25,7 +25,7 @@ export default function OnboardingPage() {
 
       {wizard.isReviewMode ? (
         <p
-          className="mb-4 rounded-xl border border-border bg-muted/40 px-3 py-2 text-center text-xs text-muted-foreground"
+          className="mb-4 rounded-sm border border-border bg-muted/40 px-3 py-2 text-center text-xs text-muted-foreground"
           data-testid="onboarding-review-banner"
         >
           Review mode: your Quickstart is already complete, so nothing auto-advances. Buttons
@@ -34,7 +34,7 @@ export default function OnboardingPage() {
       ) : null}
 
       {wizard.notice && !wizard.error ? (
-        <p className="mb-4 text-center text-xs text-emerald-700">{wizard.notice}</p>
+        <p role="status" className="mb-4 text-center text-xs text-[var(--accent-text)]">{wizard.notice}</p>
       ) : null}
 
       <OnboardingPlayground wizard={wizard} />

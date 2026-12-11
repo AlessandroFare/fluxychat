@@ -35,7 +35,7 @@ function statusBadge(status: string) {
 }
 
 export default function BridgesPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [loading, setLoading] = useState(true);
@@ -237,13 +237,13 @@ export default function BridgesPage() {
           <>
             <Link
               href="/bridges/forms"
-              className="inline-flex h-7 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60"
+              className="inline-flex h-7 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 [@media(pointer:coarse)]:min-h-11"
             >
               WhatsApp / RCS forms
             </Link>
             <Link
               href="/bridges/matrix"
-              className="inline-flex h-7 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60"
+              className="inline-flex h-7 items-center justify-center rounded-md border border-border bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/60 [@media(pointer:coarse)]:min-h-11"
             >
               Matrix federation
             </Link>
@@ -252,13 +252,13 @@ export default function BridgesPage() {
       />
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token && (
+      {hasHydrated && !token && (
         <Panel className="p-4 text-sm text-muted-foreground">
           Admin JWT required. Copy one from <Link href="/projects" className="text-primary underline">Projects</Link>.
         </Panel>
       )}
 
-      {loading ? (
+      {loading || !hasHydrated ? (
         <div className="space-y-3" aria-busy="true">
           <SkeletonCard />
           <SkeletonCard />
@@ -267,24 +267,45 @@ export default function BridgesPage() {
         <div className="space-y-8">
           <Section title="Create bridge">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <div className="flex gap-2">
-                <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={platform} onChange={(e) => setPlatform(e.target.value as "slack" | "discord")}>
-                  <option value="slack">Slack</option>
-                  <option value="discord">Discord</option>
-                </select>
-                <Input id="bridge-name" className="flex-1" placeholder="Bridge name" value={bridgeName} onChange={(e) => setBridgeName(e.target.value)} />
+              <div className="flex items-end gap-2">
+                <div>
+                  <label htmlFor="bridge-platform" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Platform
+                  </label>
+                  <select id="bridge-platform" className="rounded-md border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={platform} onChange={(e) => setPlatform(e.target.value as "slack" | "discord")}>
+                    <option value="slack">Slack</option>
+                    <option value="discord">Discord</option>
+                  </select>
+                </div>
+                <div className="flex-1">
+                  <label htmlFor="bridge-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    Bridge name
+                  </label>
+                  <Input id="bridge-name" placeholder="Bridge name" value={bridgeName} onChange={(e) => setBridgeName(e.target.value)} />
+                </div>
               </div>
-              <Input type="password" placeholder="Bot token (optional; encrypted at rest with the server key)" value={botToken} onChange={(e) => setBotToken(e.target.value)} />
-              <Input
-                type="password"
-                placeholder={platform === "slack" ? "Signing secret (Slack, optional)" : "Application public key (Discord, optional)"}
-                value={signingSecret}
-                onChange={(e) => setSigningSecret(e.target.value)}
-              />
+              <div>
+                <label htmlFor="bridge-bot-token" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Bot token (optional)
+                </label>
+                <Input id="bridge-bot-token" type="password" placeholder="Bot token (optional; encrypted at rest with the server key)" value={botToken} onChange={(e) => setBotToken(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="bridge-signing-secret" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {platform === "slack" ? "Signing secret (Slack, optional)" : "Application public key (Discord, optional)"}
+                </label>
+                <Input
+                  id="bridge-signing-secret"
+                  type="password"
+                  placeholder={platform === "slack" ? "Signing secret (Slack, optional)" : "Application public key (Discord, optional)"}
+                  value={signingSecret}
+                  onChange={(e) => setSigningSecret(e.target.value)}
+                />
+              </div>
               <p className="text-xs text-muted-foreground">
                 Inbound webhooks are rejected (503) until a signing secret is set: Slack signs with x-slack-signature, Discord with ed25519.
               </p>
-              <Button size="sm" disabled={!token || busy === "create"} onClick={() => void handleCreateBridge()}>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "create"} onClick={() => void handleCreateBridge()}>
                 {busy === "create" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                 Create bridge
               </Button>
@@ -292,7 +313,20 @@ export default function BridgesPage() {
           </Section>
 
           <Section title={`Bridges (${bridges.length})`}>
-            {bridges.length === 0 ? (
+            {error && bridges.length === 0 ? (
+              <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+                <p className="text-sm font-medium text-foreground">Could not load bridges</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 [@media(pointer:coarse)]:min-h-11"
+                  onClick={() => void loadBridges()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : bridges.length === 0 ? (
               <EmptyState
                 compact
                 icon={ArrowRightLeft}
@@ -312,38 +346,40 @@ export default function BridgesPage() {
                     <Panel key={bridge.id} className={`p-4 space-y-3 ${isSelected ? "ring-1 ring-primary" : ""}`}>
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <p className="text-sm font-semibold">{bridge.name}</p>
+                          <p className={`text-sm ${isSelected ? "font-semibold" : "font-medium"}`}>{bridge.name}</p>
                           <p className="text-xs text-muted-foreground font-mono">{bridge.id} · {bridge.platform}</p>
-                          <p className="text-xs text-muted-foreground">Created {formatDateTime(bridge.createdAt)}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Created <time dateTime={bridge.createdAt}>{formatDateTime(bridge.createdAt)}</time>
+                          </p>
                         </div>
                         <div className="flex items-center gap-2">
                           {statusBadge(bridge.status)}
-                          <Button size="sm" variant="outline" onClick={() => void loadBridgeDetail(bridge.id)}>Configure</Button>
+                          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-current={isSelected || undefined} onClick={() => void loadBridgeDetail(bridge.id)}>Configure</Button>
                           {bridge.status === "connected" ? (
-                            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleDisconnect(bridge.id)}>
-                              <Unplug className="h-3 w-3" />
+                            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Disconnect bridge ${bridge.name}`} disabled={!!busy} onClick={() => void handleDisconnect(bridge.id)}>
+                              <Unplug className="h-3 w-3" aria-hidden />
                             </Button>
                           ) : (
-                            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void handleConnect(bridge.id)}>
-                              <Zap className="h-3 w-3" />
+                            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Connect bridge ${bridge.name}`} disabled={!!busy} onClick={() => void handleConnect(bridge.id)}>
+                              <Zap className="h-3 w-3" aria-hidden />
                             </Button>
                           )}
-                          <Button size="sm" variant="destructive" disabled={!!busy} onClick={() => void handleDeleteBridge(bridge.id)}>
-                            <Trash2 className="h-3 w-3" />
+                          <Button size="sm" variant="destructive" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Delete bridge ${bridge.name}`} disabled={!!busy} onClick={() => void handleDeleteBridge(bridge.id)}>
+                            <Trash2 className="h-3 w-3" aria-hidden />
                           </Button>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 text-xs">
                         <code className="flex-1 truncate rounded bg-muted/50 px-2 py-1">{webhookUrl}</code>
-                        <Button size="sm" variant="ghost" onClick={() => copyWebhook(webhookUrl)}>
-                          <Copy className="h-3 w-3" />
+                        <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Copy webhook URL for ${bridge.name}`} onClick={() => copyWebhook(webhookUrl)}>
+                          <Copy className="h-3 w-3" aria-hidden />
                         </Button>
                       </div>
                       {bridge.errorMessage && (
-                        <p className="text-xs text-red-600">{bridge.errorMessage}</p>
+                        <p className="text-xs text-destructive">{bridge.errorMessage}</p>
                       )}
                       {!bridge.hasSigningSecret && (
-                        <p className="text-xs text-amber-600">
+                        <p className="text-xs text-amber-700 dark:text-amber-400">
                           Inbound webhooks return 503 until a signing secret is set. Add one under Secrets below.
                         </p>
                       )}
@@ -358,11 +394,21 @@ export default function BridgesPage() {
             <Section title={`Mappings: ${selectedBridge.name}`}>
               <Panel className="p-4 space-y-3">
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <RoomPicker token={token} value={mapRoomId} onChange={setMapRoomId} />
-                  <Input placeholder="External channel ID" value={mapChannelId} onChange={(e) => setMapChannelId(e.target.value)} />
-                  <Input placeholder="Channel name (optional)" value={mapChannelName} onChange={(e) => setMapChannelName(e.target.value)} />
+                  <RoomPicker token={token} value={mapRoomId} onChange={setMapRoomId} label="Room" />
+                  <div>
+                    <label htmlFor="bridge-map-channel-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      External channel ID
+                    </label>
+                    <Input id="bridge-map-channel-id" placeholder="External channel ID" value={mapChannelId} onChange={(e) => setMapChannelId(e.target.value)} />
+                  </div>
+                  <div>
+                    <label htmlFor="bridge-map-channel-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                      Channel name (optional)
+                    </label>
+                    <Input id="bridge-map-channel-name" placeholder="Channel name (optional)" value={mapChannelName} onChange={(e) => setMapChannelName(e.target.value)} />
+                  </div>
                 </div>
-                <Button size="sm" disabled={!token || busy === "mapping"} onClick={() => void handleCreateMapping()}>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "mapping"} onClick={() => void handleCreateMapping()}>
                   {busy === "mapping" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                   Add mapping
                 </Button>
@@ -372,8 +418,8 @@ export default function BridgesPage() {
                   mappings.map((m) => (
                     <div key={m.id} className="flex items-center justify-between border-t border-border pt-2 text-sm">
                       <span>Room <code>{m.fluxychatRoomId}</code> ↔ <code>{m.externalChannelId}</code></span>
-                      <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => void handleDeleteMapping(m.id)}>
-                        <Trash2 className="h-3 w-3" />
+                      <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Remove mapping to ${m.externalChannelId}`} disabled={!!busy} onClick={() => void handleDeleteMapping(m.id)}>
+                        <Trash2 className="h-3 w-3" aria-hidden />
                       </Button>
                     </div>
                   ))
@@ -385,15 +431,27 @@ export default function BridgesPage() {
           {selectedBridge && (
             <Section title={`Secrets: ${selectedBridge.name}`}>
               <Panel className="p-4 space-y-3 max-w-xl">
-                <Input type="password" placeholder="New bot token (optional)" value={patchToken} onChange={(e) => setPatchToken(e.target.value)} />
-                <Input
-                  type="password"
-                  placeholder={selectedBridge.platform === "slack" ? "New signing secret (Slack)" : "New application public key (Discord)"}
-                  value={patchSecret}
-                  onChange={(e) => setPatchSecret(e.target.value)}
-                />
+                <div>
+                  <label htmlFor="bridge-patch-token" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    New bot token (optional)
+                  </label>
+                  <Input id="bridge-patch-token" type="password" placeholder="New bot token (optional)" value={patchToken} onChange={(e) => setPatchToken(e.target.value)} />
+                </div>
+                <div>
+                  <label htmlFor="bridge-patch-secret" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    {selectedBridge.platform === "slack" ? "New signing secret (Slack)" : "New application public key (Discord)"}
+                  </label>
+                  <Input
+                    id="bridge-patch-secret"
+                    type="password"
+                    placeholder={selectedBridge.platform === "slack" ? "New signing secret (Slack)" : "New application public key (Discord)"}
+                    value={patchSecret}
+                    onChange={(e) => setPatchSecret(e.target.value)}
+                  />
+                </div>
                 <Button
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={!token || busy === "patch" || (!patchToken.trim() && !patchSecret.trim())}
                   onClick={() => void handlePatchBridge(selectedBridge.id)}
                 >
@@ -418,7 +476,7 @@ export default function BridgesPage() {
                   deliveries.map((d) => (
                     <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-sm">
                       <span className="truncate">
-                        <code>{d.fluxychatMessageId ?? "None"}</code> → <code>{d.externalChannelId}</code>
+                        <code>{d.fluxychatMessageId ?? "Not recorded"}</code> → <code>{d.externalChannelId}</code>
                       </span>
                       <span className="flex items-center gap-2 text-xs text-muted-foreground">
                         {d.status === "delivered" ? (
@@ -428,7 +486,7 @@ export default function BridgesPage() {
                         ) : (
                           <Badge variant="destructive">{d.status}</Badge>
                         )}
-                        <span>
+                        <span className="tabular-nums">
                           {d.attemptCount} attempt{d.attemptCount === 1 ? "" : "s"}
                         </span>
                         {d.lastError ? <code>{d.lastError}</code> : null}

@@ -96,9 +96,25 @@ export function OpsMcpConnectionsCard({ token }: { token: string }) {
       {!token ? (
         <p className="text-sm text-muted-foreground">Sign in with a project token to connect MCP accounts.</p>
       ) : loading ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading
         </p>
+      ) : null}
+
+      {error && token && !oauthServers.length ? (
+        <div className="mb-3 rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load MCP connections</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2 [@media(pointer:coarse)]:min-h-11"
+            onClick={reload}
+          >
+            Retry
+          </Button>
+        </div>
       ) : null}
 
       {oauthServers.length ? (
@@ -106,7 +122,7 @@ export function OpsMcpConnectionsCard({ token }: { token: string }) {
           {oauthServers.map((server) => {
             const connection = connectionFor(server.id);
             return (
-              <li key={server.id} className="rounded-lg border border-border px-3 py-2 text-sm">
+              <li key={server.id} className="rounded-sm border border-border px-3 py-2 text-sm">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-medium">
@@ -125,6 +141,7 @@ export function OpsMcpConnectionsCard({ token }: { token: string }) {
                     <Button
                       type="button"
                       size="sm"
+                      className="[@media(pointer:coarse)]:min-h-11"
                       disabled={!token || busy !== null}
                       onClick={() => void connect(server)}
                     >
@@ -135,6 +152,7 @@ export function OpsMcpConnectionsCard({ token }: { token: string }) {
                         type="button"
                         size="sm"
                         variant="secondary"
+                        className="[@media(pointer:coarse)]:min-h-11"
                         disabled={!token || busy !== null}
                         onClick={() => void disconnect(connection)}
                       >
@@ -147,7 +165,7 @@ export function OpsMcpConnectionsCard({ token }: { token: string }) {
             );
           })}
         </ul>
-      ) : token && !loading ? (
+      ) : token && !loading && !error ? (
         <p className="text-sm text-muted-foreground">No per-user OAuth MCP server registered.</p>
       ) : null}
     </Section>

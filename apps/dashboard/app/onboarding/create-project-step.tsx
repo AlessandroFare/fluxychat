@@ -42,7 +42,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
             onAdminJwtChange={w.setAdminJwt}
             onContinue={() => {}}
           />
-          {w.error && <p className="text-xs text-red-500">{w.error}</p>}
+          {w.error && <p className="text-xs text-destructive">{w.error}</p>}
         </div>
       )}
 
@@ -50,7 +50,9 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
       {w.adminJwt.trim() && (
         <div className="space-y-5" data-tour="create-project">
           <div>
-            <h3 className="text-lg font-semibold text-foreground">Project name</h3>
+            <label htmlFor="onboarding-project-name" className="block text-lg font-semibold text-foreground">
+              Project name
+            </label>
             <p className="mt-1 text-sm text-muted-foreground">
               One name. Then you can try an agent that asks before it spends money.
             </p>
@@ -59,9 +61,9 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
           {w.project?.id ? (
             <div className="space-y-4">
               {/* Success card */}
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5">
-                <div className="flex items-center gap-2.5 text-emerald-700">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white">
+              <div className="rounded-sm border border-[var(--accent-text)]/40 bg-success/10 p-5">
+                <div className="flex items-center gap-2.5 text-[var(--accent-text)]">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full border border-[var(--accent-text)]">
                     <Check className="h-4 w-4" strokeWidth={2.5} />
                   </div>
                   <span className="font-semibold">{w.project.name}</span>
@@ -75,16 +77,17 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
                 <p className="mt-2 font-mono text-[11px] text-muted-foreground">Project id: {w.project.id}</p>
                 {w.memberJwt ? (
                   <div className="mt-2 flex items-center gap-2">
-                    <pre className="max-h-16 flex-1 overflow-auto rounded border bg-[#0d1117] p-2 font-mono text-[10px] text-[#e6edf3]">
+                    <pre className="max-h-16 flex-1 overflow-auto rounded border bg-foreground p-2 font-mono text-xs text-background">
                       {w.memberJwt.slice(0, 48)}…
                     </pre>
                     <button
                       type="button"
                       onClick={handleCopyToken}
+                      aria-label="Copy member token"
                       className={cn(
-                        "flex h-8 w-8 shrink-0 items-center justify-center rounded border",
+                        "flex h-8 w-8 shrink-0 items-center justify-center rounded border [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11",
                         copied
-                          ? "border-emerald-300 text-emerald-600"
+                          ? "border-[var(--accent-text)] text-[var(--accent-text)]"
                           : "border-border text-muted-foreground",
                       )}
                       title="Copy JWT"
@@ -96,7 +99,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
               </details>
 
               {w.notice && (
-                <p className="text-xs text-emerald-600">{w.notice}</p>
+                <p role="status" className="text-xs text-[var(--accent-text)]">{w.notice}</p>
               )}
             </div>
           ) : (
@@ -119,6 +122,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
               {/* eslint-disable react-hooks/refs -- the wizard hook result carries projectNameInputRef; the compiler treats every property of that object as ref-like */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <Input
+                  id="onboarding-project-name"
                   data-testid="project-name-input"
                   ref={w.projectNameInputRef}
                   value={w.projectName}
@@ -153,7 +157,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
 
               <button
                 type="button"
-                className="self-start text-xs text-muted-foreground underline underline-offset-2 disabled:opacity-50"
+                className="self-start text-xs text-muted-foreground underline underline-offset-2 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
                 onClick={() => {
                   w.setProjectName("My first project");
                   w.projectNameInputRef.current?.focus();
@@ -163,7 +167,7 @@ export function CreateProjectStep({ wizard: w }: CreateProjectStepProps) {
                 Use default name
               </button>
 
-              {w.error && <p className="text-xs text-red-500">{w.error}</p>}
+              {w.error && <p className="text-xs text-destructive">{w.error}</p>}
             </div>
           )}
         </div>

@@ -162,34 +162,46 @@ export function RealtimeEventInspector({
         <p className="text-sm text-muted-foreground">Admin JWT required to attach inspector.</p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-3">
-        <Input
-          value={roomId}
-          onChange={(e) => setRoomId(e.target.value)}
-          placeholder="Room id"
-        />
-        <Input
-          value={userId}
-          onChange={(e) => setUserId(e.target.value)}
-          placeholder="JWT sub / user id"
-        />
-        <Input
-          value={filterType}
-          onChange={(e) => setFilterType(e.target.value)}
-          placeholder="Filter by type (e.g. message)"
-        />
+        <div>
+          <label htmlFor="realtime-room-id" className="mb-1 block text-xs font-medium text-muted-foreground">Room ID</label>
+          <Input
+            id="realtime-room-id"
+            value={roomId}
+            onChange={(e) => setRoomId(e.target.value)}
+            placeholder="Room id"
+          />
+        </div>
+        <div>
+          <label htmlFor="realtime-user-id" className="mb-1 block text-xs font-medium text-muted-foreground">JWT sub / user ID</label>
+          <Input
+            id="realtime-user-id"
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            placeholder="JWT sub / user id"
+          />
+        </div>
+        <div>
+          <label htmlFor="realtime-filter-type" className="mb-1 block text-xs font-medium text-muted-foreground">Filter by type</label>
+          <Input
+            id="realtime-filter-type"
+            value={filterType}
+            onChange={(e) => setFilterType(e.target.value)}
+            placeholder="Filter by type (e.g. message)"
+          />
+        </div>
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-semibold text-foreground">Channel live</span>
-            <Button type="button" variant="outline" className="h-7 px-2 text-xs" onClick={() => void refreshLive()}>
+            <Button type="button" variant="outline" className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11" onClick={() => void refreshLive()}>
               Refresh
             </Button>
           </div>
-          {liveError ? <p className="text-amber-600">{liveError}</p> : null}
+          {liveError ? <p role="alert" className="text-amber-700 dark:text-amber-300">{liveError}</p> : null}
           {live ? (
-            <ul className="space-y-1 text-muted-foreground">
+            <ul className="space-y-1 text-muted-foreground tabular-nums">
               <li>
                 Occupied: <span className="text-foreground">{live.occupied ? "yes" : "no"}</span> · online{" "}
                 {live.online} · users {live.userCount}
@@ -210,7 +222,8 @@ export function RealtimeEventInspector({
                   <Button
                     type="button"
                     variant="outline"
-                    className="ml-auto h-6 shrink-0 px-1.5 text-[10px]"
+                    className="ml-auto h-6 shrink-0 px-1.5 text-xs [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                    aria-label={`Terminate socket ${sid}`}
                     disabled={terminating === sid}
                     onClick={() => void handleTerminateSocket(sid)}
                   >
@@ -224,37 +237,44 @@ export function RealtimeEventInspector({
 
         <div className="rounded-md border border-border/60 bg-muted/20 p-3 text-xs">
           <p className="mb-2 font-semibold text-foreground">Trigger event (HTTP)</p>
+          <label htmlFor="realtime-trigger-name" className="mb-1 block text-xs font-medium text-muted-foreground">Event name</label>
           <Input
+            id="realtime-trigger-name"
             className="mb-2"
             value={triggerName}
             onChange={(e) => setTriggerName(e.target.value)}
             placeholder="Event name"
           />
+          <label htmlFor="realtime-trigger-data" className="mb-1 block text-xs font-medium text-muted-foreground">Event data (JSON)</label>
           <textarea
-            className="mb-2 w-full rounded border border-border/60 bg-background px-2 py-1 font-mono text-[11px]"
+            id="realtime-trigger-data"
+            className="mb-2 w-full rounded border border-border/60 bg-background px-2 py-1 font-mono text-xs"
             rows={3}
             value={triggerData}
             onChange={(e) => setTriggerData(e.target.value)}
           />
-          <Button type="button" variant="outline" className="h-7 px-2 text-xs" onClick={() => void handleTrigger()}>
+          <Button type="button" variant="outline" className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11" onClick={() => void handleTrigger()}>
             Send trigger
           </Button>
-          {triggerStatus ? <p className="mt-2 text-muted-foreground">{triggerStatus}</p> : null}
+          {triggerStatus ? <p role="status" className="mt-2 text-muted-foreground">{triggerStatus}</p> : null}
         </div>
       </div>
 
       <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
         <span
+          aria-hidden="true"
           className={cn(
             "inline-flex h-2 w-2 rounded-full",
-            connected ? "bg-emerald-500" : "bg-muted-foreground/40",
+            connected ? "bg-[var(--success)]" : "bg-muted-foreground/40",
           )}
         />
-        {connected ? "Connected" : "Disconnected"} · {filtered.length} event(s)
+        <span className="tabular-nums">
+          {connected ? "Connected" : "Disconnected"} · {filtered.length} event(s)
+        </span>
         <Button
           type="button"
           variant="outline"
-          className="ml-auto h-7 px-2 text-xs"
+          className="ml-auto h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
           onClick={() => setEntries([])}
         >
           Clear

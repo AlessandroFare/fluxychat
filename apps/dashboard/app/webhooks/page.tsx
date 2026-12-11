@@ -44,14 +44,14 @@ function statusBadge(s: WebhookSummary): { label: string; tone: "ok" | "warn" | 
 }
 
 const TONE_CLASS: Record<string, string> = {
-  ok: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  warn: "bg-amber-50 text-amber-800 border-amber-200",
-  danger: "bg-red-50 text-red-700 border-red-200",
-  muted: "bg-slate-50 text-slate-600 border-slate-200",
+  ok: "bg-success/10 text-[var(--accent-text)] border-[var(--accent-text)]/40",
+  warn: "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/40",
+  danger: "bg-destructive/10 text-destructive border-destructive/40",
+  muted: "bg-muted text-muted-foreground border-border",
 };
 
 export default function WebhooksPage() {
-  const { adminJwt, activeProject } = useDashboardSession();
+  const { adminJwt, activeProject, hasHydrated } = useDashboardSession();
   const [webhooks, setWebhooks] = useState<WebhookSummary[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export default function WebhooksPage() {
         description="Outbound HTTP endpoints that receive FluxyChat events. Add an endpoint to get notified about messages, mentions, and room changes."
       />
 
-      {!adminJwt.trim() ? (
+      {hasHydrated && !adminJwt.trim() ? (
         <Banner variant="warning">Mint an admin JWT in Quickstart to manage webhooks.</Banner>
       ) : error ? (
         <Banner variant="error">{error}</Banner>
@@ -108,12 +108,27 @@ export default function WebhooksPage() {
         title="Endpoints"
         description="Each row is a registered webhook. The badge shows the last delivery outcome; an amber pill means 3+ consecutive failures."
       >
-        {loading && webhooks == null ? (
-          <div className="flex flex-col gap-2">
+        {(!hasHydrated || loading) && webhooks == null ? (
+          <div className="flex flex-col gap-2" aria-busy="true">
             <SkeletonCard />
             <SkeletonCard />
           </div>
-        ) : webhooks == null ? null : webhooks.length === 0 ? (
+        ) : webhooks == null ? null : error && webhooks.length === 0 ? (
+          <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+            <p className="text-sm font-medium text-foreground">Could not load webhooks</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="mt-2 [@media(pointer:coarse)]:min-h-11"
+              onClick={() => void load()}
+              disabled={loading}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : webhooks.length === 0 ? (
           <EmptyState
             icon={Plus}
             title="No webhooks yet"
@@ -131,15 +146,15 @@ export default function WebhooksPage() {
               return (
                 <li
                   key={w.webhookId}
-                  className="flex flex-col gap-2 rounded-xl bg-white/80 shadow-[var(--shadow-2)] p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 rounded-sm border border-border p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <code className="truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-slate-800">
+                      <code className="min-w-0 break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground" title={w.url}>
                         {w.url}
                       </code>
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide ${TONE_CLASS[badge.tone]}`}
+                        className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium uppercase tracking-wide tabular-nums ${TONE_CLASS[badge.tone]}`}
                       >
                         {badge.tone === "ok" ? (
                           <CheckCircle2 className="h-3 w-3" aria-hidden />
@@ -150,12 +165,12 @@ export default function WebhooksPage() {
                         {failing ? ` · ${w.consecutiveFailures}x` : ""}
                       </span>
                     </div>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">
+                    <p className="mt-1 break-words text-xs text-muted-foreground">
                       Events: {w.eventTypes || "all"} · Added{" "}
-                      {formatDateTime(w.webhookCreatedAt)}
+                      <time dateTime={w.webhookCreatedAt}>{formatDateTime(w.webhookCreatedAt)}</time>
                     </p>
                     {w.lastDelivery?.lastError ? (
-                      <p className="mt-1 truncate text-xs text-red-700">
+                      <p className="mt-1 break-all text-xs text-destructive">
                         Last error: {w.lastDelivery.lastError}
                       </p>
                     ) : null}
@@ -163,7 +178,8 @@ export default function WebhooksPage() {
                   <div className="flex items-center gap-2 sm:flex-col sm:items-end">
                     {w.lastDelivery ? (
                       <span className="text-xs text-muted-foreground">
-                        Last delivery: {formatDateTime(w.lastDelivery.createdAt)}
+                        Last delivery:{" "}
+                        <time dateTime={w.lastDelivery.createdAt}>{formatDateTime(w.lastDelivery.createdAt)}</time>
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground">
@@ -172,7 +188,7 @@ export default function WebhooksPage() {
                     )}
                     <Link
                       href={`/admin/webhooks/${w.webhookId}`}
-                      className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline"
+                      className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline [@media(pointer:coarse)]:min-h-11"
                     >
                       Details <ExternalLink className="h-3 w-3" aria-hidden />
                     </Link>
@@ -187,6 +203,7 @@ export default function WebhooksPage() {
             type="button"
             variant="outline"
             size="sm"
+            className="[@media(pointer:coarse)]:min-h-11"
             onClick={() => void load()}
             disabled={loading}
           >
@@ -199,7 +216,7 @@ export default function WebhooksPage() {
         title="Recent deliveries"
         description="Latest delivery attempts for this project. Resend queues the stored payload again under the same delivery id."
       >
-        <WebhookDeliveriesPanel token={adminJwt} />
+        <WebhookDeliveriesPanel token={adminJwt} hydrated={hasHydrated} />
       </Section>
 
       <Section title="Event catalog" description="All 17 webhook event types available via createWebhookEventCatalog() SDK module.">

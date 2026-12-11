@@ -11,6 +11,7 @@ import { Button, EmptyState, Input, Panel, Section, SkeletonCard, Textarea } fro
 import { Badge } from "~/components/ui/badge";
 import { docsSiteHref } from "@/lib/hosted-product";
 import { useDashboardSession } from "../components/dashboard-session";
+import { formatDateTime } from "@/lib/format-datetime";
 import { messageFromUnknown } from "@/lib/error-message";
 import {
   createKbSource,
@@ -34,7 +35,7 @@ const SOURCE_TYPES: { value: KbSourceType; label: string }[] = [
 ];
 
 export default function KnowledgePage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [sources, setSources] = useState<KbSource[]>([]);
@@ -158,7 +159,12 @@ export default function KnowledgePage() {
 
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token ? (
+      {!hasHydrated ? (
+        <div className="space-y-2" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
           Admin JWT required. Open{" "}
           <Link href="/projects" className="font-medium underline-offset-2 hover:underline">
@@ -170,25 +176,41 @@ export default function KnowledgePage() {
         <div className="space-y-8">
           <Section title="Add connector">
             <div className="grid gap-3 md:grid-cols-3">
-              <Input id="kb-source-name" placeholder="Source name" value={newName} onChange={(e) => setNewName(e.target.value)} />
-              <select
-                className="h-8 rounded-md border border-input bg-background px-2 text-sm"
-                value={newType}
-                onChange={(e) => setNewType(e.target.value as KbSourceType)}
-              >
-                {SOURCE_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+              <div>
+                <label htmlFor="kb-source-name" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Source name
+                </label>
+                <Input id="kb-source-name" placeholder="Source name" value={newName} onChange={(e) => setNewName(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="kb-source-type" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Source type
+                </label>
+                <select
+                  id="kb-source-type"
+                  className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value as KbSourceType)}
+                >
+                  {SOURCE_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
               {newType === "url" ? (
-                <Input placeholder="https://docs.example.com/page" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} />
+                <div>
+                  <label htmlFor="kb-source-url" className="mb-1 block text-xs font-medium text-muted-foreground">
+                    URL
+                  </label>
+                  <Input id="kb-source-url" placeholder="https://docs.example.com/page" value={newUrl} onChange={(e) => setNewUrl(e.target.value)} />
+                </div>
               ) : (
                 <span className="flex items-center text-xs text-muted-foreground">OAuth sync: paste content on sync</span>
               )}
             </div>
-            <Button className="mt-3" size="sm" disabled={creating} onClick={() => void handleCreate()}>
+            <Button className="mt-3 [@media(pointer:coarse)]:min-h-11" size="sm" disabled={creating} onClick={() => void handleCreate()}>
               {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Plus className="mr-2 h-4 w-4" />}
               Add source
             </Button>
@@ -199,6 +221,19 @@ export default function KnowledgePage() {
               <div className="space-y-2" aria-busy="true">
                 <SkeletonCard />
                 <SkeletonCard />
+              </div>
+            ) : error && sources.length === 0 ? (
+              <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+                <p className="text-sm font-medium text-foreground">Could not load sources</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-2 [@media(pointer:coarse)]:min-h-11"
+                  onClick={() => void loadSources()}
+                >
+                  Retry
+                </Button>
               </div>
             ) : sources.length === 0 ? (
               <EmptyState
@@ -212,7 +247,7 @@ export default function KnowledgePage() {
                 }}
               />
             ) : (
-              <ul className="divide-y rounded-lg bg-white/90 shadow-[var(--shadow-2)]">
+              <ul className="divide-y rounded-sm border border-border bg-card">
                 {sources.map((s) => (
                   <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
                     <div>
@@ -220,13 +255,21 @@ export default function KnowledgePage() {
                       <p className="text-xs text-muted-foreground">
                         <Badge variant="outline" className="mr-2">{s.type}</Badge>
                         {s.config?.url ? s.config.url : s.id}
-                        {s.lastSyncedAt ? ` · synced ${s.lastSyncedAt}` : ""}
+                        {s.lastSyncedAt ? (
+                          <>
+                            {" · synced "}
+                            <time dateTime={s.lastSyncedAt}>{formatDateTime(s.lastSyncedAt)}</time>
+                          </>
+                        ) : (
+                          " · Not synced yet"
+                        )}
                       </p>
                     </div>
                     <div className="flex gap-2">
                       <Button
                         size="sm"
                         variant="outline"
+                        className="[@media(pointer:coarse)]:min-h-11"
                         disabled={syncSourceId === s.id}
                         onClick={() => void handleSync(s)}
                       >
@@ -238,7 +281,7 @@ export default function KnowledgePage() {
                           </>
                         )}
                       </Button>
-                      <Button size="sm" variant="ghost" className="text-red-700" aria-label={`Delete source ${s.name}`} onClick={() => setPendingDelete(s)}>
+                      <Button size="sm" variant="ghost" className="text-destructive [@media(pointer:coarse)]:min-h-11" aria-label={`Delete source ${s.name}`} onClick={() => setPendingDelete(s)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -249,8 +292,15 @@ export default function KnowledgePage() {
           </Section>
 
           <Section title="Manual ingest (non-URL sources)">
-            <Input className="mb-2" placeholder="Document title" value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} />
+            <label htmlFor="kb-doc-title" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Document title
+            </label>
+            <Input id="kb-doc-title" className="mb-2" placeholder="Document title" value={pasteTitle} onChange={(e) => setPasteTitle(e.target.value)} />
+            <label htmlFor="kb-doc-content" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Document content
+            </label>
             <Textarea
+              id="kb-doc-content"
               rows={5}
               placeholder="Paste Markdown or plain text, then click Sync on the source row."
               value={pasteContent}
@@ -259,15 +309,20 @@ export default function KnowledgePage() {
           </Section>
 
           <Section title="Search index">
-            <div className="flex flex-wrap gap-2">
-              <Input
-                className="max-w-md"
-                placeholder="Ask or keyword search…"
-                value={searchQ}
-                onChange={(e) => setSearchQ(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
-              />
-              <Button size="sm" disabled={searching} onClick={() => void handleSearch()}>
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="max-w-md flex-1">
+                <label htmlFor="kb-search" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Search query
+                </label>
+                <Input
+                  id="kb-search"
+                  placeholder="Ask or keyword search…"
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void handleSearch()}
+                />
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={searching} onClick={() => void handleSearch()}>
                 {searching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                 Search
               </Button>
@@ -275,7 +330,7 @@ export default function KnowledgePage() {
             {hits.length > 0 ? (
               <ul className="mt-4 space-y-2">
                 {hits.map((h) => (
-                  <li key={h.id} className="rounded-lg bg-white/80 shadow-[var(--shadow-2)] p-3 text-sm">
+                  <li key={h.id} className="rounded-sm border border-border bg-card p-3 text-sm">
                     <p className="font-medium">{h.title}</p>
                     <p className="mt-1 text-xs text-muted-foreground">{h.excerpt}</p>
                   </li>

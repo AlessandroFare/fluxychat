@@ -87,9 +87,23 @@ export function OpsInputsSection({ token }: { token: string }) {
       {notice ? <Banner variant="info">{notice}</Banner> : null}
       {!token.trim() ? (
         <p className="text-sm text-muted-foreground">Sign in with a project token to see open questions.</p>
+      ) : loadError && items === null ? (
+        <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load open questions</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2 [@media(pointer:coarse)]:min-h-11"
+            onClick={() => setLoadKey((key) => key + 1)}
+          >
+            Retry
+          </Button>
+        </div>
       ) : items === null ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading
         </p>
       ) : items.length === 0 ? (
         <EmptyState
@@ -102,7 +116,7 @@ export function OpsInputsSection({ token }: { token: string }) {
             const properties = item.requestedSchema?.properties || {};
             const keys = Object.keys(properties).length ? Object.keys(properties) : ["answer"];
             return (
-              <li key={`${item.runId}:${item.stepId}`} className="space-y-2 rounded-lg border border-border px-3 py-2 text-sm">
+              <li key={`${item.runId}:${item.stepId}`} className="space-y-2 rounded-sm border border-border px-3 py-2 text-sm">
                 <div>
                   <p className="font-medium">{item.message}</p>
                   <p className="text-muted-foreground">
@@ -114,6 +128,7 @@ export function OpsInputsSection({ token }: { token: string }) {
                   <label key={key} className="block space-y-1">
                     <span className="text-xs font-medium">{properties[key]?.title || key}</span>
                     <Input
+                      className="[@media(pointer:coarse)]:min-h-11"
                       value={values[`${item.runId}:${key}`] || ""}
                       placeholder={properties[key]?.description || ""}
                       onChange={(event) =>
@@ -122,7 +137,7 @@ export function OpsInputsSection({ token }: { token: string }) {
                     />
                   </label>
                 ))}
-                <Button type="button" size="sm" disabled={busy !== null} onClick={() => void answer(item)}>
+                <Button type="button" size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void answer(item)}>
                   {busy === item.runId ? (
                     <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                   ) : (

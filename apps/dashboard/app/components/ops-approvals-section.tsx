@@ -69,9 +69,23 @@ export function OpsApprovalsSection({ token }: { token: string }) {
       {notice ? <Banner variant="info">{notice}</Banner> : null}
       {!token.trim() ? (
         <p className="text-sm text-muted-foreground">Sign in with a project token to see approvals.</p>
+      ) : loadError && items === null ? (
+        <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load pending approvals</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2 [@media(pointer:coarse)]:min-h-11"
+            onClick={() => setLoadKey((key) => key + 1)}
+          >
+            Retry
+          </Button>
+        </div>
       ) : items === null ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading
+        <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Loading
         </p>
       ) : items.length === 0 ? (
         <EmptyState
@@ -83,11 +97,11 @@ export function OpsApprovalsSection({ token }: { token: string }) {
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border px-3 py-2 text-sm"
             >
               <div>
                 <p className="font-medium">{item.payload?.tool || item.stepId}</p>
-                <p className="text-muted-foreground">
+                <p className="text-muted-foreground tabular-nums">
                   run {item.runId?.slice(0, 8)} · {item.decisions?.length || 0} of {item.required || 1} approvals
                   {item.payloadHash ? ` · payload ${item.payloadHash.slice(0, 10)}` : ""}
                 </p>
@@ -96,6 +110,7 @@ export function OpsApprovalsSection({ token }: { token: string }) {
                 <Button
                   type="button"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy !== null}
                   onClick={() => void decide(item, "approve")}
                 >
@@ -110,6 +125,7 @@ export function OpsApprovalsSection({ token }: { token: string }) {
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={busy !== null}
                   onClick={() => void decide(item, "deny")}
                 >

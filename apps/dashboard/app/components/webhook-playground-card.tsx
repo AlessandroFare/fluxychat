@@ -155,6 +155,8 @@ export function WebhookPlaygroundCard() {
             key={value}
             type="button"
             variant={mode === value ? "primary" : "outline"}
+            className="[@media(pointer:coarse)]:min-h-11"
+            aria-pressed={mode === value}
             onClick={() => {
               setMode(value);
               setSignature("");
@@ -167,33 +169,57 @@ export function WebhookPlaygroundCard() {
       </div>
       <div className="grid gap-3">
         {mode === "registered" ? (
-          <Input
-            value={webhookId}
-            onChange={(e) => setWebhookId(e.target.value)}
-            placeholder="Webhook id (POST /webhooks/verify)"
-          />
+          <div>
+            <label htmlFor="webhook-playground-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Webhook ID
+            </label>
+            <Input
+              id="webhook-playground-id"
+              value={webhookId}
+              onChange={(e) => setWebhookId(e.target.value)}
+              placeholder="Webhook id (POST /webhooks/verify)"
+            />
+          </div>
         ) : null}
-        <Input
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-          placeholder="Signing secret"
-          type="password"
-        />
+        <div>
+          <label htmlFor="webhook-playground-secret" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Signing secret
+          </label>
+          <Input
+            id="webhook-playground-secret"
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+            placeholder="Signing secret"
+            type="password"
+          />
+        </div>
         {mode === "batch" ? (
-          <Textarea
-            value={batchEvents}
-            onChange={(e) => setBatchEvents(e.target.value)}
-            rows={8}
-            className="font-mono text-xs"
-            placeholder="JSON array of events"
-          />
+          <div>
+            <label htmlFor="webhook-playground-batch" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Event batch (JSON array)
+            </label>
+            <Textarea
+              id="webhook-playground-batch"
+              value={batchEvents}
+              onChange={(e) => setBatchEvents(e.target.value)}
+              rows={8}
+              className="font-mono text-xs"
+              placeholder="JSON array of events"
+            />
+          </div>
         ) : (
-          <Textarea
-            value={payload}
-            onChange={(e) => setPayload(e.target.value)}
-            rows={6}
-            className="font-mono text-xs"
-          />
+          <div>
+            <label htmlFor="webhook-playground-payload" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Payload (JSON)
+            </label>
+            <Textarea
+              id="webhook-playground-payload"
+              value={payload}
+              onChange={(e) => setPayload(e.target.value)}
+              rows={6}
+              className="font-mono text-xs"
+            />
+          </div>
         )}
         {signature ? (
           <p className="break-all font-mono text-xs text-muted-foreground">
@@ -201,18 +227,25 @@ export function WebhookPlaygroundCard() {
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => void signLocally()}>
+          <Button type="button" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void signLocally()}>
             Sign locally
           </Button>
           <Button
             type="button"
             variant="primary"
+            className="[@media(pointer:coarse)]:min-h-11"
+            aria-describedby={!signature ? "webhook-playground-sign-hint" : undefined}
             disabled={busy || !signature}
             onClick={() => void verifyOnWorker()}
           >
             Verify on worker
           </Button>
         </div>
+        {!signature ? (
+          <p id="webhook-playground-sign-hint" className="text-xs text-muted-foreground">
+            Sign locally first, then verify on the worker.
+          </p>
+        ) : null}
       </div>
     </Section>
   );
