@@ -12,7 +12,7 @@ const FIRST_RUN_KEY = "fluxychat.agents.firstRunDismissed.v1";
 
 export function AgentsSidebar() {
   const pathname = usePathname();
-  const { visibleAgents, loadingAgents, activeProject } = useAgentsConsole();
+  const { visibleAgents, loadingAgents, activeProject, error } = useAgentsConsole();
   const isNew = pathname === "/agents/new";
 
   // Area 5.2: first-run hint. If the user has agents but hasn't dismissed
@@ -37,11 +37,12 @@ export function AgentsSidebar() {
       <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Agents</h2>
       <Link
         href="/agents/new"
+        aria-current={isNew ? "page" : undefined}
         className={cn(
-          "inline-flex w-full cursor-pointer items-center justify-center rounded-md border font-medium whitespace-nowrap transition-colors",
-          "h-8 px-3 text-sm gap-1.5",
+          "inline-flex w-full cursor-pointer items-center justify-center rounded-sm border font-medium whitespace-nowrap transition-colors",
+          "h-8 px-3 text-sm gap-1.5 [@media(pointer:coarse)]:min-h-11",
           isNew
-            ? "border-transparent bg-[var(--am-midnight-ink)] text-white"
+            ? "border-transparent bg-foreground text-background hover:opacity-90"
             : "border-border bg-background text-foreground hover:bg-muted/60",
         )}
       >
@@ -50,16 +51,16 @@ export function AgentsSidebar() {
       </Link>
 
       {showFirstRun ? (
-        <div className="relative rounded-lg border border-amber-200/70 bg-amber-50 p-3 text-xs text-amber-900">
-          <Sparkles className="absolute right-2 top-2 h-3.5 w-3.5 text-amber-500" aria-hidden />
+        <div className="relative rounded-sm border border-amber-300/70 bg-amber-500/10 p-3 text-xs text-amber-900 dark:border-amber-800 dark:text-amber-200">
+          <Sparkles className="absolute right-2 top-2 h-3.5 w-3.5 text-amber-600 dark:text-amber-300" aria-hidden />
           <p className="pr-4 font-medium">Your agent is ready.</p>
-          <p className="mt-0.5 pr-4 text-amber-800">
-            Mention <code className="rounded bg-white/60 px-1">@{visibleAgents[0]?.handle || "agent"}</code> in any room to activate it.
+          <p className="mt-0.5 pr-4">
+            Mention <code className="rounded-sm bg-background/60 px-1">@{visibleAgents[0]?.handle || "agent"}</code> in any room to activate it.
           </p>
           <button
             type="button"
             onClick={dismissFirstRun}
-            className="mt-2 text-[11px] font-medium text-amber-900 underline-offset-2 hover:underline"
+            className="mt-2 inline-flex items-center text-xs font-medium underline-offset-2 hover:underline [@media(pointer:coarse)]:min-h-11"
           >
             Got it
           </button>
@@ -73,7 +74,11 @@ export function AgentsSidebar() {
         </div>
       ) : null}
 
-      {visibleAgents.length === 0 && !loadingAgents ? (
+      {visibleAgents.length === 0 && !loadingAgents && error ? (
+        <p className="rounded-sm border border-border bg-surface-muted px-3 py-3 text-xs text-muted-foreground">
+          Could not load agents. Use Reload above to try again.
+        </p>
+      ) : visibleAgents.length === 0 && !loadingAgents ? (
         <EmptyState
           icon={Bot}
           title="No agents"
@@ -83,7 +88,7 @@ export function AgentsSidebar() {
         />
       ) : null}
 
-      <ul className="flex flex-col gap-1.5">
+      <ul className="divide-y divide-border overflow-hidden rounded-sm border border-border bg-card">
         {visibleAgents.map((agent) => {
           const isSelected =
             pathname === `/agents/${agent.id}` || pathname.startsWith(`/agents/${agent.id}/`);
@@ -91,22 +96,33 @@ export function AgentsSidebar() {
             <li key={agent.id}>
               <Link
                 href={`/agents/${agent.id}`}
+                aria-current={isSelected ? "page" : undefined}
                 className={cn(
-                  "block w-full rounded-xl border px-3 py-3 text-left transition-colors",
-                  isSelected
-                    ? "border-brand/40 bg-brand/5 ring-1 ring-brand/20"
-                    : "border-border/60 bg-white/80 hover:border-border hover:bg-muted/30",
+                  "block w-full border-l-[3px] border-l-transparent px-3 py-2.5 text-left transition-colors hover:bg-muted/30 [@media(pointer:coarse)]:min-h-11",
+                  isSelected && "border-l-[var(--brand-text)] bg-muted/60",
                 )}
               >
-                <div className="font-medium text-foreground">{agent.name}</div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className={cn("text-foreground", isSelected ? "font-semibold" : "font-medium")}>
+                    {agent.name}
+                  </span>
+                  {isSelected ? (
+                    <span className="shrink-0 text-xs font-semibold text-foreground">Selected</span>
+                  ) : null}
+                </div>
                 {agent.handle ? (
                   <p className="mt-0.5 text-xs text-muted-foreground">@{agent.handle}</p>
                 ) : null}
-                <p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">
+                <p className="mt-1 truncate font-mono text-[11px] text-muted-foreground">
                   {agent.provider && agent.model
                     ? formatModelRef(agent.provider, agent.model)
                     : "no model"}
                 </p>
+                {agent.createdAt && /^\d{4}-\d{2}-\d{2}/.test(agent.createdAt) ? (
+                  <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                    Created <time dateTime={agent.createdAt}>{agent.createdAt.slice(0, 10)}</time>
+                  </p>
+                ) : null}
               </Link>
             </li>
           );

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bot, Download, Loader2, Puzzle, Sparkles } from "lucide-react";
-import { Panel } from "@/app/components/ui";
+import { Bot, Download, Loader2, Puzzle, RefreshCw, Sparkles } from "lucide-react";
+import { ConsoleFeedback } from "@/app/components/console-feedback";
+import { EmptyState, Panel, SkeletonCard } from "@/app/components/ui";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
@@ -76,28 +77,41 @@ function templateTags(template: MarketplaceAgent): string[] {
     .slice(0, 2);
 }
 
+type CatalogState = "loading" | "ready" | "empty" | "error";
+
 export default function AgentsIndexPage() {
   const router = useRouter();
   const { adminJwt, memberJwt } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
-  const [templates, setTemplates] = useState<MarketplaceAgent[]>(STARTER_TEMPLATES);
+  const [templates, setTemplates] = useState<MarketplaceAgent[]>([]);
+  const [catalogState, setCatalogState] = useState<CatalogState>("loading");
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [deployingId, setDeployingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    listMarketplaceAgents({ sort: "featured", limit: 12 })
-      .then((remote) => {
-        if (!cancelled && remote.length > 0) setTemplates(remote);
-      })
-      .catch(() => {
-        // Keep built-in starters when marketplace is empty or unreachable.
-      });
-    return () => {
-      cancelled = true;
-    };
+  const loadTemplates = useCallback(async () => {
+    setCatalogState("loading");
+    setCatalogError(null);
+    try {
+      const remote = await listMarketplaceAgents({ sort: "featured", limit: 12 });
+      if (remote.length > 0) {
+        setTemplates(remote);
+        setCatalogState("ready");
+      } else {
+        setTemplates([]);
+        setCatalogState("empty");
+      }
+    } catch (err: unknown) {
+      setCatalogError(messageFromUnknown(err, "Could not load agent templates"));
+      setCatalogState("error");
+    }
   }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading/error synchronously; data itself arrives from async callbacks
+    void loadTemplates();
+  }, [loadTemplates]);
 
   async function installTemplate(template: MarketplaceAgent) {
     if (!token) {
@@ -119,10 +133,75 @@ export default function AgentsIndexPage() {
     }
   }
 
+  function renderTemplateRow(template: MarketplaceAgent) {
+    const busy = deployingId === template.id;
+    const hintId = `install-hint-${template.id}`;
+    return (
+      <li key={template.id} className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start">
+        <div className="flex min-w-0 flex-1 items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-surface-muted">
+            {template.featured ? (
+              <Sparkles className="h-5 w-5 text-primary" aria-hidden />
+            ) : (
+              <Bot className="h-5 w-5 text-primary" aria-hidden />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h4 className="text-sm font-semibold text-foreground">{template.name}</h4>
+            {template.slug ? (
+              <p className="mt-0.5 font-mono text-xs text-muted-foreground">@{template.slug}</p>
+            ) : null}
+            <p className="mt-1 break-words text-sm text-muted-foreground">
+              {template.description || "No description provided."}
+            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {template.category ? (
+                <Badge variant="outline">{template.category}</Badge>
+              ) : null}
+              {templateTags(template).map((tag) => (
+                <Badge key={tag} variant="secondary">
+                  {tag}
+                </Badge>
+              ))}
+              {template.featured ? (
+                <Badge variant="outline" className="font-semibold text-foreground">
+                  Featured
+                </Badge>
+              ) : null}
+              {template.version ? (
+                <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                  v{template.version}
+                </span>
+              ) : null}
+            </div>
+          </div>
+        </div>
+        <div className="shrink-0 sm:w-44">
+          <Button
+            size="sm"
+            variant={template.featured ? "default" : "outline"}
+            className="w-full [@media(pointer:coarse)]:min-h-11"
+            disabled={!token || busy}
+            aria-describedby={!token ? hintId : undefined}
+            onClick={() => void installTemplate(template)}
+          >
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <Download className="mr-2 h-4 w-4" aria-hidden />}
+            Install 1-click
+          </Button>
+          {!token ? (
+            <p id={hintId} className="mt-1.5 text-xs text-muted-foreground">
+              Connect a project session first (Onboarding or Projects) to install.
+            </p>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <div className="space-y-8">
-      <Panel className="flex min-h-[160px] flex-col items-center justify-center rounded-2xl border border-dashed border-border/80 p-8 text-center">
-        <Bot className="mb-3 h-10 w-10 text-muted-foreground/50" />
+      <Panel className="flex min-h-[160px] flex-col items-center justify-center rounded-sm border border-dashed border-border/80 p-8 text-center">
+        <Bot className="mb-3 h-10 w-10 text-muted-foreground/50" aria-hidden />
         <h2 className="font-heading text-lg font-medium">Select or install an agent</h2>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">
           Pick an agent from the sidebar, create one with <strong>New agent</strong>, or install a template below in one click.
@@ -137,65 +216,75 @@ export default function AgentsIndexPage() {
         </p>
       </Panel>
 
-      {(error || notice) && (
-        <p className={`text-sm ${error ? "text-red-600" : "text-emerald-600"}`}>{error || notice}</p>
-      )}
+      <ConsoleFeedback error={error} notice={notice} className="space-y-3" />
 
-      <section>
+      <section aria-labelledby="agent-templates-heading">
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Puzzle className="h-5 w-5 text-primary" />
-            <h3 className="font-heading text-base font-semibold">Agent templates</h3>
+            <Puzzle className="h-5 w-5 text-primary" aria-hidden />
+            <h3 id="agent-templates-heading" className="font-heading text-base font-semibold">Agent templates</h3>
           </div>
-          <Link href="/marketplace" className="text-xs text-muted-foreground underline underline-offset-2">
+          <Link
+            href="/marketplace"
+            className="inline-flex items-center text-xs text-muted-foreground underline underline-offset-2 [@media(pointer:coarse)]:min-h-11"
+          >
             Full marketplace
           </Link>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          {templates.map((template) => {
-            const busy = deployingId === template.id;
-            return (
-              <Panel key={template.id} className="flex flex-col p-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-gradient-to-br from-primary/10 to-primary/5">
-                    {template.featured ? (
-                      <Sparkles className="h-5 w-5 text-primary" />
-                    ) : (
-                      <Bot className="h-5 w-5 text-primary" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h4 className="font-medium">{template.name}</h4>
-                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                      {template.description || "No description"}
-                    </p>
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      <Badge variant="outline" className="text-[9px]">
-                        {template.category}
-                      </Badge>
-                      {templateTags(template).map((tag) => (
-                        <Badge key={tag} variant="secondary" className="text-[9px]">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-                <Button
-                  size="sm"
-                  variant={template.featured ? "default" : "outline"}
-                  className="mt-4 w-full"
-                  disabled={!token || busy}
-                  onClick={() => void installTemplate(template)}
-                >
-                  {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-                  Install 1-click
-                </Button>
-              </Panel>
-            );
-          })}
-        </div>
+        {catalogState === "loading" ? (
+          <div className="space-y-2" aria-busy="true" aria-label="Loading agent templates">
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : catalogState === "error" ? (
+          <>
+            <div
+              role="alert"
+              className="rounded-sm border border-border bg-surface-muted px-4 py-5 text-center"
+            >
+              <p className="text-sm font-medium text-foreground">Could not load agent templates.</p>
+              <p className="mt-1 text-xs break-words text-muted-foreground">
+                {catalogError} Check your connection, then try again.
+              </p>
+              <Button
+                size="sm"
+                className="mt-3 [@media(pointer:coarse)]:min-h-11"
+                onClick={() => void loadTemplates()}
+              >
+                <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden />
+                Retry
+              </Button>
+            </div>
+            <h4 className="mt-6 text-sm font-semibold text-foreground">Built-in starters</h4>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Installed from built-in templates, not from the marketplace catalog.
+            </p>
+            <ul className="mt-3 divide-y divide-border rounded-sm border border-border bg-card">
+              {STARTER_TEMPLATES.map(renderTemplateRow)}
+            </ul>
+          </>
+        ) : catalogState === "empty" ? (
+          <>
+            <EmptyState
+              compact
+              icon={Puzzle}
+              title="No templates published yet"
+              description="The marketplace catalog is empty. Built-in starters below can still be installed."
+            />
+            <h4 className="mt-6 text-sm font-semibold text-foreground">Built-in starters</h4>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Installed from built-in templates, not from the marketplace catalog.
+            </p>
+            <ul className="mt-3 divide-y divide-border rounded-sm border border-border bg-card">
+              {STARTER_TEMPLATES.map(renderTemplateRow)}
+            </ul>
+          </>
+        ) : (
+          <ul className="divide-y divide-border rounded-sm border border-border bg-card">
+            {templates.map(renderTemplateRow)}
+          </ul>
+        )}
       </section>
     </div>
   );
