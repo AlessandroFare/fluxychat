@@ -15,7 +15,7 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default function ReportPage() {
   return (
-    <MarketingShell className={styles.pageNarrow}>
+    <MarketingShell className={`${styles.pageNarrow} ${styles.restPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>DSA / hosting notice</span>
@@ -48,15 +48,15 @@ export default function ReportPage() {
       </section>
       <p className="mt-8 text-sm">
         Trusted flagger / DSA contact:{" "}
-        <a className="text-brand underline underline-offset-2" href="mailto:support@fluxychat.com">
+        <a className="text-[var(--brand-text)] underline underline-offset-2" href="mailto:support@fluxychat.com">
           support@fluxychat.com
         </a>
         {" · "}
-        <Link className="text-brand underline underline-offset-2" href={HOSTED_PATHS.trust}>
+        <Link className="text-[var(--brand-text)] underline underline-offset-2" href={HOSTED_PATHS.trust}>
           Trust
         </Link>
         {" · "}
-        <a className="text-brand underline underline-offset-2" href="/.well-known/security.txt">
+        <a className="text-[var(--brand-text)] underline underline-offset-2" href="/.well-known/security.txt">
           security.txt
         </a>
       </p>

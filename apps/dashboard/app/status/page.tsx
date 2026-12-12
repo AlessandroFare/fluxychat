@@ -26,7 +26,7 @@ function statusLabel(ok: boolean | undefined, degraded?: boolean): string {
 
 function statusColor(ok: boolean | undefined, degraded?: boolean): string {
   if (ok === undefined) return "var(--ink-2)";
-  if (!ok) return "#b42318";
+  if (!ok) return "var(--destructive)";
   if (degraded) return "var(--brand-text)";
   return "var(--accent)";
 }
@@ -39,7 +39,7 @@ export default async function StatusPage() {
   const label = statusLabel(ok, degraded);
 
   return (
-    <MarketingShell className={styles.pageNarrow}>
+    <MarketingShell className={`${styles.pageNarrow} ${styles.restPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Status / worker health</span>
@@ -93,7 +93,7 @@ export default async function StatusPage() {
                 {health.error ? (
                   <tr>
                     <th>Error</th>
-                    <td style={{ color: "#b42318" }}>{health.error}</td>
+                    <td style={{ color: "var(--destructive)" }}>{health.error}</td>
                   </tr>
                 ) : null}
                 {health.httpStatus != null ? (
@@ -111,7 +111,7 @@ export default async function StatusPage() {
                 {health.data?.ts ? (
                   <tr>
                     <th>Checked at</th>
-                    <td>{new Date(health.data.ts).toISOString()}</td>
+                    <td><time dateTime={new Date(health.data.ts).toISOString()}>{new Date(health.data.ts).toISOString()}</time></td>
                   </tr>
                 ) : null}
               </tbody>

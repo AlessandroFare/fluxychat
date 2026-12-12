@@ -41,7 +41,7 @@ const HOSTED_STEPS = [
 
 export default function GetStartedPage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.restPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Quickstart / first message</span>

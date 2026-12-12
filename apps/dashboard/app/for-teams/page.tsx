@@ -38,7 +38,7 @@ const COMPANY = [
 
 export default function ForTeamsPage() {
   return (
-    <MarketingShell className={styles.pageNarrow}>
+    <MarketingShell className={`${styles.pageNarrow} ${styles.restPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>For teams / hosted beta</span>

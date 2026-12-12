@@ -89,7 +89,7 @@ const GUIDES = [
 
 export default function DocsPage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.restPage}`}>
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Documentation / quick hub</span>
@@ -188,14 +188,14 @@ export default function DocsPage() {
 
       <section id="sdk" className="mt-12 scroll-mt-24">
         <h2 className="font-heading text-xl font-semibold text-foreground">SDK</h2>
-        <pre className="mt-4 overflow-x-auto rounded-xl bg-zinc-950 p-4 text-sm text-zinc-100">
+        <pre className="mt-4 overflow-x-auto rounded-sm bg-foreground p-4 text-sm text-background">
           {`pnpm add @fluxy-chat/react\n\nimport { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";\n\n<FluxyRealtimeProvider workerUrl={process.env.NEXT_PUBLIC_FLUXYCHAT_CLOUD_URL} publishableKey="pk_...">\n  <Chat />\n</FluxyRealtimeProvider>\n\nfunction Chat() {\n  const { messages, sendMessage } = useChat({ roomId: "general" });\n}`}
         </pre>
         <h3 className="mt-6 font-heading text-base font-semibold text-foreground">Flutter (Dart)</h3>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           Native Dart SDK is in this repo (`packages/flutter-sdk`). Not on pub.dev yet. Path dependency from GitHub until we publish.
         </p>
-        <pre className="mt-3 overflow-x-auto rounded-xl bg-zinc-950 p-4 text-sm text-zinc-100">
+        <pre className="mt-3 overflow-x-auto rounded-sm bg-foreground p-4 text-sm text-background">
           {`flutter pub add fluxychat_sdk\n\nimport 'package:fluxychat_sdk/fluxychat_sdk.dart';\n\nfinal client = FluxyChatClient(\n  config: FluxyChatConfig(\n    apiUrl: 'https://your-worker.workers.dev',\n    wsUrl: 'wss://your-worker.workers.dev',\n    projectId: 'proj_123',\n    token: 'your-jwt-token',\n  ),\n);`}
         </pre>
       </section>
@@ -221,7 +221,7 @@ export default function DocsPage() {
             return (
               <div
                 key={tmpl.id}
-                className="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-[var(--shadow-2)]"
+                className="flex flex-col gap-3 rounded-sm border border-border bg-card p-4"
               >
                 <Icon className="size-5 text-primary" aria-hidden />
                 <div>

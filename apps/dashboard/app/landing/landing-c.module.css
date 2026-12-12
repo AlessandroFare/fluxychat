@@ -6283,3 +6283,25 @@ main.sharePage h1.pageTitle {
   outline: 2px solid var(--brand-text);
   outline-offset: 2px;
 }
+
+/* Blocco D residue: stesse scale token delle pagine 4A, wrapper dedicato. */
+main.restPage h1.pageTitle {
+  font-size: var(--type-h1);
+  line-height: 1.09;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+.restPage .pageH2 {
+  font-size: var(--type-h2);
+  line-height: 1.11;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  overflow-wrap: break-word;
+}
+
+.restPage .pageLede {
+  font-size: var(--type-lead);
+  line-height: 1.5;
+}

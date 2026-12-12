@@ -7,7 +7,7 @@ export function GetStartedSelfHostSection() {
   return (
     <section
       id="self-host"
-      className="mt-12 scroll-mt-24 rounded-2xl border border-dashed border-border bg-muted/50 p-5 sm:p-6"
+      className="mt-12 scroll-mt-24 rounded-sm border border-dashed border-border bg-muted/50 p-5 sm:p-6"
     >
       <div className="flex gap-3">
         <Server className="mt-0.5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -25,8 +25,7 @@ export function GetStartedSelfHostSection() {
           <p className="mt-4 flex flex-wrap gap-3">
             <a
               href="https://deploy.workers.cloudflare.com/?url=https://github.com/AlessandroFare/fluxychat/tree/main/apps/worker"
-              className="inline-flex items-center rounded-lg bg-[#F6821F] px-4 py-2 text-sm font-semibold text-zinc-950 hover:bg-[#e5741a]"
-              style={{ color: "#18181b" }}
+              className="inline-flex min-h-11 items-center rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -34,13 +33,13 @@ export function GetStartedSelfHostSection() {
             </a>
             <Link
               href="https://github.com/AlessandroFare/fluxychat/tree/main/apps/worker"
-              className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted/50"
+              className="inline-flex min-h-11 items-center rounded-sm border border-border px-4 py-2 text-sm font-medium hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
               target="_blank"
               rel="noopener noreferrer"
             >
               Worker README on GitHub
             </Link>
-            <Link href={HOSTED_PATHS.onboarding} className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-muted/50">
+            <Link href={HOSTED_PATHS.onboarding} className="inline-flex min-h-11 items-center rounded-sm border border-border px-4 py-2 text-sm font-medium hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]">
               Manual setup wizard
             </Link>
           </p>

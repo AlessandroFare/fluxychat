@@ -48,11 +48,11 @@ function EnterConsoleBody() {
 
   return (
     <ConsoleShell className="max-w-2xl lg:max-w-2xl">
-      <div className="mb-5 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-        <Shield className="h-3.5 w-3.5 text-[var(--ring)]" aria-hidden />
+      <div className="mb-5 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <Shield className="h-3.5 w-3.5 text-[var(--brand-text)]" aria-hidden />
         Operator console
       </div>
-      <h1 className="font-heading mb-3 text-[clamp(2.4rem,5vw,3.2rem)] font-normal leading-[1.02] tracking-[-0.035em] text-foreground">
+      <h1 className="font-heading mb-3 text-2xl font-semibold leading-8 tracking-tight text-foreground">
         Before you open the console
       </h1>
       <div className="space-y-4 text-base leading-relaxed text-muted-foreground">
@@ -73,14 +73,14 @@ function EnterConsoleBody() {
           <Button
             type="button"
             size="lg"
-            className="gap-2"
+            className="gap-2 [@media(pointer:coarse)]:min-h-11"
             disabled={busy}
             onClick={() => void acknowledge()}
           >
             {busy ? "Opening…" : "Continue to console"}
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Button>
-          <Button type="button" variant="outline" size="lg" asChild>
+          <Button type="button" variant="outline" size="lg" asChild className="[@media(pointer:coarse)]:min-h-11">
             <Link href={HOSTED_PATHS.landing}>Back to product page</Link>
           </Button>
         </div>
@@ -102,11 +102,11 @@ function EnterConsoleBody() {
               onChange={(e) => setSecret(e.target.value)}
             />
           </div>
-          <Button type="button" variant="secondary" disabled={busy || !secret.trim()} onClick={() => void acknowledge(secret.trim())}>
+          <Button type="button" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" disabled={busy || !secret.trim()} onClick={() => void acknowledge(secret.trim())}>
             Unlock with code
           </Button>
         </div>
-        {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
+        {error ? <p className="mt-3 text-sm text-destructive" role="alert">{error}</p> : null}
       </div>
     </ConsoleShell>
   );

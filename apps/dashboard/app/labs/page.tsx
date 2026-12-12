@@ -47,7 +47,7 @@ const LAB_NOTES = [
 
 export default function LabsPage() {
   return (
-    <MarketingShell className={styles.pageWide}>
+    <MarketingShell className={`${styles.pageWide} ${styles.restPage}`}>
       <div className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Labs / no GA promise</span>

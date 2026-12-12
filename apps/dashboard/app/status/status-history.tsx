@@ -2,7 +2,7 @@ import type { WorkerStatusPayload } from "@/lib/worker-status";
 import styles from "../landing/landing-c.module.css";
 
 function dayColor(status: WorkerStatusPayload["days"][number]["status"]): string {
-  if (status === "down") return "#b42318";
+  if (status === "down") return "var(--destructive)";
   if (status === "degraded") return "var(--brand-text)";
   if (status === "up") return "var(--accent)";
   return "var(--rule)";
@@ -39,7 +39,7 @@ export function StatusHistorySection({
               No snapshots yet. History starts with the first recorder tick after this deploy;
               earlier periods are not reconstructed.
             </p>
-            {error ? <p style={{ color: "#b42318" }}>{error}</p> : null}
+            {error ? <p style={{ color: "var(--destructive)" }}>{error}</p> : null}
             <p>
               Granularity once recording runs: one sample every 5 minutes from the scheduled
               health check.

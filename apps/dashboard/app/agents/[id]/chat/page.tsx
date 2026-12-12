@@ -30,7 +30,7 @@ export default function AgentChatPage() {
 
   if (!selectedAgent || selectedAgent.id !== agentId) {
     return (
-      <Panel className="rounded-2xl border border-dashed border-border/80 p-8 text-center text-sm text-muted-foreground">
+      <Panel className="rounded-sm border border-dashed border-border/80 p-8 text-center text-sm text-muted-foreground">
         Agent not found or still loading.
       </Panel>
     );
@@ -39,7 +39,7 @@ export default function AgentChatPage() {
   const roomId = roomFromQuery || chatRoomId;
 
   return (
-    <Panel className="rounded-2xl p-6">
+    <Panel className="rounded-sm p-6">
       <ConsolePanelHeader
         title="Chat with agent"
         description={`Live room chat with ${selectedAgent.name} in ${roomId}. Built-in agents are provisioned when you create a project.`}
@@ -57,7 +57,7 @@ export default function AgentChatPage() {
       />
       <p className="mt-4 text-xs text-muted-foreground">
         Deep link:{" "}
-        <code className="rounded bg-muted px-1">
+        <code className="rounded-sm bg-muted px-1">
           /agents/{agentId}/chat?room={roomId}
         </code>{" "}
         ·{" "}

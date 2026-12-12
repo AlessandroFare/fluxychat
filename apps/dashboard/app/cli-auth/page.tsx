@@ -7,6 +7,7 @@ import { MarketingShell } from "@/app/components/marketing-shell";
 import { clerkAuthAppearance } from "@/lib/clerk-copy";
 import { isAllowedCliRedirectUri } from "@/lib/cli-redirect";
 import { isClerkClientConfigured } from "@/lib/hosted-product";
+import styles from "../landing/landing-c.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -63,14 +64,14 @@ function CliAuthRedirect() {
 
   if (error) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      <div className="rounded-sm border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground" role="alert">
         {error}
       </div>
     );
   }
 
   return (
-    <div className="rounded-2xl bg-card px-6 py-6 text-center shadow-[var(--shadow-2)]">
+    <div className="rounded-sm border border-border bg-card px-6 py-6 text-center">
       <p className="text-sm font-medium text-foreground">{status}</p>
       <p className="mt-1 text-xs text-muted-foreground">
         If you already have a project we reuse it. We mint a member JWT and a publishable pk_ for public rooms.
@@ -91,15 +92,14 @@ export default function CliAuthPage() {
     : "/cli-auth";
 
   return (
-    <MarketingShell className="flex min-h-[calc(100dvh-4rem)] max-w-lg items-center justify-center">
+    <MarketingShell className={`flex min-h-[calc(100dvh-4rem)] max-w-lg items-center justify-center ${styles.authPage} ${styles.restPage}`}>
       <div className="w-full space-y-4">
         <div className="text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--brand-text)]">
             FluxyChat CLI
           </p>
           <h1
-            className="mt-1 font-semibold text-foreground"
-            style={{ fontSize: "clamp(1.75rem, 4vw, 2.5rem)", lineHeight: 1.15 }}
+            className={`${styles.pageTitle} mt-1 text-foreground`}
           >
             {clerkOn ? "Sign in to continue" : "Connect from the dashboard"}
           </h1>
@@ -125,7 +125,7 @@ export default function CliAuthPage() {
             </SignedIn>
           </>
         ) : (
-          <div className="rounded-2xl bg-card px-6 py-6 text-center shadow-[var(--shadow-2)]">
+          <div className="rounded-sm border border-border bg-card px-6 py-6 text-center">
             <p className="text-sm font-medium text-foreground">
               Clerk is not configured on this deployment.
             </p>
@@ -134,8 +134,7 @@ export default function CliAuthPage() {
             </p>
             <Link
               href="/onboarding"
-              className="mt-4 inline-flex min-h-12 items-center justify-center rounded-full bg-[#1B1D1B] px-6 py-3 text-sm font-medium transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B1D1B]"
-              style={{ color: "#F3F3F0" }}
+              className={`${styles.btn} ${styles.btnPrimary} mt-4`}
             >
               Open Quickstart
             </Link>

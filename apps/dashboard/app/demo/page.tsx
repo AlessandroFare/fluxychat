@@ -127,7 +127,7 @@ function DemoHeroSection() {
         </div>
         <h1 className="mt-2 font-heading text-3xl font-normal leading-tight tracking-[-0.02em] text-foreground sm:text-4xl">
           Humans and agents{" "}
-          <span className="text-[#c2410c] dark:text-[#ff9a66]">in the same room</span>
+          <span className="text-[var(--brand-text)]">in the same room</span>
         </h1>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           No signup. Say hello, ask the agent, approve its first action, drop the connection and
@@ -135,7 +135,7 @@ function DemoHeroSection() {
         </p>
         <a
           href="#demo-room"
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+          className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
         >
           <Bot className="size-3.5 text-[var(--ring)]" aria-hidden />
           Ask the agent: summarize this room
@@ -149,9 +149,9 @@ export default function DemoRoomPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex min-h-screen items-center justify-center bg-background" role="status" aria-label="Loading playground">
           <Loader2 className="size-8 animate-spin text-primary" />
-        </main>
+        </div>
       }
     >
       <DemoRoomPageContent />
@@ -326,7 +326,7 @@ function DemoRoomPageContent() {
 
   return (
     <>
-    <main className="relative min-h-screen overflow-hidden bg-background text-foreground">
+    <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
       <DemoWavesBackground />
       <div className="relative z-10">
       <DemoHeroSection />
@@ -349,9 +349,9 @@ function DemoRoomPageContent() {
 
           {/* Error State */}
           {error && !showSimulated && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center sm:gap-6 sm:py-16">
-              <div className="rounded-sm border border-amber-500/25 bg-amber-500/10 p-3 sm:p-4">
-                <Bot className="size-8 text-amber-500" />
+            <div className="flex flex-col items-center gap-4 py-8 text-center sm:gap-6 sm:py-16" role="alert">
+              <div className="rounded-sm border border-destructive/30 bg-destructive/10 p-3 sm:p-4">
+                <Bot className="size-8 text-destructive" />
               </div>
               <div className="max-w-md">
                 <h3 className="text-lg font-semibold text-foreground">Live demo unavailable</h3>
@@ -364,7 +364,7 @@ function DemoRoomPageContent() {
                 <button
                   type="button"
                   onClick={() => void loadDemoSession()}
-                  className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
                 >
                   <Zap className="size-4" />
                   Try again
@@ -372,7 +372,7 @@ function DemoRoomPageContent() {
                 <button
                   type="button"
                   onClick={() => setShowSimulated(true)}
-                  className="inline-flex items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-border bg-card px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
                 >
                   Show simulated preview
                 </button>
@@ -385,7 +385,7 @@ function DemoRoomPageContent() {
             demoStatus?.ready &&
             !session &&
             !error && (
-            <div className="mx-auto mt-8 max-w-sm space-y-3 rounded-xl bg-card shadow-[var(--shadow-2)] p-6">
+            <div className="mx-auto mt-8 max-w-sm space-y-3 rounded-sm border border-border bg-card p-6">
               <p className="text-center text-sm text-muted-foreground">
                 Complete the check below to enter the demo room.
               </p>
@@ -480,7 +480,7 @@ function DemoRoomPageContent() {
                         setShowSimulated(false);
                         void loadDemoSession();
                       }}
-                      className="rounded-xl border border-border bg-background px-3 py-2.5 text-left text-xs text-muted-foreground transition-all hover:border-[var(--fluxy-cta-color)]/30 hover:bg-[var(--fluxy-banner-bg)] hover:text-foreground"
+                      className="min-h-11 rounded-sm border border-border bg-background px-3 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:border-[var(--fluxy-cta-color)]/30 hover:bg-[var(--fluxy-banner-bg)] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
                     >
                       {prompt}
                     </button>
@@ -493,7 +493,7 @@ function DemoRoomPageContent() {
                       setShowSimulated(false);
                       void loadDemoSession();
                     }}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[var(--fluxy-btn-primary-bg)] px-6 py-3 text-sm font-medium text-[var(--fluxy-btn-primary-text)] transition-all hover:bg-[var(--fluxy-btn-primary-hover-bg)]"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-[var(--fluxy-btn-primary-bg)] px-6 py-3 text-sm font-medium text-[var(--fluxy-btn-primary-text)] transition-colors hover:bg-[var(--fluxy-btn-primary-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
                   >
                     <Sparkles className="size-4" />
                     Connect to Live Demo
@@ -547,14 +547,14 @@ function DemoRoomPageContent() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
             <Link
               href="/get-started"
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--fluxy-btn-primary-bg)] px-6 py-3 text-sm font-medium text-[var(--fluxy-btn-primary-text)] transition-all hover:bg-[var(--fluxy-btn-primary-hover-bg)]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-[var(--fluxy-btn-primary-bg)] px-6 py-3 text-sm font-medium text-[var(--fluxy-btn-primary-text)] transition-colors hover:bg-[var(--fluxy-btn-primary-hover-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
             >
               <Cpu className="size-4" />
               Get started
             </Link>
             <a
               href="https://deploy.workers.cloudflare.com/?url=https://github.com/AlessandroFare/fluxychat/tree/main/apps/worker"
-              className="inline-flex items-center gap-2 rounded-xl bg-card px-6 py-3 text-sm font-medium shadow-[var(--shadow-2)]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-border bg-card px-6 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
               target="_blank"
               rel="noreferrer"
             >
@@ -562,7 +562,7 @@ function DemoRoomPageContent() {
             </a>
             <a
               href="https://github.com/AlessandroFare/fluxychat"
-              className="inline-flex items-center gap-2 rounded-xl bg-card px-6 py-3 text-sm font-medium shadow-[var(--shadow-2)]"
+              className="inline-flex min-h-11 items-center gap-2 rounded-sm border border-border bg-card px-6 py-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
               target="_blank"
               rel="noreferrer"
             >
@@ -572,7 +572,7 @@ function DemoRoomPageContent() {
         </div>
       </div>
       </div>
-    </main>
+    </div>
     <LandingFooter />
     </>
   );

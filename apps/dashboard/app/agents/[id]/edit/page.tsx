@@ -21,7 +21,7 @@ export default function AgentEditPage() {
 
   if (!selectedAgent || selectedAgent.id !== agentId) {
     return (
-      <Panel className="rounded-2xl border border-dashed border-border/80 p-8 text-center text-sm text-muted-foreground">
+      <Panel className="rounded-sm border border-dashed border-border/80 p-8 text-center text-sm text-muted-foreground">
         Agent not found or still loading.
       </Panel>
     );

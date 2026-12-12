@@ -36,7 +36,7 @@ export function DsaReportForm() {
 
   if (status === "ok") {
     return (
-      <p className="mt-6 rounded-md border border-border bg-muted/40 p-4 text-sm">
+      <p className="mt-6 rounded-sm border border-border bg-muted/40 p-4 text-sm" role="status">
         We logged the notice. If the URL was a public share token we try to disable that token without
         minting a new one. Room data can still exist for the operator. This is not a court order.
       </p>
@@ -48,7 +48,7 @@ export function DsaReportForm() {
       <label className="block text-sm">
         <span className="font-medium">Exact URL</span>
         <input
-          className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+          className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 [@media(pointer:coarse)]:min-h-11"
           type="url"
           required
           value={url}
@@ -59,7 +59,7 @@ export function DsaReportForm() {
       <label className="block text-sm">
         <span className="font-medium">Why this is illegal (at least 20 characters)</span>
         <textarea
-          className="mt-1 min-h-32 w-full rounded-md border border-border bg-background px-3 py-2"
+          className="mt-1 min-h-32 w-full rounded-sm border border-border bg-background px-3 py-2 [@media(pointer:coarse)]:min-h-11"
           required
           minLength={20}
           maxLength={8000}
@@ -70,7 +70,7 @@ export function DsaReportForm() {
       <label className="block text-sm">
         <span className="font-medium">Your email or other contact</span>
         <input
-          className="mt-1 w-full rounded-md border border-border bg-background px-3 py-2"
+          className="mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 [@media(pointer:coarse)]:min-h-11"
           required
           minLength={3}
           value={contact}
@@ -87,7 +87,7 @@ export function DsaReportForm() {
         <span>I believe this notice is accurate and submitted in good faith.</span>
       </label>
       {status === "err" ? (
-        <p className="text-sm text-red-600" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           Could not send ({error}). Try again or email support@fluxychat.com.
         </p>
       ) : null}

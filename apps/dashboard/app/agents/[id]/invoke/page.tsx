@@ -36,14 +36,14 @@ export default function AgentInvokePage() {
 
   if (!selectedAgent || selectedAgent.id !== agentId) {
     return (
-      <Panel className="rounded-2xl border border-dashed border-border/80 p-8 text-center text-sm text-muted-foreground">
+      <Panel className="rounded-sm border border-dashed border-border/80 p-8 text-center text-sm text-muted-foreground">
         Agent not found or still loading.
       </Panel>
     );
   }
 
   return (
-    <Panel className="rounded-2xl p-6">
+    <Panel className="rounded-sm p-6">
       <ConsolePanelHeader
         title="Test invoke"
         description={`Send a message as ${selectedAgent.name} into a room.`}
@@ -53,7 +53,7 @@ export default function AgentInvokePage() {
         One-shot REST invoke. For live streaming, tools in-thread, and run feedback use{" "}
         <button
           type="button"
-          className="font-medium text-brand underline underline-offset-2"
+          className="font-medium text-[var(--brand-text)] underline underline-offset-2"
           onClick={() => void openAgentChat(agentId)}
           disabled={preparingChat}
         >
@@ -63,30 +63,37 @@ export default function AgentInvokePage() {
       </p>
       <div className="mb-6 grid gap-2 sm:grid-cols-[minmax(160px,220px)_1fr_auto] sm:items-end">
         <div>
-          <p className="mb-1 text-xs font-medium text-muted-foreground">Room</p>
           <RoomPicker
             token={sessionToken}
             value={invokeRoomId}
             onChange={setInvokeRoomId}
             placeholder="Select room"
+            label="Room"
           />
         </div>
         <div>
-          <p className="mb-1 text-xs font-medium text-muted-foreground">Message</p>
+          <label htmlFor="invoke-message" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Message
+          </label>
           <Input
+            id="invoke-message"
+            className="[@media(pointer:coarse)]:min-h-11"
             value={invokeText}
             onChange={(e) => setInvokeText(e.target.value)}
             placeholder="Hello from the dashboard…"
           />
         </div>
         <Button
-          className="bg-brand text-white hover:bg-[#e8614d] sm:mb-0"
+          className="sm:mb-0 [@media(pointer:coarse)]:min-h-11"
           onClick={() => void invokeAgent(agentId)}
           disabled={invoking || !invokeRoomId.trim() || !invokeText.trim()}
         >
           {invoking ? "Invoking…" : "Invoke"}
         </Button>
       </div>
+      {!invokeRoomId.trim() || !invokeText.trim() ? (
+        <p className="-mt-3 mb-4 text-xs text-muted-foreground">Select a room and write a message to invoke.</p>
+      ) : null}
 
       <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         <History className="h-4 w-4" />
