@@ -205,7 +205,7 @@ export default function CLIPage() {
           {QUICK_COMMANDS.map((cmd) => (
             <div
               key={cmd.label}
-              className="min-w-0 rounded-lg border border-border bg-muted/30 p-3"
+              className="min-w-0 rounded-sm border border-border bg-muted/30 p-3"
             >
               <div className="mb-1">
                 <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">{cmd.label}</span>
@@ -228,37 +228,44 @@ export default function CLIPage() {
         </p>
 
         {/* Step indicator */}
+        <p className="mb-2 text-xs text-muted-foreground tabular-nums">
+          Step {Math.min(activeStep + 1, CLI_STEPS.length)} of {CLI_STEPS.length} · {completedSteps.size} completed
+        </p>
         <div className="mb-4 flex flex-wrap gap-2">
           {CLI_STEPS.map((step, idx) => (
             <div
               key={idx}
+              aria-current={idx === activeStep && !completedSteps.has(idx) ? "step" : undefined}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                "flex items-center gap-1.5 rounded-sm border px-2.5 py-1 text-xs font-medium",
                 completedSteps.has(idx)
-                  ? "bg-emerald-100 text-emerald-800"
+                  ? "border-success/30 bg-success/10 text-[var(--accent-text)]"
                   : idx === activeStep
-                    ? "bg-blue-100 text-blue-800"
-                    : "bg-muted text-muted-foreground",
+                    ? "border-border bg-muted font-semibold text-foreground"
+                    : "border-transparent bg-muted text-muted-foreground",
               )}
             >
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-white/60 text-[10px]">
+              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-background/70 text-[11px] tabular-nums">
                 {completedSteps.has(idx) ? "✓" : idx + 1}
               </span>
               {step.prompt}
+              <span className="font-normal">
+                ({completedSteps.has(idx) ? "done" : idx === activeStep ? "current" : "todo"})
+              </span>
             </div>
           ))}
         </div>
 
         {/* Terminal */}
-        <div className="overflow-hidden rounded-lg border border-slate-700 bg-slate-950">
+        <div className="overflow-hidden rounded-sm border border-border bg-foreground text-background">
           {/* Title bar */}
-          <div className="flex items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
-            <div className="flex gap-1.5">
-              <span className="h-3 w-3 rounded-full bg-red-500/80" />
-              <span className="h-3 w-3 rounded-full bg-yellow-500/80" />
-              <span className="h-3 w-3 rounded-full bg-green-500/80" />
+          <div className="flex items-center gap-2 border-b border-background/20 px-3 py-2">
+            <div className="flex gap-1.5" aria-hidden>
+              <span className="h-3 w-3 rounded-full bg-background/40" />
+              <span className="h-3 w-3 rounded-full bg-background/40" />
+              <span className="h-3 w-3 rounded-full bg-background/40" />
             </div>
-            <span className="ml-2 font-mono text-xs text-slate-400">Terminal: create-fluxy-chat</span>
+            <span className="ml-2 font-mono text-xs text-background/60">Terminal: create-fluxy-chat</span>
           </div>
           {/* Terminal body */}
           <div className="max-h-80 min-h-[200px] overflow-x-hidden overflow-y-auto p-3 font-mono text-xs">
@@ -267,26 +274,26 @@ export default function CLIPage() {
                 key={idx}
                 className={cn(
                   "whitespace-pre-wrap",
-                  line.type === "input" && "text-slate-100",
-                  line.type === "output" && "text-slate-400",
-                  line.type === "prompt" && "font-semibold text-blue-400",
+                  line.type === "input" && "text-background",
+                  line.type === "output" && "text-background/70",
+                  line.type === "prompt" && "font-semibold text-background",
                 )}
               >
                 {line.text || "\u00A0"}
               </div>
             ))}
             {running ? (
-              <div className="flex items-center gap-1 text-slate-500">
-                <Loader2 className="h-3 w-3 animate-spin" />
+              <div className="flex items-center gap-1 text-background/60" role="status">
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
                 <span>processing…</span>
               </div>
             ) : null}
             {/* Cursor */}
             {!running && activeStep < CLI_STEPS.length ? (
-              <div className="mt-1 flex items-center gap-1 text-slate-300">
-                <span className="text-blue-400">?</span>
+              <div className="mt-1 flex items-center gap-1 text-background">
+                <span aria-hidden>?</span>
                 <span>{CLI_STEPS[activeStep].prompt}</span>
-                <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-slate-300" />
+                <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-background" aria-hidden />
               </div>
             ) : null}
           </div>
@@ -295,12 +302,12 @@ export default function CLIPage() {
         {/* Controls */}
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           {activeStep < CLI_STEPS.length && !running ? (
-            <Button size="sm" onClick={() => runStep(activeStep)}>
+            <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => runStep(activeStep)}>
               <TerminalIcon className="mr-1 h-3 w-3" />
               Run step {activeStep + 1}
             </Button>
           ) : null}
-          <Button variant="outline" size="sm" onClick={resetDemo} disabled={running}>
+          <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={resetDemo} disabled={running}>
             Reset
           </Button>
         </div>
@@ -312,7 +319,7 @@ export default function CLIPage() {
           {TEMPLATES.map((tpl) => (
             <div
               key={tpl.id}
-              className="min-w-0 rounded-xl border border-border bg-muted/20 p-4 transition-shadow hover:shadow-md"
+              className="min-w-0 rounded-sm border border-border bg-muted/20 p-4"
             >
               <div className="mb-2">
                 <h3 className="font-mono text-sm font-semibold text-foreground">{tpl.name}</h3>
@@ -321,7 +328,7 @@ export default function CLIPage() {
               <ul className="mb-3 space-y-1">
                 {tpl.features.map((f) => (
                   <li key={f} className="flex items-center gap-1.5 text-xs text-foreground">
-                    <Check className="h-3 w-3 text-emerald-600" />
+                    <Check className="h-3 w-3 text-[var(--accent-text)]" aria-hidden />
                     {f}
                   </li>
                 ))}
@@ -333,7 +340,7 @@ export default function CLIPage() {
       </Panel>
 
       {/* CTA */}
-      <div className="mt-8 flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/20 p-6 text-center">
+      <div className="mt-8 flex flex-col items-center gap-3 rounded-sm border border-border bg-muted/20 p-6 text-center">
         <h3 className="font-heading text-lg font-semibold text-foreground">
           Ready to build?
         </h3>
@@ -375,15 +382,16 @@ function CodeBlock({ command }: { command: string }) {
 
   return (
     <div className="group/code relative">
-      <pre className="overflow-x-auto rounded-md bg-slate-950 p-2.5 pr-8 font-mono text-xs text-slate-300">
+      <pre className="overflow-x-auto rounded-sm border border-border bg-foreground p-2.5 pr-8 font-mono text-xs whitespace-pre-wrap break-all text-background">
         {command}
       </pre>
       <button
         onClick={copy}
-        className="absolute right-1.5 top-1.5 rounded p-1 text-slate-500 opacity-0 transition-opacity hover:bg-slate-800 hover:text-slate-300 group-hover/code:opacity-100"
+        className="absolute right-1.5 top-1.5 rounded-sm p-1 text-background/60 opacity-0 transition-opacity hover:bg-background/10 hover:text-background focus-visible:opacity-100 group-hover/code:opacity-100 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
         aria-label="Copy command"
       >
-        {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+        {copied ? <Check className="h-3 w-3" aria-hidden /> : <Copy className="h-3 w-3" aria-hidden />}
+        <span className="sr-only">{copied ? "Copied" : ""}</span>
       </button>
     </div>
   );

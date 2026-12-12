@@ -6,7 +6,7 @@ import { CheckCircle2, Download, Loader2, ShieldCheck, XCircle } from "lucide-re
 import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
-import { Button, Panel, Section } from "../../components/ui";
+import { Button, Panel, Section, SkeletonCard } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -14,7 +14,7 @@ import { messageFromUnknown } from "@/lib/error-message";
 import { exportAuditChain, exportAuditChainToR2, verifyAuditChain } from "@/lib/audit-chain-client";
 
 export default function AuditChainPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [loading, setLoading] = useState(true);
@@ -90,33 +90,41 @@ export default function AuditChainPage() {
 
       <ConsoleFeedback error={error} notice={r2Notice} />
 
-      {!token ? (
+      {!hasHydrated || loading ? (
+        <div aria-busy="true" className="space-y-2">
+          <p className="text-sm text-muted-foreground" role="status">
+            <Loader2 className="inline h-4 w-4 animate-spin" aria-hidden /> Verifying chain…
+          </p>
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">Admin JWT required.</Panel>
-      ) : loading ? (
-        <p className="text-sm text-muted-foreground">
-          <Loader2 className="inline h-4 w-4 animate-spin" /> Verifying chain…
-        </p>
       ) : (
         <div className="space-y-6">
           <Panel className="flex flex-wrap items-center gap-4 p-4">
             {verify?.valid ? (
-              <CheckCircle2 className="h-8 w-8 text-green-600" />
+              <CheckCircle2 className="h-8 w-8 text-[var(--accent-text)]" aria-hidden />
             ) : (
-              <XCircle className="h-8 w-8 text-destructive" />
+              <XCircle className="h-8 w-8 text-destructive" aria-hidden />
             )}
             <div>
               <p className="font-medium">
-                Chain {verify?.valid ? "valid" : "broken or empty"} · {verify?.count ?? 0} entries
+                Chain {verify?.valid ? "valid" : "broken or empty"} · <span className="tabular-nums">{verify?.count ?? 0}</span> entries
               </p>
+              {error && !verify ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  The chain could not be loaded. Use Retry to run the same verification again.
+                </p>
+              ) : null}
               {verify?.tipHash ? (
                 <p className="font-mono text-xs text-muted-foreground">tip: {verify.tipHash.slice(0, 16)}…</p>
               ) : null}
             </div>
-            <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleRefresh()} aria-label="Re-verify audit chain">
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy} onClick={() => void handleRefresh()} aria-label="Re-verify audit chain">
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : <ShieldCheck className="mr-2 h-4 w-4" aria-hidden />}
-              Re-verify
+              {error && !verify ? "Retry" : "Re-verify"}
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => void handleExportR2()} aria-label="Export audit chain to R2">
+            <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy} onClick={() => void handleExportR2()} aria-label="Export audit chain to R2">
               <Download className="mr-2 h-4 w-4" aria-hidden />
               Archive to R2
             </Button>
@@ -126,15 +134,15 @@ export default function AuditChainPage() {
             {entries.length === 0 ? (
               <p className="text-sm text-muted-foreground">No chain entries yet. Operational audits append automatically.</p>
             ) : (
-              <ul className="divide-y rounded-lg border border-border">
+              <ul className="divide-y rounded-sm border border-border bg-card">
                 {entries.map((e) => (
                   <li key={e.id} className="px-4 py-3 text-sm">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline">#{e.id}</Badge>
+                      <Badge variant="outline" className="tabular-nums">#{e.id}</Badge>
                       <span className="font-mono text-xs text-muted-foreground">{e.eventHash.slice(0, 12)}…</span>
-                      <span className="text-xs text-muted-foreground">{formatDateTime(e.createdAt)}</span>
+                      <time dateTime={e.createdAt} className="text-xs text-muted-foreground">{formatDateTime(e.createdAt)}</time>
                     </div>
-                    <pre className="mt-1 max-h-24 overflow-auto text-xs text-muted-foreground">
+                    <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-all text-xs text-muted-foreground">
                       {JSON.stringify(e.event, null, 0)}
                     </pre>
                   </li>

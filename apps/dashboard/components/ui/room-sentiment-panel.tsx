@@ -18,9 +18,9 @@ const MOOD_ICON = {
 } as const;
 
 const MOOD_COLOR = {
-  positive: "text-green-600",
+  positive: "text-[var(--accent-text)]",
   neutral: "text-muted-foreground",
-  negative: "text-red-600",
+  negative: "text-destructive",
 } as const;
 
 export function RoomSentimentPanel({ client, roomId, days = 7 }: RoomSentimentPanelProps) {
@@ -67,7 +67,7 @@ export function RoomSentimentPanel({ client, roomId, days = 7 }: RoomSentimentPa
           Loading reaction mood…
         </p>
       ) : error ? (
-        <p className="text-xs text-red-600">{error}</p>
+        <p className="text-xs text-destructive" role="alert">{error}</p>
       ) : !data || data.aggregate.total === 0 ? (
         <p className="text-xs text-muted-foreground">
           No reactions in the last {days} days. Mood appears once members react to messages.
@@ -78,8 +78,8 @@ export function RoomSentimentPanel({ client, roomId, days = 7 }: RoomSentimentPa
             <MoodIcon className={`size-5 ${MOOD_COLOR[data.aggregate.mood]}`} aria-hidden />
             <div>
               <p className="text-sm font-medium capitalize">{data.aggregate.mood}</p>
-              <p className="text-[11px] text-muted-foreground">
-                {data.aggregate.total} reactions · score {data.aggregate.score.toFixed(2)} · last {data.days} days
+              <p className="text-xs text-muted-foreground">
+                <span className="tabular-nums">{data.aggregate.total}</span> reactions · score <span className="tabular-nums">{data.aggregate.score.toFixed(2)}</span> · last <span className="tabular-nums">{data.days}</span> days
               </p>
             </div>
           </div>
@@ -100,7 +100,7 @@ export function RoomSentimentPanel({ client, roomId, days = 7 }: RoomSentimentPa
                     title={`${day.day}: ${day.mood} (${day.total} reactions)`}
                   >
                     <div className={`w-full rounded-sm ${barColor}`} style={{ height: `${height}px` }} />
-                    <span className="text-[9px] text-muted-foreground">{day.day.slice(5)}</span>
+                    <time dateTime={day.day} className="text-xs text-muted-foreground">{day.day.slice(5)}</time>
                   </div>
                 );
               })}

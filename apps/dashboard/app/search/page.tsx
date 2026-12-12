@@ -20,7 +20,7 @@ type SearchMode = "keyword" | "hybrid" | "semantic";
 
 export default function SearchPage() {
   const router = useRouter();
-  const { memberJwt, adminJwt } = useDashboardSession();
+  const { memberJwt, adminJwt, hasHydrated } = useDashboardSession();
   const token = memberJwt.trim() || adminJwt.trim();
   const [query, setQuery] = useState("");
   const [roomId, setRoomId] = useState("");
@@ -101,7 +101,12 @@ export default function SearchPage() {
         </Banner>
       ) : null}
 
-      {!token ? (
+      {!hasHydrated ? (
+        <div className="space-y-2" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <EmptyState
           icon={Search}
           title="Connect a session"
@@ -114,18 +119,24 @@ export default function SearchPage() {
       ) : (
         <>
           <Panel className="mb-4 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                type="search"
-                className="min-w-0 flex-1 rounded-md border border-border bg-background px-3 py-2 text-sm"
-                placeholder="Find a decision, link, or concept…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") void runSearch();
-                }}
-              />
-              <Button type="button" onClick={() => void runSearch()} disabled={loading || !query.trim()}>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="search-query" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Search query
+                </label>
+                <input
+                  id="search-query"
+                  type="search"
+                  className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+                  placeholder="Find a decision, link, or concept…"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void runSearch();
+                  }}
+                />
+              </div>
+              <Button type="button" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void runSearch()} disabled={loading || !query.trim()}>
                 Search
               </Button>
             </div>
@@ -135,13 +146,14 @@ export default function SearchPage() {
                   value={roomId}
                   onChange={setRoomId}
                   token={token}
+                  label="Room (optional filter)"
                   placeholder="All rooms (optional filter)"
                 />
               </div>
               <fieldset className="flex flex-wrap items-center gap-2 text-xs">
                 <legend className="sr-only">Search mode</legend>
                 {(["keyword", "hybrid", "semantic"] as const).map((m) => (
-                  <label key={m} className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border px-2 py-1">
+                  <label key={m} className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2 py-1 [@media(pointer:coarse)]:min-h-11">
                     <input
                       type="radio"
                       name="search-mode"
@@ -160,7 +172,7 @@ export default function SearchPage() {
               </fieldset>
             </div>
             {semanticDisabled ? (
-              <p className="mt-2 text-xs text-amber-700">Semantic modes unavailable. Using keyword search.</p>
+              <p className="mt-2 text-xs text-muted-foreground">Semantic modes unavailable. Using keyword search.</p>
             ) : null}
           </Panel>
 
@@ -169,9 +181,17 @@ export default function SearchPage() {
           {error ? <Banner variant="error">{error}</Banner> : null}
 
           {loading ? (
-            <div className="space-y-2">
+            <div className="space-y-2" aria-busy="true">
               <SkeletonCard />
               <SkeletonCard />
+            </div>
+          ) : error && results.length === 0 ? (
+            <div className="rounded-sm border border-dashed border-border bg-muted/30 p-3">
+              <p className="text-sm font-medium text-foreground">Search did not complete</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try the same search again.</p>
+              <Button size="sm" variant="outline" className="mt-2 [@media(pointer:coarse)]:min-h-11" onClick={() => void runSearch()} disabled={!query.trim()}>
+                Retry search
+              </Button>
             </div>
           ) : results.length === 0 ? (
             <EmptyState
@@ -186,7 +206,7 @@ export default function SearchPage() {
           ) : (
             <>
               <p className="mb-2 text-xs text-muted-foreground">
-                {results.length} result{results.length === 1 ? "" : "s"}
+                <span className="tabular-nums">{results.length}</span> result{results.length === 1 ? "" : "s"}
                 {activeMode !== "keyword" ? (
                   <Badge variant="secondary" className="ml-2">
                     {activeMode}
@@ -198,14 +218,14 @@ export default function SearchPage() {
                   <li key={row.id}>
                     <Panel className="p-4">
                       <SearchSnippet snippet={row.snippet} />
-                      <p className="mt-2 text-[11px] text-muted-foreground">
+                      <p className="mt-2 text-xs text-muted-foreground">
                         {row.userId} · room{" "}
-                        <Link href={`/rooms?room=${encodeURIComponent(row.roomId)}`} className="text-brand underline underline-offset-2">
+                        <Link href={`/rooms?room=${encodeURIComponent(row.roomId)}`} className="font-medium underline underline-offset-2">
                           {row.roomId}
                         </Link>{" "}
-                        · {formatDateTime(row.createdAt)}
+                        · <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>
                         {typeof row.score === "number" ? (
-                          <span className="ml-2 text-brand">score {(row.score * 100).toFixed(0)}%</span>
+                          <span className="ml-2 tabular-nums">score {(row.score * 100).toFixed(0)}%</span>
                         ) : null}
                       </p>
                     </Panel>

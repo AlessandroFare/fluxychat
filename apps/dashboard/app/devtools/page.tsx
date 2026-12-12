@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
+import { ConsoleFeedback } from "../components/console-feedback";
 import { Panel } from "~/components/ui/Panel";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -437,7 +438,7 @@ export default function DevToolsPage() {
           <>
             Send a message to an AI agent and inspect the streaming response, tool calls, and token
             usage in real time.{" "}
-            <Link href="/guides/agent-events-same-websocket-stream" className="text-brand underline underline-offset-2">
+            <Link href="/guides/agent-events-same-websocket-stream" className="font-medium underline underline-offset-2">
               Learn more →
             </Link>
           </>
@@ -453,6 +454,7 @@ export default function DevToolsPage() {
               key={preset.label}
               variant="outline"
               size="sm"
+              className="[@media(pointer:coarse)]:min-h-11"
               disabled={streaming}
               onClick={() => {
                 setDraft(preset.prompt);
@@ -466,6 +468,9 @@ export default function DevToolsPage() {
       </div>
 
       {/* Chat input */}
+      <label htmlFor="devtools-message" className="mb-1 block text-xs font-medium text-muted-foreground">
+        Message to the agent
+      </label>
       <Composer
         className="mb-6"
         onSubmit={(e) => {
@@ -477,6 +482,7 @@ export default function DevToolsPage() {
         }}
       >
         <ComposerTextarea
+          id="devtools-message"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Send a message to the agent…"
@@ -503,11 +509,7 @@ export default function DevToolsPage() {
 
       <TypingIndicator visible={streaming} name="Agent" className="mb-2" />
 
-      {error ? (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      ) : null}
+      <ConsoleFeedback error={error} className="mb-4" />
 
       {/* Main grid: response + side panel */}
       <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
@@ -536,15 +538,15 @@ export default function DevToolsPage() {
                 {toolCalls.map((tc) => (
                   <div
                     key={tc.id}
-                    className="rounded-lg border border-border bg-muted/30 p-3"
+                    className="rounded-sm border border-border bg-muted/30 p-3"
                   >
                     <div className="flex items-center gap-2">
-                      <Wrench className="h-4 w-4 text-muted-foreground" />
+                      <Wrench className="h-4 w-4 text-muted-foreground" aria-hidden />
                       <span className="font-mono text-sm font-medium">{tc.name}</span>
                       <ToolCallStatusBadge status={tc.status} />
                     </div>
                     {tc.args ? (
-                      <pre className="mt-2 overflow-x-auto rounded bg-slate-950 p-2 text-xs text-slate-300">
+                      <pre className="mt-2 overflow-x-auto rounded-sm border border-border bg-foreground p-2 text-xs whitespace-pre-wrap break-all text-background">
                         {JSON.stringify(tc.args, null, 2)}
                       </pre>
                     ) : null}
@@ -559,7 +561,7 @@ export default function DevToolsPage() {
                       </div>
                     ) : null}
                     {tc.result !== undefined ? (
-                      <pre className="mt-2 overflow-x-auto rounded bg-muted p-2 text-xs">
+                      <pre className="mt-2 overflow-x-auto rounded-sm border border-border bg-muted p-2 text-xs whitespace-pre-wrap break-all">
                         {JSON.stringify(tc.result, null, 2)}
                       </pre>
                     ) : null}
@@ -588,29 +590,31 @@ export default function DevToolsPage() {
             <Button
               variant="ghost"
               size="sm"
+              className="[@media(pointer:coarse)]:min-h-11"
+              aria-expanded={showRawEvents}
               onClick={() => setShowRawEvents((v) => !v)}
             >
               {showRawEvents ? "Hide" : "Show"}
             </Button>
           </div>
           {showRawEvents ? (
-            <div className="max-h-[600px] overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-slate-950 p-3">
+            <div className="max-h-[600px] overflow-x-hidden overflow-y-auto rounded-sm border border-border bg-foreground p-3 text-background">
               {events.length === 0 ? (
-                <p className="text-xs text-slate-500">No events yet.</p>
+                <p className="text-xs text-background/60">No events yet.</p>
               ) : (
                 <div className="space-y-1.5">
                   {events.map((evt) => (
                     <div key={evt.id} className="font-mono text-xs">
-                      <span className="text-slate-500">
+                      <time dateTime={new Date(evt.timestamp).toISOString()} className="text-background/60 tabular-nums">
                         {new Date(evt.timestamp).toLocaleTimeString(undefined, {
                           hour12: false,
                           hour: "2-digit",
                           minute: "2-digit",
                           second: "2-digit",
                         })}
-                      </span>{" "}
-                      <span className="font-semibold text-blue-400">{evt.type}</span>
-                      <pre className="mt-0.5 overflow-x-auto text-slate-400">
+                      </time>{" "}
+                      <span className="font-semibold text-background">{evt.type}</span>
+                      <pre className="mt-0.5 overflow-x-auto whitespace-pre-wrap break-all text-background/70">
                         {JSON.stringify(evt.data, null, 0)}
                       </pre>
                     </div>
@@ -635,18 +639,19 @@ export default function DevToolsPage() {
               return (
                 <button
                   key={m.id}
+                  aria-pressed={chatApiMethod === m.id}
                   onClick={() => {
                     setChatApiMethod(m.id);
                     setChatApiResponse(null);
                   }}
                   className={cn(
-                    "flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors",
+                    "flex items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
                     chatApiMethod === m.id
-                      ? "border-primary bg-primary/10 text-[var(--brand-hover)]"
+                      ? "border-primary bg-primary/10 font-semibold text-foreground"
                       : "border-border bg-background text-muted-foreground hover:bg-muted/50",
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5" aria-hidden />
                   {m.label}
                 </button>
               );
@@ -656,44 +661,50 @@ export default function DevToolsPage() {
           {/* Active method info */}
           {CHAT_API_METHODS.filter((m) => m.id === chatApiMethod).map((m) => (
             <div key={m.id} className="space-y-3">
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <code className="font-mono text-xs font-semibold text-blue-600 dark:text-blue-400">
+              <div className="rounded-sm border border-border bg-muted/30 p-3">
+                <code className="font-mono text-xs font-semibold text-foreground">
                   {m.signature}
                 </code>
                 <p className="mt-1 text-xs text-muted-foreground">{m.description}</p>
               </div>
 
               {/* Input + call */}
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  value={chatApiParam}
-                  onChange={(e) => setChatApiParam(e.target.value)}
-                  placeholder={m.placeholder}
-                  disabled={chatApiLoading}
-                  className="flex-1"
-                />
-                <Button
-                  onClick={() => void callChatApi(m.id, chatApiParam)}
-                  disabled={chatApiLoading || !chatApiParam.trim()}
-                >
-                  {chatApiLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-                  Call
-                </Button>
+              <div>
+                <label htmlFor="devtools-chat-param" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  {m.paramLabel}
+                </label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="devtools-chat-param"
+                    value={chatApiParam}
+                    onChange={(e) => setChatApiParam(e.target.value)}
+                    placeholder={m.placeholder}
+                    disabled={chatApiLoading}
+                    className="flex-1 [@media(pointer:coarse)]:min-h-11"
+                  />
+                  <Button
+                    className="[@media(pointer:coarse)]:min-h-11"
+                    onClick={() => void callChatApi(m.id, chatApiParam)}
+                    disabled={chatApiLoading || !chatApiParam.trim()}
+                  >
+                    {chatApiLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Play className="h-3.5 w-3.5" aria-hidden />}
+                    Call
+                  </Button>
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">{m.paramLabel}</p>
 
               {/* Response */}
               {chatApiResponse ? (
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
                     {chatApiResponse.status === "loading" ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" aria-hidden />
                     ) : chatApiResponse.status === "success" ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-text)]" />
                     ) : (
-                      <XCircle className="h-3.5 w-3.5 text-red-600" />
+                      <XCircle className="h-3.5 w-3.5 text-destructive" />
                     )}
-                    <span className="text-xs font-medium text-foreground">
+                    <span className="text-xs font-medium text-foreground tabular-nums" role="status">
                       {chatApiResponse.status === "loading"
                         ? "Loading…"
                         : chatApiResponse.status === "success"
@@ -702,11 +713,11 @@ export default function DevToolsPage() {
                     </span>
                   </div>
                   {chatApiResponse.status === "error" && chatApiResponse.error ? (
-                    <pre className="overflow-x-auto rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                    <pre className="overflow-x-auto rounded-sm border border-destructive/30 bg-destructive/10 p-3 text-xs whitespace-pre-wrap break-all text-foreground">
                       {chatApiResponse.error}
                     </pre>
                   ) : chatApiResponse.data !== undefined ? (
-                    <pre className="max-h-80 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+                    <pre className="max-h-80 overflow-auto rounded-sm border border-border bg-foreground p-3 text-xs whitespace-pre-wrap break-all text-background">
                       {JSON.stringify(chatApiResponse.data, null, 2)}
                     </pre>
                   ) : null}
@@ -734,7 +745,7 @@ export default function DevToolsPage() {
                   <Code2 className="h-3.5 w-3.5 text-muted-foreground" />
                   <span className="text-xs font-semibold text-foreground">Interface definition</span>
                 </div>
-                <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+                <pre className="max-h-48 overflow-auto rounded-sm border border-border bg-foreground p-3 text-xs whitespace-pre-wrap break-all text-background">
                   {POSTABLE_INTERFACE}
                 </pre>
               </div>
@@ -746,15 +757,16 @@ export default function DevToolsPage() {
                   {POSTABLE_TYPES.map((pt) => (
                     <button
                       key={pt.type}
+                      aria-pressed={postableType === pt.type}
                       onClick={() => {
                         setPostableType(pt.type);
                         setPostableFields({});
                         setPostableResponse({ status: "idle" });
                       }}
                       className={cn(
-                        "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                        "rounded-sm border px-2.5 py-1 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
                         postableType === pt.type
-                          ? "border-primary bg-primary/10 text-[var(--brand-hover)]"
+                          ? "border-primary bg-primary/10 font-semibold text-foreground"
                           : "border-border bg-background text-muted-foreground hover:bg-muted/50",
                       )}
                     >
@@ -770,11 +782,14 @@ export default function DevToolsPage() {
                   <p className="text-xs text-muted-foreground">{pt.description}</p>
                   {pt.fields.map((field) => (
                     <div key={field.key}>
-                      <label className="mb-0.5 block text-xs font-medium text-muted-foreground">
+                      <label htmlFor={`devtools-post-${field.key}`} className="mb-0.5 block text-xs font-medium text-muted-foreground">
                         {field.label}
-                        {field.required ? <span className="ml-0.5 text-red-500">*</span> : null}
+                        {field.required ? <span className="ml-0.5 text-destructive" aria-hidden>*</span> : null}
+                        {field.required ? <span className="sr-only"> (required)</span> : null}
                       </label>
                       <Input
+                        id={`devtools-post-${field.key}`}
+                        className="[@media(pointer:coarse)]:min-h-11"
                         value={postableFields[field.key] ?? ""}
                         onChange={(e) =>
                           setPostableFields((prev) => ({ ...prev, [field.key]: e.target.value }))
@@ -784,6 +799,7 @@ export default function DevToolsPage() {
                     </div>
                   ))}
                   <Button
+                    className="[@media(pointer:coarse)]:min-h-11"
                     onClick={() => void postObject(postableType, postableFields)}
                     disabled={
                       postableResponse.status === "loading" ||
@@ -808,7 +824,7 @@ export default function DevToolsPage() {
               {/* JSON preview */}
               <div>
                 <span className="mb-1 block text-xs font-semibold text-foreground">JSON preview</span>
-                <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+                <pre className="max-h-48 overflow-auto rounded-sm border border-border bg-foreground p-3 text-xs whitespace-pre-wrap break-all text-background">
                   {JSON.stringify(
                     (() => {
                       const base: Record<string, unknown> = { type: postableType };
@@ -839,20 +855,20 @@ export default function DevToolsPage() {
                 ) : postableResponse.status === "success" ? (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="text-xs font-medium text-emerald-700">Posted successfully</span>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent-text)]" />
+                      <span className="text-xs font-medium text-[var(--accent-text)]">Posted successfully</span>
                     </div>
-                    <pre className="max-h-48 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+                    <pre className="max-h-48 overflow-auto rounded-sm border border-border bg-foreground p-3 text-xs whitespace-pre-wrap break-all text-background">
                       {JSON.stringify(postableResponse.data, null, 2)}
                     </pre>
                   </div>
                 ) : (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2">
-                      <XCircle className="h-3.5 w-3.5 text-red-600" />
-                      <span className="text-xs font-medium text-red-700">Post failed</span>
+                      <XCircle className="h-3.5 w-3.5 text-destructive" />
+                      <span className="text-xs font-medium text-destructive">Post failed</span>
                     </div>
-                    <pre className="overflow-x-auto rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                    <pre className="overflow-x-auto rounded-sm border border-destructive/30 bg-destructive/10 p-3 text-xs whitespace-pre-wrap break-all text-foreground">
                       {postableResponse.error}
                     </pre>
                   </div>
@@ -872,23 +888,23 @@ export default function DevToolsPage() {
 
 function ToolCallStatusBadge({ status }: { status: ToolCallEntry["status"] }) {
   const config: Record<string, { label: string; className: string; icon?: typeof Clock }> = {
-    pending: { label: "Pending", className: "bg-amber-100 text-amber-800", icon: Clock },
-    approved: { label: "Approved", className: "bg-green-100 text-green-800", icon: CheckCircle2 },
-    denied: { label: "Denied", className: "bg-red-100 text-red-800", icon: XCircle },
-    executing: { label: "Running", className: "bg-blue-100 text-blue-800", icon: Loader2 },
-    done: { label: "Done", className: "bg-emerald-100 text-emerald-800", icon: CheckCircle2 },
-    error: { label: "Error", className: "bg-red-100 text-red-800", icon: XCircle },
+    pending: { label: "Pending", className: "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300", icon: Clock },
+    approved: { label: "Approved", className: "border-success/30 bg-success/10 text-[var(--accent-text)]", icon: CheckCircle2 },
+    denied: { label: "Denied", className: "border-destructive/30 bg-destructive/10 text-destructive", icon: XCircle },
+    executing: { label: "Running", className: "border-border bg-muted text-foreground", icon: Loader2 },
+    done: { label: "Done", className: "border-success/30 bg-success/10 text-[var(--accent-text)]", icon: CheckCircle2 },
+    error: { label: "Error", className: "border-destructive/30 bg-destructive/10 text-destructive", icon: XCircle },
   };
   const c = config[status] ?? config.pending;
   const Icon = c.icon;
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+        "inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium",
         c.className,
       )}
     >
-      {Icon ? <Icon className={cn("h-3 w-3", status === "executing" && "animate-spin")} /> : null}
+      {Icon ? <Icon className={cn("h-3 w-3", status === "executing" && "animate-spin")} aria-hidden /> : null}
       {c.label}
     </span>
   );
@@ -904,9 +920,9 @@ function TokenStat({
   value: number;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-lg border border-border bg-muted/30 p-3">
-      <Icon className="mb-1 h-4 w-4 text-muted-foreground" />
-      <span className="text-lg font-bold text-foreground">{value.toLocaleString()}</span>
+    <div className="flex flex-col items-center rounded-sm border border-border bg-muted/30 p-3">
+      <Icon className="mb-1 h-4 w-4 text-muted-foreground" aria-hidden />
+      <span className="text-lg font-bold text-foreground tabular-nums">{value.toLocaleString()}</span>
       <span className="text-xs text-muted-foreground">{label}</span>
     </div>
   );

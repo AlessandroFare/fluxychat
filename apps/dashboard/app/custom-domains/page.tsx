@@ -7,11 +7,12 @@ import { useDashboardSession } from "../components/dashboard-session";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { Banner, Button, EmptyState, Panel, SkeletonCard } from "../components/ui";
+import { Badge } from "~/components/ui/badge";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { cn } from "@/lib/utils";
 
 export default function CustomDomainsPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
   const [domains, setDomains] = useState<FluxyCustomDomain[]>([]);
   const [loading, setLoading] = useState(false);
@@ -85,14 +86,19 @@ export default function CustomDomainsPage() {
         title="Custom domains"
         description="Map chat.yourcompany.com to your project. Attach the hostname in Cloudflare for SaaS, then activate here."
         actions={
-          <Button variant="secondary" size="sm" onClick={() => void reload()} disabled={loading}>
+          <Button variant="secondary" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void reload()} disabled={loading}>
             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             Refresh
           </Button>
         }
       />
 
-      {!token && (
+      {!hasHydrated ? (
+        <div className="mb-4 space-y-2" aria-busy="true">
+          <SkeletonCard />
+        </div>
+      ) : null}
+      {hasHydrated && !token && (
         <Banner variant="info">Sign in with an admin JWT to manage custom domains.</Banner>
       )}
       {error && <Banner variant="error">{error}</Banner>}
@@ -100,28 +106,51 @@ export default function CustomDomainsPage() {
       <Panel className="space-y-3">
         <h2 className="text-sm font-medium text-foreground">Add hostname</h2>
         <div className="grid gap-2 sm:grid-cols-2">
-          <input
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm sm:col-span-2"
-            placeholder="chat.acme.com"
-            value={hostname}
-            onChange={(e) => setHostname(e.target.value)}
-          />
-          <input
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-            placeholder="Default room id (optional)"
-            value={defaultRoomId}
-            onChange={(e) => setDefaultRoomId(e.target.value)}
-          />
-          <input
-            className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-            placeholder="Brand name (optional)"
-            value={brandName}
-            onChange={(e) => setBrandName(e.target.value)}
-          />
+          <div className="sm:col-span-2">
+            <label htmlFor="custom-domain-hostname" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Hostname
+            </label>
+            <input
+              id="custom-domain-hostname"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+              placeholder="chat.acme.com"
+              value={hostname}
+              onChange={(e) => setHostname(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="custom-domain-room" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Default room id (optional)
+            </label>
+            <input
+              id="custom-domain-room"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+              placeholder="Default room id (optional)"
+              value={defaultRoomId}
+              onChange={(e) => setDefaultRoomId(e.target.value)}
+            />
+          </div>
+          <div>
+            <label htmlFor="custom-domain-brand" className="mb-1 block text-xs font-medium text-muted-foreground">
+              Brand name (optional)
+            </label>
+            <input
+              id="custom-domain-brand"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+              placeholder="Brand name (optional)"
+              value={brandName}
+              onChange={(e) => setBrandName(e.target.value)}
+            />
+          </div>
         </div>
-        <Button onClick={() => void handleCreate()} disabled={!client || !hostname.trim()}>
+        <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleCreate()} disabled={!client || !hostname.trim()} aria-describedby="custom-domain-hint">
           Register domain
         </Button>
+        {!client || !hostname.trim() ? (
+          <p id="custom-domain-hint" className="text-xs text-muted-foreground">
+            Enter a hostname and sign in with an admin JWT to register a domain.
+          </p>
+        ) : null}
         <p className="text-xs text-muted-foreground">
           Use a subdomain (not www). Point DNS to your Worker via Cloudflare custom hostnames, then
           set status to active after TLS is ready.
@@ -129,12 +158,22 @@ export default function CustomDomainsPage() {
       </Panel>
 
       {loading && !domains.length ? (
-        <div className="mt-4 space-y-3">
+        <div className="mt-4 space-y-3" aria-busy="true">
           <SkeletonCard />
         </div>
       ) : null}
 
-      {domains.length === 0 && !loading ? (
+      {error && domains.length === 0 && !loading ? (
+        <div className="mt-4 rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load domains</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button size="sm" variant="outline" className="mt-2 [@media(pointer:coarse)]:min-h-11" onClick={() => void reload()}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
+
+      {domains.length === 0 && !loading && !error ? (
         <EmptyState
           className="mt-6"
           icon={Globe}
@@ -149,24 +188,24 @@ export default function CustomDomainsPage() {
             <Panel className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-medium">{d.hostname}</p>
-                <p className="text-xs text-muted-foreground">
-                  {d.status}
-                  {d.defaultRoomId ? ` · default room ${d.defaultRoomId}` : ""}
-                  {d.brandName ? ` · ${d.brandName}` : ""}
+                <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant={d.status === "active" ? "success" : d.status === "pending" ? "warning" : "outline"}>{d.status}</Badge>
+                  <span>{d.defaultRoomId ? `default room ${d.defaultRoomId}` : "default room Not configured"}</span>
+                  <span>{d.brandName ? d.brandName : "brand Not configured"}</span>
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {d.status === "pending" ? (
-                  <Button size="sm" onClick={() => void handleActivate(d.id)}>
+                  <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleActivate(d.id)}>
                     Activate
                   </Button>
                 ) : null}
                 {d.status === "active" ? (
-                  <Button size="sm" variant="secondary" onClick={() => void handleDisable(d.id)}>
+                  <Button size="sm" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleDisable(d.id)}>
                     Disable
                   </Button>
                 ) : null}
-                <Button size="sm" variant="secondary" onClick={() => void handleDelete(d.id)}>
+                <Button size="sm" variant="secondary" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleDelete(d.id)}>
                   Delete
                 </Button>
               </div>

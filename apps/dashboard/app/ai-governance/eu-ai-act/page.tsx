@@ -8,7 +8,7 @@ import { ConsoleShell } from "../../components/console-shell";
 import { ConsolePageHeader } from "../../components/console-page-header";
 import { ConsoleFeedback } from "../../components/console-feedback";
 import { useDashboardSession } from "../../components/dashboard-session";
-import { Banner, Button, Input, Panel, Section, Textarea } from "../../components/ui";
+import { Banner, Button, Input, Panel, Section, SkeletonCard, Textarea } from "../../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { messageFromUnknown } from "@/lib/error-message";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
@@ -48,7 +48,7 @@ function riskBadge(category: EuRiskCategory) {
 }
 
 export default function EuAiActCompliancePage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [settings, setSettings] = useState<EuAiActSettings | null>(null);
@@ -227,14 +227,14 @@ export default function EuAiActCompliancePage() {
         icon={Scale}
         actions={
           <div className="flex gap-2">
-            <Button size="sm" variant="outline" disabled={!token || busy !== null} onClick={() => void loadAll()}>
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy !== null} onClick={() => void loadAll()}>
               Refresh
             </Button>
-            <Button size="sm" variant="outline" disabled={!token || busy !== null} onClick={() => void handleExportDoc()}>
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy !== null} onClick={() => void handleExportDoc()}>
               {busy === "doc" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
               Annex IV export
             </Button>
-            <Button size="sm" variant="outline" disabled={!token || busy !== null} onClick={() => void handleExportArt50()}>
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy !== null} onClick={() => void handleExportArt50()}>
               {busy === "art50" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
               Art. 50 marks
             </Button>
@@ -253,7 +253,16 @@ export default function EuAiActCompliancePage() {
 
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token ? (
+      {!hasHydrated || loading ? (
+        <div className="space-y-2" aria-busy="true">
+          <p className="text-sm text-muted-foreground" role="status">
+            <Loader2 className="mr-1 inline h-4 w-4 animate-spin" aria-hidden />
+            Loading compliance assessment…
+          </p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
           Admin JWT required. Open{" "}
           <Link href="/projects" className="font-medium underline-offset-2 hover:underline">
@@ -261,11 +270,14 @@ export default function EuAiActCompliancePage() {
           </Link>
           .
         </Panel>
-      ) : loading ? (
-        <p className="text-sm text-muted-foreground">
-          <Loader2 className="mr-1 inline h-4 w-4 animate-spin" />
-          Loading compliance assessment…
-        </p>
+      ) : error && !assessment && !settings ? (
+        <Panel className="p-6 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">Could not load the compliance assessment</p>
+          <p className="mt-1">Check the error above, then try again.</p>
+          <Button size="sm" variant="outline" className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry
+          </Button>
+        </Panel>
       ) : (
         <div className="space-y-8">
           {assessment ? (
@@ -273,21 +285,21 @@ export default function EuAiActCompliancePage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-sm text-muted-foreground">Compliance score</p>
-                  <p className="text-3xl font-semibold">{assessment.score}/100</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <p className="text-3xl font-semibold tabular-nums">{assessment.score}/100</p>
+                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                     {assessment.summary.agents} agents · {assessment.summary.profiles} profiles · {assessment.summary.gaps} gaps
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   {assessment.readyForProduction ? (
                     <>
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                      <span className="text-sm font-medium text-emerald-700">No blocking gaps</span>
+                      <CheckCircle2 className="h-5 w-5 text-[var(--accent-text)]" aria-hidden />
+                      <span className="text-sm font-medium text-[var(--accent-text)]">No blocking gaps</span>
                     </>
                   ) : (
                     <>
-                      <AlertTriangle className="h-5 w-5 text-amber-600" />
-                      <span className="text-sm font-medium text-amber-700">
+                      <AlertTriangle className="h-5 w-5 text-destructive" aria-hidden />
+                      <span className="text-sm font-medium text-foreground tabular-nums">
                         {assessment.summary.critical} critical · {assessment.summary.high} high severity
                       </span>
                     </>
@@ -297,7 +309,7 @@ export default function EuAiActCompliancePage() {
               {assessment.gaps.length > 0 ? (
                 <ul className="mt-4 space-y-2">
                   {assessment.gaps.map((gap) => (
-                    <li key={gap.id} className="rounded-lg border border-border/70 bg-muted/20 px-3 py-2.5 text-sm">
+                    <li key={gap.id} className="rounded-sm border border-border bg-muted/20 px-3 py-2.5 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         {severityBadge(gap.severity)}
                         <span className="font-medium">{gap.title}</span>
@@ -320,27 +332,30 @@ export default function EuAiActCompliancePage() {
             {settings ? (
               <div className="grid gap-3 md:grid-cols-2">
                 <div>
-                  <label className="text-xs text-muted-foreground">Provider legal name</label>
+                  <label htmlFor="eu-provider-name" className="text-xs font-medium text-muted-foreground">Provider legal name</label>
                   <Input
-                    className="mt-1"
+                    id="eu-provider-name"
+                    className="mt-1 [@media(pointer:coarse)]:min-h-11"
                     value={settings.providerLegalName ?? ""}
                     onChange={(e) => setSettings({ ...settings, providerLegalName: e.target.value })}
                     placeholder="Your company legal name"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">Provider contact</label>
+                  <label htmlFor="eu-provider-contact" className="text-xs font-medium text-muted-foreground">Provider contact</label>
                   <Input
-                    className="mt-1"
+                    id="eu-provider-contact"
+                    className="mt-1 [@media(pointer:coarse)]:min-h-11"
                     value={settings.providerContact ?? ""}
                     onChange={(e) => setSettings({ ...settings, providerContact: e.target.value })}
                     placeholder="compliance@company.com"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-muted-foreground">Record retention (days)</label>
+                  <label htmlFor="eu-retention-days" className="text-xs font-medium text-muted-foreground">Record retention (days)</label>
                   <Input
-                    className="mt-1"
+                    id="eu-retention-days"
+                    className="mt-1 [@media(pointer:coarse)]:min-h-11"
                     type="number"
                     min={30}
                     max={3650}
@@ -393,7 +408,7 @@ export default function EuAiActCompliancePage() {
                   </label>
                 </div>
                 <div className="md:col-span-2">
-                  <Button size="sm" disabled={busy === "settings"} onClick={() => void handleSaveSettings()}>
+                  <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "settings"} onClick={() => void handleSaveSettings()}>
                     {busy === "settings" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
                     Save project settings
                   </Button>
@@ -405,9 +420,10 @@ export default function EuAiActCompliancePage() {
           <Section title="Agent risk profiles">
             <div className="grid gap-3 md:grid-cols-2">
               <div>
-                <label className="text-xs text-muted-foreground">Agent</label>
+                <label htmlFor="eu-agent" className="text-xs font-medium text-muted-foreground">Agent</label>
                 <select
-                  className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
+                  id="eu-agent"
+                  className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
                   value={selectedAgentId}
                   onChange={(e) => setSelectedAgentId(e.target.value)}
                 >
@@ -420,9 +436,10 @@ export default function EuAiActCompliancePage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">EU risk category</label>
+                <label htmlFor="eu-risk-category" className="text-xs font-medium text-muted-foreground">EU risk category</label>
                 <select
-                  className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
+                  id="eu-risk-category"
+                  className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
                   value={euRiskCategory}
                   onChange={(e) => setEuRiskCategory(e.target.value as EuRiskCategory)}
                 >
@@ -434,8 +451,9 @@ export default function EuAiActCompliancePage() {
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="text-xs text-muted-foreground">Intended purpose (required)</label>
+                <label htmlFor="eu-intended-purpose" className="text-xs font-medium text-muted-foreground">Intended purpose (required)</label>
                 <Textarea
+                  id="eu-intended-purpose"
                   className="mt-1"
                   rows={2}
                   value={intendedPurpose}
@@ -444,9 +462,10 @@ export default function EuAiActCompliancePage() {
                 />
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">Annex III category (if high-risk)</label>
+                <label htmlFor="eu-annex-category" className="text-xs font-medium text-muted-foreground">Annex III category (if high-risk)</label>
                 <select
-                  className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
+                  id="eu-annex-category"
+                  className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
                   value={annexIIICategory}
                   onChange={(e) => setAnnexIIICategory(e.target.value)}
                 >
@@ -458,9 +477,10 @@ export default function EuAiActCompliancePage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">Human oversight level</label>
+                <label htmlFor="eu-oversight-level" className="text-xs font-medium text-muted-foreground">Human oversight level</label>
                 <select
-                  className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
+                  id="eu-oversight-level"
+                  className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
                   value={humanOversightLevel}
                   onChange={(e) => setHumanOversightLevel(e.target.value as HumanOversightLevel)}
                 >
@@ -472,9 +492,10 @@ export default function EuAiActCompliancePage() {
                 </select>
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">HITL mode (runtime enforcement)</label>
+                <label htmlFor="eu-hitl-mode" className="text-xs font-medium text-muted-foreground">HITL mode (runtime enforcement)</label>
                 <select
-                  className="mt-1 h-9 w-full rounded-md border px-2 text-sm"
+                  id="eu-hitl-mode"
+                  className="mt-1 h-9 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
                   value={hitlMode}
                   onChange={(e) => setHitlMode(e.target.value as HitlMode)}
                 >
@@ -503,23 +524,32 @@ export default function EuAiActCompliancePage() {
                   Conformity assessed (internal sign-off)
                 </label>
               </div>
-              <div className="md:col-span-2 flex items-center gap-2">
-                <Button
-                  size="sm"
-                  disabled={!selectedAgentId || !intendedPurpose.trim() || busy === "profile"}
-                  onClick={() => void handleSaveProfile()}
-                >
-                  {busy === "profile" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
-                  Save agent profile
-                </Button>
-                {selectedAgentId && profileByAgent.get(selectedAgentId) ? (
-                  riskBadge(profileByAgent.get(selectedAgentId)!.euRiskCategory)
+              <div className="md:col-span-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    className="[@media(pointer:coarse)]:min-h-11"
+                    disabled={!selectedAgentId || !intendedPurpose.trim() || busy === "profile"}
+                    aria-describedby={(!selectedAgentId || !intendedPurpose.trim()) ? "eu-profile-hint" : undefined}
+                    onClick={() => void handleSaveProfile()}
+                  >
+                    {busy === "profile" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+                    Save agent profile
+                  </Button>
+                  {selectedAgentId && profileByAgent.get(selectedAgentId) ? (
+                    riskBadge(profileByAgent.get(selectedAgentId)!.euRiskCategory)
+                  ) : null}
+                </div>
+                {(!selectedAgentId || !intendedPurpose.trim()) ? (
+                  <p id="eu-profile-hint" className="mt-2 text-xs text-muted-foreground">
+                    Select an agent and write the intended purpose to save the profile.
+                  </p>
                 ) : null}
               </div>
             </div>
 
             {profiles.length > 0 ? (
-              <ul className="mt-4 divide-y rounded-lg border bg-white/90">
+              <ul className="mt-4 divide-y rounded-sm border border-border bg-card">
                 {profiles.map((p) => {
                   const agent = agents.find((a) => a.id === p.agentId);
                   return (

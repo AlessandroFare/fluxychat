@@ -10,6 +10,7 @@ import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
 import { useDashboardSession } from "../components/dashboard-session";
+import { SkeletonCard } from "../components/ui";
 import { Soc2ReportsPanel } from "../components/soc2-reports-panel";
 import { fetchWorker, fetchWorkerJson } from "@/lib/worker-fetch";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
@@ -43,7 +44,7 @@ interface DlpScanResult {
 }
 
 export default function Soc2Page() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const [dashboard, setDashboard] = useState<Soc2Dashboard | null>(null);
   const [busy, setBusy] = useState<"load" | "export" | "audit" | "dlp" | "self" | "pack" | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -51,6 +52,7 @@ export default function Soc2Page() {
   const [dlpSample, setDlpSample] = useState("Test PCI 4111111111111111 and PHI SSN 123-45-6789");
   const [dlpResult, setDlpResult] = useState<DlpScanResult | null>(null);
   const [savedReportsKey, setSavedReportsKey] = useState(0);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const workerUrl = getPublicWorkerUrl();
 
   const loadDashboard = useCallback(async () => {
@@ -61,6 +63,7 @@ export default function Soc2Page() {
     }
     setBusy("load");
     setStatus(null);
+    setDashboardError(null);
     try {
       const data = await fetchWorkerJson<Soc2Dashboard>(`${workerUrl}/api/soc2/dashboard`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -68,7 +71,9 @@ export default function Soc2Page() {
       setDashboard(data);
       setStatus("Dashboard loaded.");
     } catch (e: unknown) {
-      setStatus(messageFromUnknown(e, "Failed to load SOC2 dashboard."));
+      const message = messageFromUnknown(e, "Failed to load SOC2 dashboard.");
+      setDashboardError(message);
+      setStatus(message);
     } finally {
       setBusy(null);
     }
@@ -227,32 +232,38 @@ export default function Soc2Page() {
         title="SOC 2 Compliance"
         description="Controls, evidence, risks, and policy acknowledgments for SOC 2 prep."
         actions={
-          <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void loadDashboard()}>
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void loadDashboard()}>
             {busy === "load" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="mr-1 h-3.5 w-3.5" />}
             Refresh
           </Button>
         }
       />
 
+      {!hasHydrated ? (
+        <div className="mb-4 space-y-2" aria-busy="true">
+          <SkeletonCard />
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={busy !== null} onClick={() => void exportEvidence()}>
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void exportEvidence()}>
           {busy === "export" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
           Export evidence JSON
         </Button>
-        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void exportSelfAssessment()}>
+        <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void exportSelfAssessment()}>
           {busy === "self" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
           Export self-assessment
         </Button>
-        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void exportOpsEvidencePack()}>
+        <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void exportOpsEvidencePack()}>
           {busy === "pack" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
           Generate ops evidence pack
         </Button>
-        <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void exportAuditLog()}>
+        <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void exportAuditLog()}>
           {busy === "audit" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
           Export audit log
         </Button>
         <Link href="/soc2/audit-chain" className="inline-flex">
-          <Button size="sm" variant="outline" type="button">
+          <Button size="sm" variant="outline" type="button" className="[@media(pointer:coarse)]:min-h-11">
             Verify hash chain
           </Button>
         </Link>
@@ -293,25 +304,29 @@ export default function Soc2Page() {
       <Panel className="mt-6 p-4">
         <h3 className="text-sm font-semibold">DLP scan (PHI / PCI)</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          Test built-in patterns before messages are persisted. Uses <code className="text-[11px]">POST /enterprise/dlp/scan</code>.
+          Test built-in patterns before messages are persisted. Uses <code className="text-xs">POST /enterprise/dlp/scan</code>.
         </p>
+        <label htmlFor="soc2-dlp-sample" className="mt-3 mb-1 block text-xs font-medium text-muted-foreground">
+          Sample text to scan
+        </label>
         <Input
-          className="mt-3 font-mono text-xs"
+          id="soc2-dlp-sample"
+          className="font-mono text-xs [@media(pointer:coarse)]:min-h-11"
           value={dlpSample}
           onChange={(e) => setDlpSample(e.target.value)}
         />
-        <Button size="sm" className="mt-2" disabled={busy !== null} onClick={() => void runDlpScan()}>
+        <Button size="sm" className="mt-2 [@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={() => void runDlpScan()}>
           {busy === "dlp" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
           Run scan
         </Button>
         {dlpResult ? (
-          <pre className="mt-3 max-h-40 overflow-auto rounded border bg-muted/40 p-2 text-[11px]">
+          <pre className="mt-3 max-h-40 overflow-auto rounded-sm border border-border bg-muted/40 p-2 text-xs whitespace-pre-wrap break-all">
             {JSON.stringify({ matchCount: dlpResult.matchCount, redactedText: dlpResult.redactedText, matches: dlpResult.matches }, null, 2)}
           </pre>
         ) : null}
       </Panel>
 
-      {status ? <p className="mt-3 text-sm text-muted-foreground">{status}</p> : null}
+      {status ? <p className="mt-3 text-sm text-muted-foreground" role={dashboardError && status === dashboardError ? "alert" : "status"}>{status}</p> : null}
 
       <Soc2ReportsPanel token={adminJwt} refreshKey={savedReportsKey} />
 
@@ -321,7 +336,7 @@ export default function Soc2Page() {
             <h3 className="text-sm font-semibold">Controls</h3>
             <div className="mt-2 flex flex-wrap gap-2">
               {(dashboard.controls ?? []).map((row) => (
-                <Badge key={row.status} variant="outline">{row.status}: {row.count}</Badge>
+                <Badge key={row.status} variant="outline" className="tabular-nums">{row.status}: {row.count}</Badge>
               ))}
             </div>
           </Panel>
@@ -329,22 +344,38 @@ export default function Soc2Page() {
             <h3 className="text-sm font-semibold">Policies</h3>
             <div className="mt-2 flex flex-wrap gap-2">
               {(dashboard.policies ?? []).map((row) => (
-                <Badge key={row.status} variant="outline">{row.status}: {row.count}</Badge>
+                <Badge key={row.status} variant="outline" className="tabular-nums">{row.status}: {row.count}</Badge>
               ))}
             </div>
           </Panel>
           <Panel className="p-4 sm:col-span-2">
             <h3 className="text-sm font-semibold">Open risks & incidents</h3>
-            <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+            <ul className="mt-2 space-y-1 text-xs text-muted-foreground tabular-nums">
               {(dashboard.risks ?? []).map((r, i) => (
                 <li key={`r-${i}`}>{r.riskLevel} / {r.status}: {r.count}</li>
               ))}
               {(dashboard.incidents ?? []).map((r, i) => (
                 <li key={`i-${i}`}>{r.severity} / {r.status}: {r.count}</li>
               ))}
+              {(dashboard.risks ?? []).length === 0 && (dashboard.incidents ?? []).length === 0 ? (
+                <li>Not recorded</li>
+              ) : null}
             </ul>
           </Panel>
         </div>
+      ) : busy === "load" ? (
+        <div className="mt-6 space-y-2" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : dashboardError ? (
+        <Panel className="mt-6 p-6 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">Could not load the SOC 2 dashboard</p>
+          <p className="mt-1">{dashboardError}</p>
+          <Button size="sm" variant="outline" className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void loadDashboard()}>
+            Retry
+          </Button>
+        </Panel>
       ) : (
         <Panel className="mt-6 p-6 text-sm text-muted-foreground">
           Load dashboard with admin JWT to view SOC2 control status and export evidence packs for auditors.
@@ -357,7 +388,7 @@ export default function Soc2Page() {
           <p className="mt-1 text-xs text-muted-foreground">
             Automated signal coverage. Not a formal SOC 2 attestation. {selfAssessment.disclaimer}
           </p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2 tabular-nums">
             <Badge variant="secondary">Score: {selfAssessment.summary.readinessScore}%</Badge>
             <Badge variant="outline">Checklist: {selfAssessment.summary.checklistItems}</Badge>
             <Badge variant="outline">Met signals: {selfAssessment.summary.automatedMetSignals}</Badge>

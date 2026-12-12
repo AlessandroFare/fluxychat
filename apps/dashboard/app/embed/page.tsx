@@ -15,7 +15,7 @@ import {
 import { Badge } from "~/components/ui/badge";
 
 export default function EmbedWidgetPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
   const [config, setConfig] = useState<FluxyEmbedConfig | null>(null);
   const [snippet, setSnippet] = useState("");
@@ -135,7 +135,7 @@ export default function EmbedWidgetPage() {
         title="Embed widget"
         description="Add a chat bubble to any site with one script tag. Origin allowlist protects guest sessions."
         actions={
-          <Button variant="ghost" size="sm" onClick={() => void reload()} disabled={loading}>
+          <Button variant="ghost" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void reload()} disabled={loading}>
             <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>
@@ -143,6 +143,15 @@ export default function EmbedWidgetPage() {
       />
 
       {error ? <Banner variant="error">{error}</Banner> : null}
+      {error && !config && token ? (
+        <div className="mb-4 rounded-sm border border-dashed border-border bg-muted/30 p-3">
+          <p className="text-sm font-medium text-foreground">Could not load the embed configuration</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Check the error above, then try again.</p>
+          <Button size="sm" variant="outline" className="mt-2 bg-background [@media(pointer:coarse)]:min-h-11" onClick={() => void reload()}>
+            Retry
+          </Button>
+        </div>
+      ) : null}
 
       <Banner variant="info" className="mb-4">
         <strong>Guest anti-spam</strong>
@@ -151,7 +160,7 @@ export default function EmbedWidgetPage() {
             <Badge variant={hardening.turnstile.required ? "default" : "secondary"}>
               Turnstile {hardening.turnstile.required ? "required" : hardening.turnstile.configured ? "optional" : "off"}
             </Badge>
-            <Badge variant="outline">{hardening.rateLimitPerMinute}/min IP</Badge>
+            <Badge variant="outline" className="tabular-nums">{hardening.rateLimitPerMinute}/min IP</Badge>
             {!hardening.turnstile.configured ? (
               <span className="text-xs">
                 Set <code className="text-xs">TURNSTILE_SECRET_KEY</code>,{" "}
@@ -168,8 +177,11 @@ export default function EmbedWidgetPage() {
         )}
       </Banner>
 
-      {loading && !config ? (
-        <SkeletonCard />
+      {!hasHydrated || (loading && !config) ? (
+        <div aria-busy="true" className="space-y-2">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : !token ? (
         <EmptyState
           title="Sign in required"
@@ -186,7 +198,7 @@ export default function EmbedWidgetPage() {
                   <span className="ml-1 font-normal text-xs">(must exist; see Rooms)</span>
                 </span>
                 <input
-                  className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                  className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
                   value={defaultRoomId}
                   onChange={(e) => setDefaultRoomId(e.target.value)}
                   placeholder="room_support"
@@ -197,7 +209,7 @@ export default function EmbedWidgetPage() {
                   Allowed parent origins (one per line)
                 </span>
                 <textarea
-                  className="min-h-[96px] w-full rounded-md border border-border bg-background px-3 py-2 text-sm font-mono"
+                  className="min-h-[96px] w-full rounded-sm border border-border bg-background px-3 py-2 text-sm font-mono"
                   value={allowedOrigins}
                   onChange={(e) => setAllowedOrigins(e.target.value)}
                   placeholder={"https://www.acme.com\nhttps://app.acme.com"}
@@ -207,7 +219,7 @@ export default function EmbedWidgetPage() {
                 <label className="block text-sm">
                   <span className="mb-1 block text-muted-foreground">Launcher title</span>
                   <input
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
                     value={launcherTitle}
                     onChange={(e) => setLauncherTitle(e.target.value)}
                   />
@@ -215,7 +227,7 @@ export default function EmbedWidgetPage() {
                 <label className="block text-sm">
                   <span className="mb-1 block text-muted-foreground">Z-index</span>
                   <input
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
                     value={zIndex}
                     onChange={(e) => setZIndex(e.target.value)}
                   />
@@ -226,7 +238,7 @@ export default function EmbedWidgetPage() {
                   <span className="mb-1 block text-muted-foreground">Primary color</span>
                   <input
                     type="color"
-                    className="h-10 w-full cursor-pointer rounded-md border border-border bg-background"
+                    className="h-10 w-full cursor-pointer rounded-sm border border-border bg-background"
                     value={primaryColor}
                     onChange={(e) => setPrimaryColor(e.target.value)}
                   />
@@ -234,7 +246,7 @@ export default function EmbedWidgetPage() {
                 <label className="block text-sm">
                   <span className="mb-1 block text-muted-foreground">Position</span>
                   <select
-                    className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                    className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm"
                     value={position}
                     onChange={(e) =>
                       setPosition(e.target.value === "bottom-left" ? "bottom-left" : "bottom-right")
@@ -252,6 +264,7 @@ export default function EmbedWidgetPage() {
                     type="button"
                     size="sm"
                     variant="outline"
+                    className="[@media(pointer:coarse)]:min-h-11"
                     onClick={() =>
                       setProactiveTriggers((prev) => [
                         ...prev,
@@ -281,7 +294,7 @@ export default function EmbedWidgetPage() {
                           <label className="text-xs">
                             <span className="mb-1 block text-muted-foreground">URL pattern</span>
                             <input
-                              className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm font-mono"
+                              className="w-full rounded-sm border border-border bg-background px-2 py-1 text-sm font-mono"
                               value={rule.urlPattern ?? ""}
                               onChange={(e) =>
                                 setProactiveTriggers((prev) =>
@@ -299,7 +312,7 @@ export default function EmbedWidgetPage() {
                               type="number"
                               min={0}
                               max={600}
-                              className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm"
+                              className="w-full rounded-sm border border-border bg-background px-2 py-1 text-sm"
                               value={rule.dwellSeconds ?? 0}
                               onChange={(e) =>
                                 setProactiveTriggers((prev) =>
@@ -316,7 +329,7 @@ export default function EmbedWidgetPage() {
                         <label className="block text-xs">
                           <span className="mb-1 block text-muted-foreground">Tooltip message</span>
                           <input
-                            className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm"
+                            className="w-full rounded-sm border border-border bg-background px-2 py-1 text-sm"
                             value={rule.message ?? ""}
                             onChange={(e) =>
                               setProactiveTriggers((prev) =>
@@ -346,7 +359,8 @@ export default function EmbedWidgetPage() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="ml-auto text-destructive"
+                            aria-label={`Remove proactive trigger ${index + 1}`}
+                            className="ml-auto text-destructive [@media(pointer:coarse)]:min-h-11"
                             onClick={() =>
                               setProactiveTriggers((prev) => prev.filter((_, i) => i !== index))
                             }
@@ -360,9 +374,9 @@ export default function EmbedWidgetPage() {
                 )}
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void handleSave()}>Save & enable</Button>
+                <Button className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleSave()}>Save & enable</Button>
                 {config?.enabled ? (
-                  <Button variant="ghost" onClick={() => void handleDisable()}>
+                  <Button variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleDisable()}>
                     Disable widget
                   </Button>
                 ) : null}
@@ -378,8 +392,8 @@ export default function EmbedWidgetPage() {
           <Panel title="Install snippet">
             {snippet ? (
               <div className="space-y-3">
-                <pre className="overflow-x-auto break-all whitespace-pre-wrap rounded-md bg-muted p-4 text-xs">{snippet}</pre>
-                <Button variant="secondary" size="sm" onClick={() => void copySnippet()}>
+                <pre className="overflow-x-auto break-all whitespace-pre-wrap rounded-sm border border-border bg-muted p-4 text-xs">{snippet}</pre>
+                <Button variant="secondary" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void copySnippet()}>
                   <Copy className="mr-2 h-4 w-4" />
                   {copied ? "Copied" : "Copy snippet"}
                 </Button>

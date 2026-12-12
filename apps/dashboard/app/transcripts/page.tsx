@@ -8,12 +8,13 @@ import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { Button, EmptyState, Input, Panel, SkeletonCard } from "../components/ui";
+import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { messageFromUnknown } from "@/lib/error-message";
 
 export default function TranscriptsPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [userKey, setUserKey] = useState("");
@@ -76,59 +77,76 @@ export default function TranscriptsPage() {
         description="Per-user transcripts stored by the worker (D1), keyed by your cross-platform user key. Your app appends through the SDK. This console lists, filters, and deletes."
       />
 
-      {!api && (
-        <Panel className="mt-6 border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200">
+      {!hasHydrated ? (
+        <div className="mt-6 space-y-2" aria-busy="true">
+          <SkeletonCard />
+        </div>
+      ) : null}
+      {hasHydrated && !api && (
+        <Panel className="mt-6 border-border bg-muted/30 p-3 text-sm text-foreground">
           Sign in or paste an admin JWT in Settings to read transcripts from the worker.
         </Panel>
       )}
 
       <Panel className="mt-6 p-4">
-        <div className="flex items-end gap-3">
-          <div className="flex-1">
-            <label className="mb-1 block text-sm font-medium text-foreground">User key (email or ID)</label>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="transcripts-user-key" className="mb-1 block text-sm font-medium text-foreground">User key (email or ID)</label>
             <Input
+              id="transcripts-user-key"
+              className="[@media(pointer:coarse)]:min-h-11"
               value={userKey}
               onChange={(e) => setUserKey(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") handleSearch(); }}
               placeholder="user@example.com"
             />
           </div>
-          <Button onClick={handleSearch} disabled={loading || !api || !userKey.trim()}>
+          <Button className="[@media(pointer:coarse)]:min-h-11" onClick={handleSearch} disabled={loading || !api || !userKey.trim()} aria-describedby={(!api || !userKey.trim()) ? "transcripts-actions-hint" : undefined}>
             <Search className="mr-1.5 h-4 w-4" />
             Search
           </Button>
-          <Button variant="destructive" onClick={() => setDeleteOpen(true)} disabled={loading || !api || !userKey.trim()}>
+          <Button variant="destructive" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setDeleteOpen(true)} disabled={loading || !api || !userKey.trim()}>
             <Trash2 className="mr-1.5 h-4 w-4" />
             Delete
           </Button>
         </div>
+        {(!api || !userKey.trim()) ? (
+          <p id="transcripts-actions-hint" className="mt-2 text-xs text-muted-foreground">
+            Enter a user key and sign in with an admin JWT to search or delete transcripts.
+          </p>
+        ) : null}
       </Panel>
 
       {error && (
-        <Panel className="mt-4 border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400">
-          {error}
+        <Panel className="mt-4 border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground" role="alert">
+          <p>{error}</p>
+          {entries.length === 0 && userKey.trim() ? (
+            <Button size="sm" variant="outline" className="mt-2 bg-background [@media(pointer:coarse)]:min-h-11" onClick={() => void handleSearch()}>
+              Retry
+            </Button>
+          ) : null}
         </Panel>
       )}
 
       {deleted !== null && (
-        <Panel className="mt-4 border-green-500/30 bg-green-500/10 p-3 text-sm text-green-400">
-          Deleted {deleted} transcript entries for &quot;{userKey}&quot;.
+        <Panel className="mt-4 border-success/30 bg-success/10 p-3 text-sm text-foreground" role="status">
+          Deleted <span className="tabular-nums">{deleted}</span> transcript entries for &quot;{userKey}&quot;.
         </Panel>
       )}
 
       {count !== null && (
         <Panel className="mt-4 p-3 text-sm text-muted-foreground">
           <Users className="mr-1.5 inline h-4 w-4" />
-          Total entries for <strong>{userKey}</strong>: {count}
+          Total entries for <strong>{userKey}</strong>: <span className="tabular-nums">{count}</span>
         </Panel>
       )}
 
       <div className="mt-4 space-y-2">
         {loading && entries.length === 0 && (
-          <>
+          <div aria-busy="true" className="space-y-2">
             <SkeletonCard />
             <SkeletonCard />
-          </>
+          </div>
         )}
         {entries.length === 0 && !loading && userKey && count === 0 && (
           <EmptyState
@@ -142,17 +160,11 @@ export default function TranscriptsPage() {
           <Panel key={entry.id} className="p-4">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className={`rounded px-1.5 py-0.5 font-medium ${
-                    entry.role === "user" ? "bg-blue-500/10 text-blue-400" :
-                    entry.role === "assistant" ? "bg-green-500/10 text-green-400" :
-                    "bg-yellow-500/10 text-yellow-400"
-                  }`}>
-                    {entry.role}
-                  </span>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <Badge variant={entry.role === "user" ? "secondary" : entry.role === "assistant" ? "success" : "warning"}>{entry.role}</Badge>
                   <span>{entry.platform}</span>
                   <span>{entry.threadId}</span>
-                  <span>{new Date(entry.timestamp).toLocaleString()}</span>
+                  <time dateTime={new Date(entry.timestamp).toISOString()}>{new Date(entry.timestamp).toLocaleString()}</time>
                 </div>
                 <p className="mt-1.5 text-sm text-foreground">{entry.text}</p>
               </div>

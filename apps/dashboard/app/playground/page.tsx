@@ -333,8 +333,10 @@ export default function PlaygroundPage() {
         <div className="min-w-0 space-y-4">
           {/* Card title */}
           <Panel title="Card settings">
-            <label className="mb-1 block text-xs font-medium text-muted-foreground">Card title</label>
+            <label htmlFor="playground-card-title" className="mb-1 block text-xs font-medium text-muted-foreground">Card title</label>
             <Input
+              id="playground-card-title"
+              className="[@media(pointer:coarse)]:min-h-11"
               value={cardTitle}
               onChange={(e) => setCardTitle(e.target.value)}
               placeholder="Card title (optional)"
@@ -349,6 +351,7 @@ export default function PlaygroundPage() {
                   key={type}
                   variant="outline"
                   size="sm"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   onClick={() => addElement(type)}
                 >
                   <Icon className="mr-1 h-3.5 w-3.5" />
@@ -367,35 +370,35 @@ export default function PlaygroundPage() {
                 {elements.map((el, idx) => (
                   <div
                     key={el.id}
-                    className="rounded-lg border border-border bg-muted/20 p-3"
+                    className="rounded-sm border border-border bg-muted/20 p-3"
                   >
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground tabular-nums">
                         {el.type} #{idx + 1}
                       </span>
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => moveElement(el.id, -1)}
                           disabled={idx === 0}
-                          className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
-                          aria-label="Move up"
+                          className="rounded-sm p-1 text-muted-foreground hover:bg-muted disabled:opacity-30 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                          aria-label={`Move ${el.type} element ${idx + 1} up`}
                         >
-                          <ChevronUp className="h-3.5 w-3.5" />
+                          <ChevronUp className="h-3.5 w-3.5" aria-hidden />
                         </button>
                         <button
                           onClick={() => moveElement(el.id, 1)}
                           disabled={idx === elements.length - 1}
-                          className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30"
-                          aria-label="Move down"
+                          className="rounded-sm p-1 text-muted-foreground hover:bg-muted disabled:opacity-30 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                          aria-label={`Move ${el.type} element ${idx + 1} down`}
                         >
-                          <ChevronDown className="h-3.5 w-3.5" />
+                          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
                         </button>
                         <button
                           onClick={() => removeElement(el.id)}
-                          className="rounded p-1 text-red-500 hover:bg-red-50"
-                          aria-label="Remove"
+                          className="rounded-sm p-1 text-destructive hover:bg-destructive/10 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                          aria-label={`Remove ${el.type} element ${idx + 1}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </div>
                     </div>
@@ -403,105 +406,147 @@ export default function PlaygroundPage() {
                     {/* Type-specific editors */}
                     {el.type === "text" && (
                       <div className="space-y-2">
-                        <Textarea
-                          value={el.content ?? ""}
-                          onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => updateElement(el.id, { content: e.target.value })}
-                          rows={2}
-                          className="text-sm"
-                        />
-                        <select
-                          value={el.textStyle ?? "plain"}
-                          onChange={(e) => updateElement(el.id, { textStyle: e.target.value as TextElement["style"] })}
-                          className="h-8 rounded-md border border-border bg-background px-2 text-sm"
-                        >
-                          <option value="plain">Plain</option>
-                          <option value="bold">Bold</option>
-                          <option value="muted">Muted</option>
-                        </select>
+                        <div>
+                          <label htmlFor={`pg-${el.id}-content`} className="mb-1 block text-xs font-medium text-muted-foreground">Text content</label>
+                          <Textarea
+                            id={`pg-${el.id}-content`}
+                            value={el.content ?? ""}
+                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => updateElement(el.id, { content: e.target.value })}
+                            rows={2}
+                            className="text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`pg-${el.id}-style`} className="mb-1 block text-xs font-medium text-muted-foreground">Text style</label>
+                          <select
+                            id={`pg-${el.id}-style`}
+                            value={el.textStyle ?? "plain"}
+                            onChange={(e) => updateElement(el.id, { textStyle: e.target.value as TextElement["style"] })}
+                            className="h-8 rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
+                          >
+                            <option value="plain">Plain</option>
+                            <option value="bold">Bold</option>
+                            <option value="muted">Muted</option>
+                          </select>
+                        </div>
                       </div>
                     )}
 
                     {el.type === "button" && (
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <Input
-                          value={el.buttonLabel ?? ""}
-                          onChange={(e) => updateElement(el.id, { buttonLabel: e.target.value })}
-                          placeholder="Label"
-                          className="text-sm"
-                        />
-                        <Input
-                          value={el.buttonId ?? ""}
-                          onChange={(e) => updateElement(el.id, { buttonId: e.target.value })}
-                          placeholder="ID"
-                          className="text-sm"
-                        />
-                        <select
-                          value={el.buttonStyle ?? "default"}
-                          onChange={(e) => updateElement(el.id, { buttonStyle: e.target.value as ButtonElement["style"] })}
-                          className="h-8 rounded-md border border-border bg-background px-2 text-sm"
-                        >
-                          <option value="default">Default</option>
-                          <option value="primary">Primary</option>
-                          <option value="danger">Danger</option>
-                        </select>
+                        <div>
+                          <label htmlFor={`pg-${el.id}-label`} className="mb-1 block text-xs font-medium text-muted-foreground">Button label</label>
+                          <Input
+                            id={`pg-${el.id}-label`}
+                            value={el.buttonLabel ?? ""}
+                            onChange={(e) => updateElement(el.id, { buttonLabel: e.target.value })}
+                            placeholder="Label"
+                            className="text-sm [@media(pointer:coarse)]:min-h-11"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`pg-${el.id}-button-id`} className="mb-1 block text-xs font-medium text-muted-foreground">Button ID</label>
+                          <Input
+                            id={`pg-${el.id}-button-id`}
+                            value={el.buttonId ?? ""}
+                            onChange={(e) => updateElement(el.id, { buttonId: e.target.value })}
+                            placeholder="ID"
+                            className="text-sm [@media(pointer:coarse)]:min-h-11"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`pg-${el.id}-button-style`} className="mb-1 block text-xs font-medium text-muted-foreground">Button style</label>
+                          <select
+                            id={`pg-${el.id}-button-style`}
+                            value={el.buttonStyle ?? "default"}
+                            onChange={(e) => updateElement(el.id, { buttonStyle: e.target.value as ButtonElement["style"] })}
+                            className="h-8 rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
+                          >
+                            <option value="default">Default</option>
+                            <option value="primary">Primary</option>
+                            <option value="danger">Danger</option>
+                          </select>
+                        </div>
                       </div>
                     )}
 
                     {el.type === "image" && (
                       <div className="space-y-2">
-                        <Input
-                          value={el.imageUrl ?? ""}
-                          onChange={(e) => updateElement(el.id, { imageUrl: e.target.value })}
-                          placeholder="Image URL"
-                          className="text-sm"
-                        />
-                        <Input
-                          value={el.imageAlt ?? ""}
-                          onChange={(e) => updateElement(el.id, { imageAlt: e.target.value })}
-                          placeholder="Alt text"
-                          className="text-sm"
-                        />
+                        <div>
+                          <label htmlFor={`pg-${el.id}-image-url`} className="mb-1 block text-xs font-medium text-muted-foreground">Image URL</label>
+                          <Input
+                            id={`pg-${el.id}-image-url`}
+                            value={el.imageUrl ?? ""}
+                            onChange={(e) => updateElement(el.id, { imageUrl: e.target.value })}
+                            placeholder="Image URL"
+                            className="text-sm [@media(pointer:coarse)]:min-h-11"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor={`pg-${el.id}-image-alt`} className="mb-1 block text-xs font-medium text-muted-foreground">Alt text</label>
+                          <Input
+                            id={`pg-${el.id}-image-alt`}
+                            value={el.imageAlt ?? ""}
+                            onChange={(e) => updateElement(el.id, { imageAlt: e.target.value })}
+                            placeholder="Alt text"
+                            className="text-sm [@media(pointer:coarse)]:min-h-11"
+                          />
+                        </div>
                       </div>
                     )}
 
                     {el.type === "fields" && (
                       <div className="space-y-2">
                         {(el.fields ?? []).map((field, fIdx) => (
-                          <div key={fIdx} className="flex flex-col gap-2 sm:flex-row">
-                            <Input
-                              value={field.label}
-                              onChange={(e) => {
-                                const fields = [...(el.fields ?? [])];
-                                fields[fIdx] = { ...fields[fIdx], label: e.target.value };
-                                updateElement(el.id, { fields });
-                              }}
-                              placeholder="Label"
-                              className="text-sm"
-                            />
-                            <Input
-                              value={field.value}
-                              onChange={(e) => {
-                                const fields = [...(el.fields ?? [])];
-                                fields[fIdx] = { ...fields[fIdx], value: e.target.value };
-                                updateElement(el.id, { fields });
-                              }}
-                              placeholder="Value"
-                              className="text-sm"
-                            />
+                          <div key={fIdx} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <div className="min-w-0 flex-1">
+                              <label htmlFor={`pg-${el.id}-field-${fIdx}-label`} className="mb-1 block text-xs font-medium text-muted-foreground">
+                                Field {fIdx + 1} label
+                              </label>
+                              <Input
+                                id={`pg-${el.id}-field-${fIdx}-label`}
+                                value={field.label}
+                                onChange={(e) => {
+                                  const fields = [...(el.fields ?? [])];
+                                  fields[fIdx] = { ...fields[fIdx], label: e.target.value };
+                                  updateElement(el.id, { fields });
+                                }}
+                                placeholder="Label"
+                                className="text-sm [@media(pointer:coarse)]:min-h-11"
+                              />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <label htmlFor={`pg-${el.id}-field-${fIdx}-value`} className="mb-1 block text-xs font-medium text-muted-foreground">
+                                Field {fIdx + 1} value
+                              </label>
+                              <Input
+                                id={`pg-${el.id}-field-${fIdx}-value`}
+                                value={field.value}
+                                onChange={(e) => {
+                                  const fields = [...(el.fields ?? [])];
+                                  fields[fIdx] = { ...fields[fIdx], value: e.target.value };
+                                  updateElement(el.id, { fields });
+                                }}
+                                placeholder="Value"
+                                className="text-sm [@media(pointer:coarse)]:min-h-11"
+                              />
+                            </div>
                             <button
                               onClick={() => {
                                 const fields = (el.fields ?? []).filter((_, i) => i !== fIdx);
                                 updateElement(el.id, { fields });
                               }}
-                              className="rounded p-1 text-red-500 hover:bg-red-50"
+                              className="rounded-sm p-1 text-destructive hover:bg-destructive/10 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                              aria-label={`Remove field ${fIdx + 1}`}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           </div>
                         ))}
                         <Button
                           variant="outline"
                           size="sm"
+                          className="[@media(pointer:coarse)]:min-h-11"
                           onClick={() =>
                             updateElement(el.id, {
                               fields: [...(el.fields ?? []), { label: "New", value: "" }],
@@ -515,42 +560,56 @@ export default function PlaygroundPage() {
 
                     {el.type === "table" && (
                       <div className="space-y-2">
-                        <Input
-                          value={(el.tableHeaders ?? []).join(", ")}
-                          onChange={(e) =>
-                            updateElement(el.id, {
-                              tableHeaders: e.target.value.split(",").map((s) => s.trim()),
-                            })
-                          }
-                          placeholder="Headers (comma-separated)"
-                          className="text-sm"
-                        />
+                        <div>
+                          <label htmlFor={`pg-${el.id}-table-headers`} className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Table headers (comma-separated)
+                          </label>
+                          <Input
+                            id={`pg-${el.id}-table-headers`}
+                            value={(el.tableHeaders ?? []).join(", ")}
+                            onChange={(e) =>
+                              updateElement(el.id, {
+                                tableHeaders: e.target.value.split(",").map((s) => s.trim()),
+                              })
+                            }
+                            placeholder="Headers (comma-separated)"
+                            className="text-sm [@media(pointer:coarse)]:min-h-11"
+                          />
+                        </div>
                         {(el.tableRows ?? []).map((row, rIdx) => (
-                          <div key={rIdx} className="flex flex-col gap-2 sm:flex-row">
-                            <Input
-                              value={row.join(", ")}
-                              onChange={(e) => {
-                                const tableRows = [...(el.tableRows ?? [])];
-                                tableRows[rIdx] = e.target.value.split(",").map((s) => s.trim());
-                                updateElement(el.id, { tableRows });
-                              }}
-                              placeholder="Row (comma-separated)"
-                              className="text-sm"
-                            />
+                          <div key={rIdx} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                            <div className="min-w-0 flex-1">
+                              <label htmlFor={`pg-${el.id}-table-row-${rIdx}`} className="mb-1 block text-xs font-medium text-muted-foreground">
+                                Row {rIdx + 1} (comma-separated)
+                              </label>
+                              <Input
+                                id={`pg-${el.id}-table-row-${rIdx}`}
+                                value={row.join(", ")}
+                                onChange={(e) => {
+                                  const tableRows = [...(el.tableRows ?? [])];
+                                  tableRows[rIdx] = e.target.value.split(",").map((s) => s.trim());
+                                  updateElement(el.id, { tableRows });
+                                }}
+                                placeholder="Row (comma-separated)"
+                                className="text-sm [@media(pointer:coarse)]:min-h-11"
+                              />
+                            </div>
                             <button
                               onClick={() => {
                                 const tableRows = (el.tableRows ?? []).filter((_, i) => i !== rIdx);
                                 updateElement(el.id, { tableRows });
                               }}
-                              className="rounded p-1 text-red-500 hover:bg-red-50"
+                              className="rounded-sm p-1 text-destructive hover:bg-destructive/10 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
+                              aria-label={`Remove table row ${rIdx + 1}`}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
                             </button>
                           </div>
                         ))}
                         <Button
                           variant="outline"
                           size="sm"
+                          className="[@media(pointer:coarse)]:min-h-11"
                           onClick={() =>
                             updateElement(el.id, {
                               tableRows: [...(el.tableRows ?? []), ["", ""]],
@@ -578,13 +637,14 @@ export default function PlaygroundPage() {
           {/* Generated code */}
           <Panel title="Generated code">
             <div className="mb-3 flex items-center justify-end gap-2">
-              <div className="flex rounded-md border border-border">
+              <div className="flex rounded-sm border border-border" role="group" aria-label="Code format">
                 <button
                   onClick={() => setCodeFormat("function")}
+                  aria-pressed={codeFormat === "function"}
                   className={cn(
-                    "px-2.5 py-1 text-xs font-medium",
+                    "px-2.5 py-1 text-xs font-medium [@media(pointer:coarse)]:min-h-11",
                     codeFormat === "function"
-                      ? "bg-primary text-white"
+                      ? "bg-primary font-semibold text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted",
                   )}
                 >
@@ -592,22 +652,23 @@ export default function PlaygroundPage() {
                 </button>
                 <button
                   onClick={() => setCodeFormat("jsx")}
+                  aria-pressed={codeFormat === "jsx"}
                   className={cn(
-                    "px-2.5 py-1 text-xs font-medium",
+                    "px-2.5 py-1 text-xs font-medium [@media(pointer:coarse)]:min-h-11",
                     codeFormat === "jsx"
-                      ? "bg-primary text-white"
+                      ? "bg-primary font-semibold text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted",
                   )}
                 >
                   JSX
                 </button>
               </div>
-              <Button variant="outline" size="sm" onClick={copyCode}>
+              <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={copyCode}>
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 {copied ? "Copied" : "Copy"}
               </Button>
             </div>
-            <pre className="max-h-80 overflow-auto rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+            <pre className="max-h-80 overflow-auto rounded-sm border border-border bg-foreground p-3 text-xs whitespace-pre-wrap break-all text-background">
               {generatedCode}
             </pre>
           </Panel>
@@ -639,7 +700,7 @@ export default function PlaygroundPage() {
 
 function CardPreview({ title, elements }: { title: string; elements: BuilderElement[] }) {
   return (
-    <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
+    <div className="rounded-sm border border-border bg-card p-4">
       {title ? (
         <h3 className="mb-3 border-b border-border pb-2 text-sm font-semibold text-foreground">
           {title}
@@ -669,9 +730,9 @@ function CardPreview({ title, elements }: { title: string; elements: BuilderElem
                 <button
                   key={el.id}
                   className={cn(
-                    "rounded-md px-3 py-1.5 text-xs font-medium",
-                    el.buttonStyle === "primary" && "bg-primary text-white",
-                    el.buttonStyle === "danger" && "bg-red-600 text-white",
+                    "rounded-sm px-3 py-1.5 text-xs font-medium",
+                    el.buttonStyle === "primary" && "bg-primary text-primary-foreground",
+                    el.buttonStyle === "danger" && "bg-destructive text-white",
                     el.buttonStyle === "default" && "border border-border bg-background text-foreground",
                   )}
                   disabled
@@ -686,14 +747,14 @@ function CardPreview({ title, elements }: { title: string; elements: BuilderElem
                   key={el.id}
                   src={el.imageUrl}
                   alt={el.imageAlt ?? ""}
-                  className="max-h-40 max-w-full rounded-lg border border-border object-cover"
+                  className="max-h-40 max-w-full rounded-sm border border-border object-cover"
                 />
               );
             case "fields":
               return (
                 <div key={el.id} className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {(el.fields ?? []).map((f, i) => (
-                    <div key={i} className="rounded-md bg-muted/40 px-2 py-1">
+                    <div key={i} className="rounded-sm bg-muted/40 px-2 py-1">
                       <p className="text-xs font-medium text-muted-foreground">{f.label}</p>
                       <p className="text-sm text-foreground">{f.value}</p>
                     </div>
@@ -755,27 +816,41 @@ function SendCardForm({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Input
-          value={roomId}
-          onChange={(e) => setRoomId(e.target.value)}
-          placeholder="Room ID"
-          className="text-sm"
-        />
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="playground-room-id" className="mb-1 block text-xs font-medium text-muted-foreground">
+            Room ID
+          </label>
+          <Input
+            id="playground-room-id"
+            value={roomId}
+            onChange={(e) => setRoomId(e.target.value)}
+            placeholder="Room ID"
+            className="text-sm [@media(pointer:coarse)]:min-h-11"
+            aria-describedby={!roomId.trim() ? "playground-send-hint" : undefined}
+          />
+        </div>
         <Button
           variant="default"
+          className="[@media(pointer:coarse)]:min-h-11"
           disabled={sending || !roomId.trim()}
           onClick={() => onSend(roomId.trim())}
         >
-          {sending ? <Loader2Icon /> : <Send className="h-3.5 w-3.5" />}
+          {sending ? <Loader2Icon /> : <Send className="h-3.5 w-3.5" aria-hidden />}
           Send
         </Button>
       </div>
+      {!roomId.trim() ? (
+        <p id="playground-send-hint" className="text-xs text-muted-foreground">
+          Enter a room ID to enable Send.
+        </p>
+      ) : null}
       {status ? (
         <p
+          role="status"
           className={cn(
             "text-xs",
-            status.includes("success") ? "text-emerald-600" : "text-red-600",
+            status.includes("success") ? "text-[var(--accent-text)]" : "text-destructive",
           )}
         >
           {status}

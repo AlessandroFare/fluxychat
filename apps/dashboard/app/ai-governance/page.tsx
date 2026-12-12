@@ -6,7 +6,7 @@ import { Download, Loader2, Play, ShieldCheck } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
-import { Button, Input, Panel, Section, Textarea } from "../components/ui";
+import { Button, Input, Panel, Section, SkeletonCard, Textarea } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -32,7 +32,7 @@ function tierBadge(tier: RiskTier) {
 }
 
 export default function AiGovernancePage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [registry, setRegistry] = useState<GovernanceRegistry | null>(null);
@@ -123,7 +123,7 @@ export default function AiGovernancePage() {
         title="AI Governance"
         description="Model, prompt, and tool registry with risk tiers, pre-deploy evaluations, and SOC 2 evidence export."
         actions={
-          <Button size="sm" variant="outline" disabled={!token || busy !== null} onClick={() => void handleExport()}>
+          <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy !== null} onClick={() => void handleExport()}>
             {busy === "export" ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Download className="mr-1 h-3.5 w-3.5" />}
             Export evidence
           </Button>
@@ -141,30 +141,42 @@ export default function AiGovernancePage() {
         </Panel>
       ) : null}
 
-      {!token ? (
+      {!hasHydrated || loading ? (
+        <div className="space-y-2" aria-busy="true">
+          <p className="text-sm text-muted-foreground" role="status"><Loader2 className="inline h-4 w-4 animate-spin" aria-hidden /> Loading…</p>
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
           Admin JWT required. Open <Link href="/projects" className="font-medium underline-offset-2 hover:underline">Projects</Link>.
         </Panel>
-      ) : loading ? (
-        <p className="text-sm text-muted-foreground"><Loader2 className="inline h-4 w-4 animate-spin" /> Loading…</p>
+      ) : error && !registry ? (
+        <Panel className="p-6 text-sm text-muted-foreground">
+          <p className="font-medium text-foreground">Could not load the governance registry</p>
+          <p className="mt-1">Check the error above, then try again.</p>
+          <Button size="sm" variant="outline" className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+            Retry
+          </Button>
+        </Panel>
       ) : (
         <div className="space-y-8">
           <div className="grid gap-3 sm:grid-cols-4">
             <Panel className="p-4 text-sm">
               <p className="text-muted-foreground">Models</p>
-              <p className="text-2xl font-semibold">{registry?.models.length ?? 0}</p>
+              <p className="text-2xl font-semibold tabular-nums">{registry?.models.length ?? 0}</p>
             </Panel>
             <Panel className="p-4 text-sm">
               <p className="text-muted-foreground">Prompts</p>
-              <p className="text-2xl font-semibold">{registry?.prompts.length ?? 0}</p>
+              <p className="text-2xl font-semibold tabular-nums">{registry?.prompts.length ?? 0}</p>
             </Panel>
             <Panel className="p-4 text-sm">
               <p className="text-muted-foreground">Tools</p>
-              <p className="text-2xl font-semibold">{registry?.tools.length ?? 0}</p>
+              <p className="text-2xl font-semibold tabular-nums">{registry?.tools.length ?? 0}</p>
             </Panel>
             <Panel className="p-4 text-sm">
               <p className="text-muted-foreground">Action policies</p>
-              <p className="text-2xl font-semibold">{policyCount}</p>
+              <p className="text-2xl font-semibold tabular-nums">{policyCount}</p>
             </Panel>
           </div>
 
@@ -176,13 +188,22 @@ export default function AiGovernancePage() {
           ) : null}
 
           <Section title="Register model">
-            <div className="grid gap-2 md:grid-cols-4">
-              <Input value={modelId} onChange={(e) => setModelId(e.target.value)} placeholder="model id" />
-              <Input value={modelProvider} onChange={(e) => setModelProvider(e.target.value)} placeholder="provider" />
-              <select className="h-8 rounded-md border px-2 text-sm" value={modelTier} onChange={(e) => setModelTier(e.target.value as RiskTier)}>
-                {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-              <Button size="sm" disabled={busy !== null} onClick={async () => {
+            <div className="grid items-end gap-2 md:grid-cols-4">
+              <div>
+                <label htmlFor="gov-model-id" className="mb-1 block text-xs font-medium text-muted-foreground">Model ID</label>
+                <Input id="gov-model-id" className="[@media(pointer:coarse)]:min-h-11" value={modelId} onChange={(e) => setModelId(e.target.value)} placeholder="model id" />
+              </div>
+              <div>
+                <label htmlFor="gov-model-provider" className="mb-1 block text-xs font-medium text-muted-foreground">Provider</label>
+                <Input id="gov-model-provider" className="[@media(pointer:coarse)]:min-h-11" value={modelProvider} onChange={(e) => setModelProvider(e.target.value)} placeholder="provider" />
+              </div>
+              <div>
+                <label htmlFor="gov-model-tier" className="mb-1 block text-xs font-medium text-muted-foreground">Risk tier</label>
+                <select id="gov-model-tier" className="h-8 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11" value={modelTier} onChange={(e) => setModelTier(e.target.value as RiskTier)}>
+                  {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={async () => {
                 if (!token) return;
                 await registerGovernanceModel(token, { modelId, provider: modelProvider, riskTier: modelTier });
                 setNotice("Model registered.");
@@ -190,12 +211,12 @@ export default function AiGovernancePage() {
               }}>Register</Button>
             </div>
             {registry?.models.length ? (
-              <ul className="mt-4 divide-y rounded-lg border bg-white/90">
+              <ul className="mt-4 divide-y rounded-sm border border-border bg-card">
                 {registry.models.map((m) => (
                   <li key={m.modelId} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
                     <span>{m.modelId} · {m.provider} {tierBadge(m.riskTier)}</span>
-                    <Button size="sm" variant="ghost" disabled={busy === `eval-${m.modelId}`} onClick={() => void handleEvaluate(m.modelId, "model")}>
-                      <Play className="h-3 w-3" />
+                    <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Run evaluation for model ${m.modelId}`} disabled={busy === `eval-${m.modelId}`} onClick={() => void handleEvaluate(m.modelId, "model")}>
+                      <Play className="h-3 w-3" aria-hidden />
                     </Button>
                   </li>
                 ))}
@@ -204,13 +225,20 @@ export default function AiGovernancePage() {
           </Section>
 
           <Section title="Register prompt">
-            <Input className="mb-2" value={promptId} onChange={(e) => setPromptId(e.target.value)} placeholder="prompt id" />
-            <Textarea rows={3} value={promptTemplate} onChange={(e) => setPromptTemplate(e.target.value)} />
-            <div className="mt-2 flex gap-2">
-              <select className="h-8 rounded-md border px-2 text-sm" value={promptTier} onChange={(e) => setPromptTier(e.target.value as RiskTier)}>
-                {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-              <Button size="sm" disabled={busy !== null} onClick={async () => {
+            <div className="mb-2">
+              <label htmlFor="gov-prompt-id" className="mb-1 block text-xs font-medium text-muted-foreground">Prompt ID</label>
+              <Input id="gov-prompt-id" className="[@media(pointer:coarse)]:min-h-11" value={promptId} onChange={(e) => setPromptId(e.target.value)} placeholder="prompt id" />
+            </div>
+            <label htmlFor="gov-prompt-template" className="mb-1 block text-xs font-medium text-muted-foreground">Prompt template</label>
+            <Textarea id="gov-prompt-template" rows={3} value={promptTemplate} onChange={(e) => setPromptTemplate(e.target.value)} />
+            <div className="mt-2 flex flex-wrap items-end gap-2">
+              <div>
+                <label htmlFor="gov-prompt-tier" className="mb-1 block text-xs font-medium text-muted-foreground">Risk tier</label>
+                <select id="gov-prompt-tier" className="h-8 rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11" value={promptTier} onChange={(e) => setPromptTier(e.target.value as RiskTier)}>
+                  {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={async () => {
                 if (!token) return;
                 await registerGovernancePrompt(token, { promptId, template: promptTemplate, riskTier: promptTier });
                 setNotice("Prompt registered.");
@@ -218,11 +246,11 @@ export default function AiGovernancePage() {
               }}>Register</Button>
             </div>
             {registry?.prompts.length ? (
-              <ul className="mt-4 divide-y rounded-lg border bg-white/90">
+              <ul className="mt-4 divide-y rounded-sm border border-border bg-card">
                 {registry.prompts.map((p) => (
                   <li key={p.promptId} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
                     <span>{p.promptId} · {p.status} {tierBadge(p.riskTier)}</span>
-                    <Button size="sm" variant="ghost" onClick={() => void handleEvaluate(p.promptId, "prompt")}><Play className="h-3 w-3" /></Button>
+                    <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Run evaluation for prompt ${p.promptId}`} onClick={() => void handleEvaluate(p.promptId, "prompt")}><Play className="h-3 w-3" aria-hidden /></Button>
                   </li>
                 ))}
               </ul>
@@ -230,13 +258,22 @@ export default function AiGovernancePage() {
           </Section>
 
           <Section title="Register tool">
-            <div className="grid gap-2 md:grid-cols-4">
-              <Input value={toolId} onChange={(e) => setToolId(e.target.value)} placeholder="tool id" />
-              <Input value={toolName} onChange={(e) => setToolName(e.target.value)} placeholder="name" />
-              <select className="h-8 rounded-md border px-2 text-sm" value={toolTier} onChange={(e) => setToolTier(e.target.value as RiskTier)}>
-                {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
-              <Button size="sm" disabled={busy !== null} onClick={async () => {
+            <div className="grid items-end gap-2 md:grid-cols-4">
+              <div>
+                <label htmlFor="gov-tool-id" className="mb-1 block text-xs font-medium text-muted-foreground">Tool ID</label>
+                <Input id="gov-tool-id" className="[@media(pointer:coarse)]:min-h-11" value={toolId} onChange={(e) => setToolId(e.target.value)} placeholder="tool id" />
+              </div>
+              <div>
+                <label htmlFor="gov-tool-name" className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
+                <Input id="gov-tool-name" className="[@media(pointer:coarse)]:min-h-11" value={toolName} onChange={(e) => setToolName(e.target.value)} placeholder="name" />
+              </div>
+              <div>
+                <label htmlFor="gov-tool-tier" className="mb-1 block text-xs font-medium text-muted-foreground">Risk tier</label>
+                <select id="gov-tool-tier" className="h-8 w-full rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11" value={toolTier} onChange={(e) => setToolTier(e.target.value as RiskTier)}>
+                  {TIERS.map((t) => <option key={t} value={t}>{t}</option>)}
+                </select>
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy !== null} onClick={async () => {
                 if (!token) return;
                 await registerGovernanceTool(token, { toolId, name: toolName, riskTier: toolTier, requiresApproval: toolTier === "high" || toolTier === "critical" });
                 setNotice("Tool registered.");
@@ -244,11 +281,11 @@ export default function AiGovernancePage() {
               }}>Register</Button>
             </div>
             {registry?.tools.length ? (
-              <ul className="mt-4 divide-y rounded-lg border bg-white/90">
+              <ul className="mt-4 divide-y rounded-sm border border-border bg-card">
                 {registry.tools.map((t) => (
                   <li key={t.toolId} className="flex items-center justify-between gap-2 px-4 py-2 text-sm">
                     <span>{t.name} {tierBadge(t.riskTier)} {t.requiresApproval ? <Badge variant="outline">approval</Badge> : null}</span>
-                    <Button size="sm" variant="ghost" onClick={() => void handleEvaluate(t.toolId, "tool")}><Play className="h-3 w-3" /></Button>
+                    <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" aria-label={`Run evaluation for tool ${t.toolId}`} onClick={() => void handleEvaluate(t.toolId, "tool")}><Play className="h-3 w-3" aria-hidden /></Button>
                   </li>
                 ))}
               </ul>
@@ -261,9 +298,9 @@ export default function AiGovernancePage() {
             ) : (
               <ul className="space-y-2">
                 {(registry?.evaluations ?? []).slice(0, 10).map((e: GovernanceEvaluation) => (
-                  <li key={e.evaluationId} className="rounded border bg-white/80 p-3 text-xs">
-                    <Badge variant={e.passed ? "outline" : "destructive"}>{e.passed ? "pass" : "fail"}</Badge>
-                    {" "}{e.targetType}/{e.targetId} · score {e.score.toFixed(2)} · {e.evaluatedAt}
+                  <li key={e.evaluationId} className="rounded-sm border border-border bg-card p-3 text-xs">
+                    <Badge variant={e.passed ? "success" : "destructive"}>{e.passed ? "pass" : "fail"}</Badge>
+                    {" "}{e.targetType}/{e.targetId} · score <span className="tabular-nums">{e.score.toFixed(2)}</span> · <time dateTime={e.evaluatedAt}>{e.evaluatedAt}</time>
                     <p className="mt-1 text-muted-foreground">{e.evidence}</p>
                   </li>
                 ))}
@@ -272,7 +309,7 @@ export default function AiGovernancePage() {
           </Section>
 
           <p className="text-xs text-muted-foreground">
-            Runtime enforcement: <code className="text-[11px]">POST /enterprise/ai-policies/check</code> · SOC 2 bundle:{" "}
+            Runtime enforcement: <code className="text-xs">POST /enterprise/ai-policies/check</code> · SOC 2 bundle:{" "}
             <Link href="/soc2" className="font-medium underline-offset-2 hover:underline">/soc2</Link>
           </p>
         </div>

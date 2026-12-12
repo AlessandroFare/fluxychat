@@ -325,7 +325,7 @@ export default function MiddlewarePage() {
           </>
         }
         actions={
-          <Button variant="outline" size="sm" onClick={resetConfig}>
+          <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={resetConfig}>
             <RotateCcw className="mr-1 h-3.5 w-3.5" />
             Reset
           </Button>
@@ -333,8 +333,8 @@ export default function MiddlewarePage() {
       />
 
       <div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
-        <Sparkles className="h-4 w-4" />
-        {activeCount} of {STAGES.length} stages active
+        <Sparkles className="h-4 w-4" aria-hidden />
+        <span className="tabular-nums">{activeCount}</span> of <span className="tabular-nums">{STAGES.length}</span> stages active
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
@@ -350,7 +350,7 @@ export default function MiddlewarePage() {
                   <div
                     key={stage.id}
                     className={cn(
-                      "rounded-lg border p-3 transition-colors",
+                      "rounded-sm border p-3 transition-colors",
                       isActive
                         ? "border-primary/20 bg-primary/5"
                         : "border-border bg-muted/30",
@@ -360,7 +360,7 @@ export default function MiddlewarePage() {
                       <div className="flex items-start gap-3">
                         <div
                           className={cn(
-                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm",
                             isActive ? "bg-primary/10 text-[var(--brand-hover)]" : "bg-muted text-muted-foreground",
                           )}
                         >
@@ -371,23 +371,26 @@ export default function MiddlewarePage() {
                           <p className="mt-0.5 text-xs text-muted-foreground">{stage.description}</p>
                         </div>
                       </div>
-                      <button
-                        onClick={() => toggleStage(stage.id)}
-                        className={cn(
-                          "inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors",
-                          isActive ? "bg-primary" : "bg-muted",
-                        )}
-                        aria-label={`Toggle ${stage.label}`}
-                        role="switch"
-                        aria-checked={isActive}
-                      >
-                        <span
+                      <div className="flex shrink-0 flex-col items-end gap-1">
+                        <button
+                          onClick={() => toggleStage(stage.id)}
                           className={cn(
-                            "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
-                            isActive ? "translate-x-5" : "translate-x-0",
+                            "inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors [@media(pointer:coarse)]:min-h-11",
+                            isActive ? "bg-primary" : "bg-muted",
                           )}
-                        />
-                      </button>
+                          aria-label={`Toggle ${stage.label}`}
+                          role="switch"
+                          aria-checked={isActive}
+                        >
+                          <span
+                            className={cn(
+                              "block h-5 w-5 rounded-full bg-background shadow-sm transition-transform",
+                              isActive ? "translate-x-5" : "translate-x-0",
+                            )}
+                          />
+                        </button>
+                        <span className="text-xs font-medium text-muted-foreground">{isActive ? "Active" : "Off"}</span>
+                      </div>
                     </div>
 
                     {/* Stage-specific config */}
@@ -395,10 +398,11 @@ export default function MiddlewarePage() {
                       <div className="mt-3 border-t border-border/50 pt-3">
                         {stage.id === "context-injection" && (
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            <label htmlFor="mw-system-prompt" className="mb-1 block text-xs font-medium text-muted-foreground">
                               System prompt
                             </label>
                             <Textarea
+                              id="mw-system-prompt"
                               value={state.contextInjectionPrompt}
                               onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
                                 setState((prev) => ({
@@ -414,28 +418,30 @@ export default function MiddlewarePage() {
 
                         {stage.id === "safety-filter" && (
                           <div>
-                            <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            <label htmlFor="mw-blocked-pattern" className="mb-1 block text-xs font-medium text-muted-foreground">
                               Blocked patterns
                             </label>
                             <div className="mb-2 flex flex-wrap gap-1.5">
                               {state.safetyBlockedPatterns.map((pattern) => (
                                 <span
                                   key={pattern}
-                                  className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700"
+                                  className="inline-flex items-center gap-1 rounded-sm border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-foreground"
                                 >
                                   {pattern}
                                   <button
                                     onClick={() => removeSafetyPattern(pattern)}
                                     aria-label={`Remove ${pattern}`}
-                                    className="text-red-400 hover:text-red-600"
+                                    className="text-destructive [@media(pointer:coarse)]:min-h-11"
                                   >
-                                    <Trash2 className="h-3 w-3" />
+                                    <Trash2 className="h-3 w-3" aria-hidden />
                                   </button>
                                 </span>
                               ))}
                             </div>
                             <div className="flex flex-col gap-2 sm:flex-row">
                               <Input
+                                id="mw-blocked-pattern"
+                                className="text-sm [@media(pointer:coarse)]:min-h-11"
                                 value={state.safetyPatternInput}
                                 onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                                   setState((prev) => ({
@@ -450,9 +456,8 @@ export default function MiddlewarePage() {
                                   }
                                 }}
                                 placeholder="Add a blocked pattern…"
-                                className="text-sm"
                               />
-                              <Button variant="outline" size="sm" onClick={addSafetyPattern} aria-label="Add blocked pattern">
+                              <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={addSafetyPattern} aria-label="Add blocked pattern">
                                 <Plus className="h-3.5 w-3.5" />
                               </Button>
                             </div>
@@ -461,10 +466,11 @@ export default function MiddlewarePage() {
 
                         {stage.id === "input-validation" && (
                           <div className="flex flex-wrap items-center gap-3">
-                            <label className="text-xs font-medium text-muted-foreground">
+                            <label htmlFor="mw-max-length" className="text-xs font-medium text-muted-foreground">
                               Max message length
                             </label>
                             <Input
+                              id="mw-max-length"
                               type="number"
                               value={state.inputValidationMaxLen}
                               onChange={(e) =>
@@ -473,7 +479,7 @@ export default function MiddlewarePage() {
                                   inputValidationMaxLen: parseInt(e.target.value) || 0,
                                 }))
                               }
-                              className="h-8 w-32 text-sm"
+                              className="h-8 w-32 text-sm [@media(pointer:coarse)]:min-h-11"
                             />
                             <span className="text-xs text-muted-foreground">characters</span>
                           </div>
@@ -481,10 +487,11 @@ export default function MiddlewarePage() {
 
                         {stage.id === "cache-layer" && (
                           <div className="flex flex-wrap items-center gap-3">
-                            <label className="text-xs font-medium text-muted-foreground">
+                            <label htmlFor="mw-cache-ttl" className="text-xs font-medium text-muted-foreground">
                               Cache TTL
                             </label>
                             <Input
+                              id="mw-cache-ttl"
                               type="number"
                               value={state.cacheTtl}
                               onChange={(e) =>
@@ -493,7 +500,7 @@ export default function MiddlewarePage() {
                                   cacheTtl: parseInt(e.target.value) || 0,
                                 }))
                               }
-                              className="h-8 w-32 text-sm"
+                              className="h-8 w-32 text-sm [@media(pointer:coarse)]:min-h-11"
                             />
                             <span className="text-xs text-muted-foreground">seconds</span>
                           </div>
@@ -501,10 +508,11 @@ export default function MiddlewarePage() {
 
                         {stage.id === "logging" && (
                           <div className="flex flex-wrap items-center gap-3">
-                            <label className="text-xs font-medium text-muted-foreground">
+                            <label htmlFor="mw-log-level" className="text-xs font-medium text-muted-foreground">
                               Log level
                             </label>
                             <select
+                              id="mw-log-level"
                               value={state.logLevel}
                               onChange={(e) =>
                                 setState((prev) => ({
@@ -512,7 +520,7 @@ export default function MiddlewarePage() {
                                   logLevel: e.target.value as MiddlewareState["logLevel"],
                                 }))
                               }
-                              className="h-8 rounded-md border border-border bg-background px-2 text-sm"
+                              className="h-8 rounded-sm border border-border bg-background px-2 text-sm [@media(pointer:coarse)]:min-h-11"
                             >
                               <option value="off">Off</option>
                               <option value="info">Info</option>
@@ -533,31 +541,43 @@ export default function MiddlewarePage() {
         <div className="min-w-0 space-y-4">
           <Panel title="Test message">
             <div className="space-y-3">
-              <Textarea
-                value={testMessage}
-                onChange={(e) => setTestMessage(e.target.value)}
-                rows={4}
-                placeholder="Type a message to run through the middleware pipeline…"
-                className="text-sm"
-              />
+              <div>
+                <label htmlFor="mw-test-message" className="mb-1 block text-xs font-medium text-muted-foreground">
+                  Test message
+                </label>
+                <Textarea
+                  id="mw-test-message"
+                  value={testMessage}
+                  onChange={(e) => setTestMessage(e.target.value)}
+                  rows={4}
+                  placeholder="Type a message to run through the middleware pipeline…"
+                  className="text-sm"
+                  aria-describedby={!testMessage.trim() ? "mw-test-hint" : undefined}
+                />
+              </div>
               <Button
                 variant="default"
                 disabled={testing || !testMessage.trim()}
                 onClick={() => void runTest()}
-                className="w-full"
+                className="w-full [@media(pointer:coarse)]:min-h-11"
               >
                 {testing ? (
                   <>
-                    <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                    <span className="mr-1 inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-background border-t-transparent" aria-hidden />
                     Running…
                   </>
                 ) : (
                   <>
-                    <Play className="mr-1 h-3.5 w-3.5" />
+                    <Play className="mr-1 h-3.5 w-3.5" aria-hidden />
                     Run through pipeline
                   </>
                 )}
               </Button>
+              {!testMessage.trim() ? (
+                <p id="mw-test-hint" className="text-xs text-muted-foreground">
+                  Type a message above to enable the pipeline test.
+                </p>
+              ) : null}
             </div>
           </Panel>
 
@@ -572,14 +592,14 @@ export default function MiddlewarePage() {
                     <div
                       key={idx}
                       className={cn(
-                        "rounded-lg border p-2.5",
+                        "rounded-sm border p-2.5",
                         result.status === "blocked"
-                          ? "border-red-200 bg-red-50"
+                          ? "border-destructive/30 bg-destructive/10"
                           : result.status === "modified"
-                            ? "border-amber-200 bg-amber-50"
+                            ? "border-border bg-muted/40"
                             : result.status === "error"
-                              ? "border-red-200 bg-red-50"
-                              : "border-emerald-200 bg-emerald-50",
+                              ? "border-destructive/30 bg-destructive/10"
+                              : "border-success/30 bg-success/10",
                       )}
                     >
                       <div className="flex items-center gap-2">
@@ -600,7 +620,7 @@ export default function MiddlewarePage() {
           {/* Transformed output */}
           {testOutput ? (
             <Panel title="Transformed output">
-              <pre className="max-h-60 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 text-xs text-slate-300">
+              <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-all rounded-sm border border-border bg-foreground p-3 text-xs text-background">
                 {testOutput}
               </pre>
             </Panel>
@@ -609,16 +629,16 @@ export default function MiddlewarePage() {
       </div>
 
       {/* Call Options SDK module */}
-      <Panel className="mt-8 rounded-2xl p-4">
+      <Panel className="mt-8 rounded-sm p-4">
         <div className="flex items-start gap-3">
-          <Settings2 className="mt-0.5 h-5 w-5 text-purple-500" />
+          <Settings2 className="mt-0.5 h-5 w-5 text-muted-foreground" aria-hidden />
           <div>
             <h3 className="text-sm font-semibold">Call Options Schema (callOptionsSchema)</h3>
             <p className="text-xs text-muted-foreground">
               Type-safe runtime config for AI calls: models, instructions, tools, temperature, maxTokens, all dynamic via prepareCall().
               Supports InferCallOptions for full type inference at the call site.
             </p>
-            <div className="mt-2 flex flex-wrap gap-4 text-[10px] text-muted-foreground">
+            <div className="mt-2 flex flex-wrap gap-4 text-xs text-muted-foreground">
               <span><strong>Schema:</strong> callOptionsSchema()</span>
               <span><strong>Runtime:</strong> prepareCall() merges defaults + overrides</span>
               <span><strong>Factory:</strong> createAgentWithCallOptions()</span>
@@ -636,21 +656,21 @@ export default function MiddlewarePage() {
 
 function StatusBadge({ status }: { status: TestResult["status"] }) {
   const config: Record<string, { label: string; className: string }> = {
-    pass: { label: "Pass", className: "bg-emerald-100 text-emerald-800" },
-    blocked: { label: "Blocked", className: "bg-red-100 text-red-800" },
-    modified: { label: "Modified", className: "bg-amber-100 text-amber-800" },
-    error: { label: "Error", className: "bg-red-100 text-red-800" },
+    pass: { label: "Pass", className: "border-success/30 bg-success/10 text-[var(--accent-text)]" },
+    blocked: { label: "Blocked", className: "border-destructive/30 bg-destructive/10 text-destructive" },
+    modified: { label: "Modified", className: "border-amber-200 bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300" },
+    error: { label: "Error", className: "border-destructive/30 bg-destructive/10 text-destructive" },
   };
   const c = config[status] ?? config.pass;
   return (
     <span
       className={cn(
-        "ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
+        "ml-auto inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium",
         c.className,
       )}
     >
-      {status === "pass" ? <CheckCircle2 className="h-3 w-3" /> : null}
-      {status === "blocked" ? <AlertTriangle className="h-3 w-3" /> : null}
+      {status === "pass" ? <CheckCircle2 className="h-3 w-3" aria-hidden /> : null}
+      {status === "blocked" ? <AlertTriangle className="h-3 w-3" aria-hidden /> : null}
       {c.label}
     </span>
   );

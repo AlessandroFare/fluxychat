@@ -30,6 +30,7 @@ export function Soc2ReportsPanel({ token, refreshKey = 0 }: { token: string; ref
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const auth = token.trim();
@@ -51,7 +52,7 @@ export function Soc2ReportsPanel({ token, refreshKey = 0 }: { token: string; ref
     return () => {
       cancelled = true;
     };
-  }, [token, workerUrl, refreshKey]);
+  }, [token, workerUrl, refreshKey, reloadKey]);
 
   function download(report: Soc2ReportRow) {
     const blob = new Blob([report.content || ""], { type: "text/markdown" });
@@ -87,31 +88,42 @@ export function Soc2ReportsPanel({ token, refreshKey = 0 }: { token: string; ref
       <h3 className="text-sm font-semibold">Saved reports</h3>
       <p className="mt-1 text-xs text-muted-foreground">
         Evidence packs and other reports filed for this project (
-        <code className="text-[11px]">GET /api/soc2/reports</code>).
+        <code className="text-xs">GET /api/soc2/reports</code>).
       </p>
-      {error ? <p className="mt-2 text-xs text-destructive">{error}</p> : null}
+      {error ? (
+        <div className="mt-2" role="alert">
+          <p className="text-xs text-destructive">{error}</p>
+          {reports === null ? (
+            <Button size="sm" variant="outline" type="button" className="mt-2 [@media(pointer:coarse)]:min-h-11" onClick={() => { setError(null); setReloadKey((key) => key + 1); }}>
+              Retry
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {!token.trim() ? (
         <p className="mt-2 text-xs text-muted-foreground">Admin JWT required.</p>
       ) : reports === null ? (
-        <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading
-        </p>
+        error ? null : (
+          <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground" role="status" aria-busy="true">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading
+          </p>
+        )
       ) : reports.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">No report saved yet.</p>
       ) : (
         <ul className="mt-3 space-y-2">
           {reports.map((report) => (
-            <li key={report.id} className="rounded border border-border px-3 py-2 text-sm">
+            <li key={report.id} className="rounded-sm border border-border px-3 py-2 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-medium">{report.title}</p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground tabular-nums">
                     <Badge variant="outline">{report.reportType}</Badge>
                     <Badge variant={report.status === "final" ? "default" : "outline"}>{report.status}</Badge>
-                    <span>{day(report.createdAt)}</span>
+                    <time dateTime={report.createdAt}>{day(report.createdAt)}</time>
                     {report.periodStart && report.periodEnd ? (
                       <span>
-                        {day(report.periodStart)} → {day(report.periodEnd)}
+                        <time dateTime={report.periodStart}>{day(report.periodStart)}</time> → <time dateTime={report.periodEnd}>{day(report.periodEnd)}</time>
                       </span>
                     ) : null}
                   </p>
@@ -123,6 +135,7 @@ export function Soc2ReportsPanel({ token, refreshKey = 0 }: { token: string; ref
                         size="sm"
                         variant="outline"
                         type="button"
+                        className="[@media(pointer:coarse)]:min-h-11"
                         onClick={() => setOpenId(openId === report.id ? null : report.id)}
                       >
                         {openId === report.id ? (
@@ -132,14 +145,14 @@ export function Soc2ReportsPanel({ token, refreshKey = 0 }: { token: string; ref
                         )}
                         {openId === report.id ? "Hide" : "View"}
                       </Button>
-                      <Button size="sm" variant="outline" type="button" onClick={() => download(report)}>
+                      <Button size="sm" variant="outline" type="button" className="[@media(pointer:coarse)]:min-h-11" onClick={() => download(report)}>
                         <Download className="mr-1 h-3.5 w-3.5" />
                         Download
                       </Button>
                     </>
                   ) : null}
                   {report.status === "draft" ? (
-                    <Button size="sm" type="button" disabled={busyId !== null} onClick={() => void markFinal(report)}>
+                    <Button size="sm" type="button" className="[@media(pointer:coarse)]:min-h-11" disabled={busyId !== null} onClick={() => void markFinal(report)}>
                       {busyId === report.id ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
                       Mark final
                     </Button>
@@ -147,7 +160,7 @@ export function Soc2ReportsPanel({ token, refreshKey = 0 }: { token: string; ref
                 </div>
               </div>
               {openId === report.id ? (
-                <pre className="mt-2 max-h-64 overflow-auto rounded border bg-muted/40 p-2 text-[11px] whitespace-pre-wrap">
+                <pre className="mt-2 max-h-64 overflow-auto rounded-sm border border-border bg-muted/40 p-2 text-xs whitespace-pre-wrap break-all">
                   {report.content}
                 </pre>
               ) : null}
