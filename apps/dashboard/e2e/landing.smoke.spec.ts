@@ -26,9 +26,10 @@ test.describe("landing smoke", () => {
       timeout: 15_000,
     });
     // One header in the DOM (MarketingShell's). The root layout nests pages in <main>,
-    // so the implicit ARIA "banner" role is not exposed — count the element instead.
+    // so the implicit ARIA "banner" role is not exposed: count the element instead.
     await expect(page.locator("header")).toHaveCount(1);
     await expect(page.getByRole("heading", { name: "A lab is a prototype with a door." })).toBeVisible();
+    await expect(page.locator("main")).toHaveCount(1);
   });
 
   test("labs deep-links the worker verticals", async ({ page }) => {

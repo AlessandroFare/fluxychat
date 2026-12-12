@@ -25,6 +25,7 @@ export function GetStartedSelfHostSection() {
           <p className="mt-4 flex flex-wrap gap-3">
             <a
               href="https://deploy.workers.cloudflare.com/?url=https://github.com/AlessandroFare/fluxychat/tree/main/apps/worker"
+              style={{ color: "var(--ground)" }}
               className="inline-flex min-h-11 items-center rounded-full bg-foreground px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-foreground/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-text)]"
               target="_blank"
               rel="noopener noreferrer"

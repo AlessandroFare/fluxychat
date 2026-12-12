@@ -132,7 +132,7 @@ export default function DocsPage() {
           const inner = (
             <>
               <guide.icon className="h-5 w-5 text-primary" aria-hidden />
-              <h3>{guide.title}</h3>
+              <h2>{guide.title}</h2>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{guide.summary}</p>
               <span className={styles.pageCardLink}>
                 {guide.cta}

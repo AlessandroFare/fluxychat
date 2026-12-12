@@ -56,7 +56,7 @@ export default async function RoomPage({ params }: PageProps) {
       <LandingHeader startHref={startHref} accountHref={consoleEntryHref()} themeToggle />
 
       <div className={styles.wrap}>
-        <main className={`${styles.detailMain} ${styles.solutionPage}`}>
+        <div className={`${styles.detailMain} ${styles.solutionPage}`}>
           <Link href="/#rooms" className={styles.backLink}>
             <span className={styles.backIcon} aria-hidden="true">
               <ArrowLeft />
@@ -167,7 +167,7 @@ export default async function RoomPage({ params }: PageProps) {
               </div>
             </aside>
           </section>
-        </main>
+        </div>
       </div>
 
       <LandingFooter />

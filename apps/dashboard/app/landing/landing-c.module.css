@@ -40,6 +40,11 @@
   text-decoration: none;
 }
 
+/* Gate Fase 5: Tailwind underline utility must beat the rule above for prose links. */
+.root a:global(.underline) {
+  text-decoration: underline;
+}
+
 .root .skipLink,
 .chrome .skipLink {
   position: fixed;
@@ -2998,6 +3003,7 @@
   gap: 8px 12px;
 }
 
+.pageCard h2,
 .pageCard h3 {
   font-size: 1.1rem;
   font-weight: 500;
@@ -3305,7 +3311,7 @@
   letter-spacing: 0.12em;
 }
 
-main.pricingPage h1.pageTitle {
+.pricingPage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
 }
@@ -3392,7 +3398,7 @@ main.pricingPage h1.pageTitle {
   letter-spacing: 0.12em;
 }
 
-main.comparePage h1.pageTitle {
+.comparePage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
 }
@@ -3407,7 +3413,7 @@ main.comparePage h1.pageTitle {
   line-height: 1.33;
 }
 
-main.comparePage :global(h2) {
+.comparePage :global(h2) {
   font-size: var(--type-h2);
   line-height: 1.11;
   font-weight: 500;
@@ -3607,7 +3613,7 @@ main.comparePage :global(h2) {
   letter-spacing: 0.12em;
 }
 
-main.trustPage h1.pageTitle {
+.trustPage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
 }
@@ -3761,7 +3767,7 @@ main.trustPage h1.pageTitle {
   font-size: var(--type-body);
 }
 
-main.legalPage h1.pageTitle {
+.legalPage h1.pageTitle {
   margin-top: 0;
   font-size: var(--type-h1);
   line-height: 1.09;
@@ -3974,7 +3980,7 @@ main.legalPage h1.pageTitle {
   letter-spacing: 0.12em;
 }
 
-main.featuresPage h1.pageTitle {
+.featuresPage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
 }
@@ -4176,7 +4182,7 @@ main.featuresPage h1.pageTitle {
   letter-spacing: 0.12em;
 }
 
-main.whyPage h1.pageTitle {
+.whyPage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
 }
@@ -5694,7 +5700,7 @@ main.whyPage h1.pageTitle {
   line-height: 1.5;
 }
 
-main.guidesPage h1.pageTitle {
+.guidesPage h1.pageTitle {
   margin-top: 18px;
   font-size: var(--type-h1);
   line-height: 1.09;
@@ -6137,7 +6143,7 @@ main.guidesPage h1.pageTitle {
    page wrapper. Room data, share access semantics and Clerk auth props are
    unchanged; only type scale, marker/link colour roles and target sizes
    move to the Fase 3 tokens. */
-main.solutionPage h1.pageTitle {
+.solutionPage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
 }
@@ -6212,7 +6218,7 @@ main.solutionPage h1.pageTitle {
   line-height: 1.33;
 }
 
-main.sharePage h1.pageTitle {
+.sharePage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
   font-weight: 500;
@@ -6285,7 +6291,7 @@ main.sharePage h1.pageTitle {
 }
 
 /* Blocco D residue: stesse scale token delle pagine 4A, wrapper dedicato. */
-main.restPage h1.pageTitle {
+.restPage h1.pageTitle {
   font-size: var(--type-h1);
   line-height: 1.09;
   font-weight: 500;

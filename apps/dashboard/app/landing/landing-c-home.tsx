@@ -102,7 +102,7 @@ export default function LandingHomePage() {
       <LandingMotion />
       <LandingHeader startHref={startHref} accountHref={consoleEntryHref()} themeToggle />
 
-      <main id="main" tabIndex={-1}>
+      <div id="main" tabIndex={-1}>
         <section className={`${styles.wrap} ${styles.hero}`}>
           <div className={styles.heroCopy}>
             <span className={styles.label}>In-app chat + AI agents on Cloudflare</span>
@@ -543,7 +543,7 @@ export default function LandingHomePage() {
             </a>
           </div>
         </section>
-      </main>
+      </div>
 
       <LandingFooter />
     </div>
