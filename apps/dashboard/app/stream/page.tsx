@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Eye, Plus, Video, Loader2 } from "lucide-react";
+import { Eye, Plus, Video } from "lucide-react";
 import { ConsoleShell } from "@/app/components/console-shell";
 import { ConsolePageHeader } from "@/app/components/console-page-header";
 import { ConsoleProjectRoomBar } from "@/app/components/console-project-room-bar";
@@ -10,6 +10,7 @@ import { useDashboardSession } from "@/app/components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { cn } from "@/lib/utils";
 import { CreateStreamDialog } from "@/components/stream/create-stream-dialog";
+import { SkeletonCard } from "@/app/components/ui";
 
 const WORKER_URL = getPublicWorkerUrl();
 
@@ -33,33 +34,39 @@ interface LiveEvent {
 
 function statusColor(status: string) {
   switch (status) {
-    case "live": return "bg-red-500/15 text-red-600 dark:text-red-400";
-    case "pre_live": return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
-    case "scheduled": return "bg-blue-500/15 text-blue-600 dark:text-blue-400";
-    case "post_live": return "bg-purple-500/15 text-purple-600 dark:text-purple-400";
+    case "live": return "bg-destructive/10 text-destructive";
+    case "pre_live": return "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300";
+    case "scheduled": return "bg-muted text-foreground";
+    case "post_live": return "border border-border bg-card text-foreground";
     case "ended": return "bg-muted text-muted-foreground";
     default: return "bg-muted text-muted-foreground";
   }
 }
 
 export default function StreamPage() {
-  const { adminJwt, memberJwt } = useDashboardSession();
+  const { adminJwt, memberJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
   const loadEvents = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    setLoadError(null);
     try {
       const res = await fetch(`${WORKER_URL}/api/live/events`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      if (res.ok) {
-        const data = await res.json();
-        setEvents(Array.isArray(data) ? data : data.events ?? []);
-      }
-    } catch { /* noop */ }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setEvents(Array.isArray(data) ? data : data.events ?? []);
+    } catch {
+      setLoadError("Failed to load streams. Check your connection and try again.");
+    }
     setLoading(false);
   }, [token]);
 
@@ -78,7 +85,7 @@ export default function StreamPage() {
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 [@media(pointer:coarse)]:min-h-11"
           >
             <Plus className="size-3.5" /> New stream
           </button>
@@ -100,9 +107,21 @@ export default function StreamPage() {
             Open Stream studio
           </Link>
         </div>
-        {loading ? (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+        {!hasHydrated || loading ? (
+          <div className="space-y-3" aria-busy="true">
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : loadError && events.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 py-16 text-center" role="alert">
+            <p className="text-sm text-destructive">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadEvents()}
+              className="rounded-sm border border-border bg-card px-3 py-1.5 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
+            >
+              Retry
+            </button>
           </div>
         ) : events.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center">
@@ -111,7 +130,7 @@ export default function StreamPage() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 [@media(pointer:coarse)]:min-h-11"
             >
               <Plus className="size-3.5" /> Create your first stream
             </button>
@@ -160,8 +179,8 @@ function StreamCard({ event }: { event: LiveEvent }) {
     <Link
       href={`/stream/${event.id}`}
       className={cn(
-        "group rounded-xl border bg-white p-4 shadow-sm transition-all hover:shadow-md dark:bg-gray-900",
-        isLive && "ring-1 ring-green-500/30",
+        "group rounded-sm border border-border bg-card p-4 transition-colors hover:bg-muted/40",
+        isLive && "border-primary/60",
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -182,12 +201,12 @@ function StreamCard({ event }: { event: LiveEvent }) {
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3 text-[11px] text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-1 tabular-nums">
           <Eye className="size-3" /> {event.peakViewers}
         </span>
-        <span>{event.totalMessages} messages</span>
+        <span className="tabular-nums">{event.totalMessages} messages</span>
         {event.startedAt && (
-          <span>{new Date(event.startedAt).toLocaleDateString()}</span>
+          <time dateTime={event.startedAt} className="tabular-nums">{new Date(event.startedAt).toLocaleDateString()}</time>
         )}
       </div>
     </Link>

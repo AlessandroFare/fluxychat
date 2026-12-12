@@ -24,8 +24,9 @@ interface VehiclePos { lat: number; lng: number; heading: number | null; speed: 
 export default function TrackingPage() {
   const params = useParams();
   const tripId = params.tripId as string;
-  const { adminJwt, memberJwt } = useDashboardSession();
+  const { adminJwt, memberJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [trip, setTrip] = useState<TripDetail | null>(null);
   const [vehiclePos, setVehiclePos] = useState<VehiclePos | null>(null);
@@ -51,6 +52,7 @@ export default function TrackingPage() {
 
   const loadAll = useCallback(async () => {
     if (!client) return;
+    setLoadError(null);
     try {
       const [tripsRes, vehiclesRes] = await Promise.all([client.listFleetTrips(), client.listFleetVehicles()]);
       const found = tripsRes.trips.find((t) => t.id === tripId) as TripDetail | undefined;
@@ -68,7 +70,9 @@ export default function TrackingPage() {
           }
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      setLoadError("Failed to load this trip. Check your connection and try again.");
+    }
     setLoading(false);
   }, [client, tripId]);
 
@@ -112,37 +116,40 @@ export default function TrackingPage() {
 
   const progress = trip ? (trip.status === "completed" ? 100 : trip.status === "active" ? 50 : 0) : 0;
 
-  if (loading) return <div className="flex h-screen items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" /></div>;
-  if (!trip) return <div className="flex h-screen flex-col items-center justify-center gap-3"><Truck className="h-12 w-12 text-muted-foreground" /><p className="text-lg font-medium">Trip not found</p><Link href="/fleet" className="text-sm text-primary hover:underline">Back to fleet</Link></div>;
+  if (!hasHydrated || (loading && token)) return <div className="flex h-screen flex-col gap-3 p-4" aria-busy="true"><div className="h-10 animate-pulse rounded-sm bg-muted" /><div className="flex-1 animate-pulse rounded-sm bg-muted" /></div>;
+  if (hasHydrated && !token) return <div className="flex h-screen flex-col items-center justify-center gap-3"><Truck className="h-12 w-12 text-muted-foreground" /><p className="text-lg font-medium">Connect a project session to use Fleet Tracking.</p><Link href="/fleet" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Back to fleet</Link></div>;
+  if (loading) return <div className="flex h-screen flex-col gap-3 p-4" aria-busy="true"><div className="h-10 animate-pulse rounded-sm bg-muted" /><div className="flex-1 animate-pulse rounded-sm bg-muted" /></div>;
+  if (!trip && loadError) return <div className="flex h-screen flex-col items-center justify-center gap-3" role="alert"><Truck className="h-12 w-12 text-muted-foreground" /><p className="text-lg font-medium">Trip not found</p><p className="max-w-sm text-center text-sm text-destructive">{loadError}</p><div className="flex items-center gap-3"><button type="button" onClick={() => { setLoadError(null); setLoading(true); void loadAll(); }} className="rounded-sm border border-border bg-card px-3 py-1.5 text-sm font-medium [@media(pointer:coarse)]:min-h-11">Retry</button><Link href="/fleet" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Back to fleet</Link></div></div>;
+  if (!trip) return <div className="flex h-screen flex-col items-center justify-center gap-3"><Truck className="h-12 w-12 text-muted-foreground" /><p className="text-lg font-medium">Trip not found</p><Link href="/fleet" className="inline-flex min-h-11 items-center text-sm text-primary hover:underline">Back to fleet</Link></div>;
 
   return (
     <div className="flex h-screen flex-col bg-background">
       <header className="flex items-center gap-3 border-b px-4 py-2">
-        <Link href="/fleet" className="text-muted-foreground hover:text-foreground"><ArrowLeft className="h-5 w-5" /></Link>
-        <div className="flex-1">
+        <Link href="/fleet" aria-label="Back to fleet" className="inline-flex min-h-11 min-w-11 items-center justify-center text-muted-foreground hover:text-foreground"><ArrowLeft className="h-5 w-5" /></Link>
+        <div className="flex-1 min-w-0">
           <h1 className="font-semibold text-sm">Delivery #{tripId.slice(0, 8)}</h1>
-          <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
+          <div className="flex items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
             <MapPin className="h-3 w-3" />{trip.pickup.address || `${trip.pickup.lat.toFixed(4)}, ${trip.pickup.lng.toFixed(4)}`} &rarr; {trip.dropoff.address || `${trip.dropoff.lat.toFixed(4)}, ${trip.dropoff.lng.toFixed(4)}`}
           </div>
         </div>
         <div className="w-48"><DeliveryWindow data={windowData} loading={windowLoading} /></div>
       </header>
 
-      <div className="h-0.5 w-full bg-muted"><div className="h-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} /></div>
+      <div className="h-0.5 w-full bg-muted" role="progressbar" aria-label="Trip progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}><div className="h-full bg-primary transition-all duration-500" style={{ width: `${progress}%` }} /></div>
 
       <div className="flex flex-1 flex-col md:flex-row">
         <div className="relative flex-1 flex flex-col min-h-[40vh] md:min-h-0">
           <div className="flex-1 relative">
             <DeliveryMap pickup={trip.pickup} dropoff={trip.dropoff} vehiclePos={vehiclePos} status={trip.status} />
-            <div className="absolute left-2 top-2 right-2 z-[1000] rounded-xl bg-background/80 p-2 shadow-lg backdrop-blur">
+            <div className="absolute left-2 top-2 right-2 z-[1000] rounded-sm border border-border bg-card/95 p-2 backdrop-blur">
               <div className="flex items-center gap-2">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10"><Truck className="h-4 w-4 text-primary" /></div>
-                <div className="flex-1">
-                  <div className="font-medium text-xs">{vehicleName}</div>
-                  <div className="text-[10px] text-muted-foreground flex items-center gap-1"><Navigation className="h-3 w-3" />{distanceLeft != null ? `${(distanceLeft / 1000).toFixed(1)} km away` : "Connecting..."}</div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-xs">{vehicleName || "Not recorded"}</div>
+                  <div className="flex items-center gap-1 text-[10px] tabular-nums text-muted-foreground"><Navigation className="h-3 w-3" />{distanceLeft != null ? `${(distanceLeft / 1000).toFixed(1)} km away` : "Connecting..."}</div>
                 </div>
-                {vehiclePos?.speed != null && <div className="text-right"><div className="font-mono text-xs font-bold">{Math.round(vehiclePos.speed * 3.6)}</div><div className="text-[9px] text-muted-foreground">km/h</div></div>}
-                <button onClick={() => setShowCopilot(!showCopilot)} className="rounded-full bg-indigo-100 p-1.5 dark:bg-indigo-900"><Bot className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-300" /></button>
+                {vehiclePos?.speed != null && <div className="text-right"><div className="font-mono text-xs font-bold tabular-nums">{Math.round(vehiclePos.speed * 3.6)}</div><div className="text-[9px] text-muted-foreground">km/h</div></div>}
+                <button type="button" onClick={() => setShowCopilot(!showCopilot)} aria-label="Toggle route copilot" aria-expanded={showCopilot} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-muted p-1.5 text-foreground"><Bot className="h-3.5 w-3.5" /></button>
               </div>
               {showCopilot && <div className="mt-2"><RouteCopilotPanel copilot={copilot} loading={copilotLoading} /></div>}
             </div>
@@ -153,7 +160,7 @@ export default function TrackingPage() {
         <div className="flex w-full flex-col border-t md:w-80 md:border-l md:border-t-0">
           <div className="flex items-center gap-2 border-b px-3 py-1.5">
             <div className="flex-1 text-[10px] font-medium text-muted-foreground">Delivery Chat</div>
-            <span className={cn("rounded-full px-2 py-0.5 text-[9px] font-medium", trip.status === "pending" ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200" : trip.status === "active" ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200")}>
+            <span className={cn("rounded-sm px-2 py-0.5 text-[11px] font-medium", trip.status === "pending" ? "border border-border bg-card text-foreground" : trip.status === "active" ? "bg-muted font-semibold text-foreground" : "bg-muted text-muted-foreground")}>
               {trip.status === "pending" ? "Waiting" : trip.status === "active" ? "En route" : "Delivered"}
             </span>
           </div>
@@ -161,9 +168,9 @@ export default function TrackingPage() {
           <div className="flex-1 overflow-y-auto p-2 space-y-1.5">
             {messages.map((m) => (
               <div key={m.id} className={cn("flex", m.sender === "me" ? "justify-end" : "justify-start")}>
-                <div className={cn("max-w-[85%] rounded-xl px-2.5 py-1.5 text-xs", m.sender === "me" ? "bg-primary text-primary-foreground" : "bg-muted")}>
+                <div className={cn("max-w-[85%] rounded-sm px-2.5 py-1.5 text-xs", m.sender === "me" ? "bg-primary text-primary-foreground" : "bg-muted")}>
                   <div>{m.text}</div>
-                  <div className={cn("mt-0.5 text-[9px]", m.sender === "me" ? "text-primary-foreground/70" : "text-muted-foreground")}>{new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
+                  <time dateTime={m.createdAt} className={cn("mt-0.5 block text-[9px] tabular-nums", m.sender === "me" ? "text-primary-foreground/70" : "text-muted-foreground")}>{new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time>
                 </div>
               </div>
             ))}
@@ -171,9 +178,10 @@ export default function TrackingPage() {
           </div>
 
           <div className="border-t p-2">
-            <div className="flex gap-1.5">
-              <input className="flex-1 rounded-full border bg-muted px-3 py-1.5 text-xs outline-none focus:border-primary" placeholder="Message driver..." value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && inputText.trim()) { setMessages((prev) => [...prev, { id: Date.now().toString(), text: inputText, sender: "me", createdAt: new Date().toISOString() }]); setInputText(""); } }} />
-              <button className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50" disabled={!inputText.trim()} onClick={() => { if (inputText.trim()) { setMessages((prev) => [...prev, { id: Date.now().toString(), text: inputText, sender: "me", createdAt: new Date().toISOString() }]); setInputText(""); } }}><Send className="h-3 w-3" /></button>
+            <label htmlFor="tracking-message-driver" className="mb-1 block text-xs font-medium text-muted-foreground">Message driver</label>
+            <div className="flex items-center gap-1.5">
+              <input id="tracking-message-driver" className="min-w-0 flex-1 rounded-sm border border-border bg-muted px-3 py-1.5 text-xs outline-none focus:border-primary [@media(pointer:coarse)]:min-h-11" placeholder="Message driver..." value={inputText} onChange={(e) => setInputText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && inputText.trim()) { setMessages((prev) => [...prev, { id: Date.now().toString(), text: inputText, sender: "me", createdAt: new Date().toISOString() }]); setInputText(""); } }} />
+              <button type="button" aria-label="Send message" className="flex min-h-11 min-w-11 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50" disabled={!inputText.trim()} onClick={() => { if (inputText.trim()) { setMessages((prev) => [...prev, { id: Date.now().toString(), text: inputText, sender: "me", createdAt: new Date().toISOString() }]); setInputText(""); } }}><Send className="h-3 w-3" /></button>
             </div>
           </div>
 

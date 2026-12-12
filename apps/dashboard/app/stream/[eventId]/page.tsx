@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Eye, Loader2, AlertCircle } from "lucide-react";
+import { Eye, AlertCircle } from "lucide-react";
 import { ConsoleShell } from "@/app/components/console-shell";
 import { useDashboardSession } from "@/app/components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { StreamPlayer } from "@/components/stream/stream-player";
 import { SyncedReplayPlayer, type SyncedAngleReplay } from "@/components/stream/synced-replay-player";
 import { FluxyChat } from "@/components/chat";
+import { SkeletonCard } from "@/app/components/ui";
 import dynamic from "next/dynamic";
 
 const WORKER_URL = getPublicWorkerUrl();
@@ -25,7 +26,7 @@ interface LiveEvent {
 export default function StreamViewerPage() {
   const params = useParams();
   const eventId = params.eventId as string;
-  const { adminJwt, memberJwt } = useDashboardSession();
+  const { adminJwt, memberJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
 
   const [event, setEvent] = useState<LiveEvent | null>(null);
@@ -37,6 +38,7 @@ export default function StreamViewerPage() {
   const [replayHls, setReplayHls] = useState<string | null>(null);
   const [angleReplays, setAngleReplays] = useState<SyncedAngleReplay[]>([]);
   const [replayTimeline, setReplayTimeline] = useState<Array<{ id: string; username?: string; content: string; createdAt: string }>>([]);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!token || !eventId) return;
@@ -109,7 +111,7 @@ export default function StreamViewerPage() {
     void pollViewers();
     const interval = setInterval(pollViewers, 10000);
     return () => { cancelled = true; clearInterval(interval); };
-  }, [eventId, token]);
+  }, [eventId, token, reloadTick]);
 
   const toggleWatching = async () => {
     if (!token || !eventId) return;
@@ -124,11 +126,23 @@ export default function StreamViewerPage() {
     } catch { /* noop */ }
   };
 
-  if (loading) {
+  if (!hasHydrated || (loading && token)) {
     return (
       <ConsoleShell>
-        <div className="flex items-center justify-center py-24">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3 py-6" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </ConsoleShell>
+    );
+  }
+
+  if (!token) {
+    // Reached only after hydration when loading has settled, or via the guard below.
+    return (
+      <ConsoleShell>
+        <div className="flex flex-col items-center gap-3 py-24">
+          <p className="text-sm text-muted-foreground">Sign in to watch this stream.</p>
         </div>
       </ConsoleShell>
     );
@@ -137,9 +151,16 @@ export default function StreamViewerPage() {
   if (error || !event) {
     return (
       <ConsoleShell>
-        <div className="flex flex-col items-center gap-3 py-24">
+        <div className="flex flex-col items-center gap-3 py-24" role="alert">
           <AlertCircle className="size-8 text-destructive" />
           <p className="text-sm text-muted-foreground">{error || "Stream not found"}</p>
+          <button
+            type="button"
+            onClick={() => { setError(null); setLoading(true); setReloadTick((tick) => tick + 1); }}
+            className="rounded-sm border border-border bg-card px-3 py-1.5 text-xs font-medium [@media(pointer:coarse)]:min-h-11"
+          >
+            Retry
+          </button>
         </div>
       </ConsoleShell>
     );
@@ -155,16 +176,16 @@ export default function StreamViewerPage() {
         <div className="flex items-center justify-between border-b border-border px-4 py-2">
           <div className="flex items-center gap-3">
             {isLive && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
-                <span className="relative flex size-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500/80" />
-                  <span className="relative inline-flex size-1.5 rounded-full bg-red-600" />
+              <span className="inline-flex items-center gap-1.5 rounded-sm bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
+                <span className="relative flex size-1.5" aria-hidden>
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-destructive/80" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-destructive" />
                 </span>
                 LIVE
               </span>
             )}
             {isReplay && !isLive && (
-              <span className="rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
+              <span className="rounded-sm bg-muted px-2.5 py-0.5 text-[11px] font-semibold text-muted-foreground">
                 REPLAY
               </span>
             )}
@@ -175,7 +196,7 @@ export default function StreamViewerPage() {
           </div>
           <div className="flex items-center gap-2">
             {isLive && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium">
+              <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-0.5 text-xs font-medium">
                 <Eye className="size-3" />
                 <span className="tabular-nums">{viewerCount}</span>
               </span>
@@ -183,7 +204,8 @@ export default function StreamViewerPage() {
             <button
               type="button"
               onClick={() => setShowChat(!showChat)}
-              className="rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted lg:hidden"
+              aria-pressed={showChat}
+              className="rounded-sm border border-border px-2.5 py-1 text-xs text-muted-foreground hover:bg-muted lg:hidden [@media(pointer:coarse)]:min-h-11"
             >
               {showChat ? "Hide chat" : "Show chat"}
             </button>
@@ -220,7 +242,7 @@ export default function StreamViewerPage() {
             <div className="flex h-full flex-col">
               <div className="flex items-center justify-between border-b border-border px-3 py-2">
                 <span className="text-xs font-medium text-foreground">{isReplay ? "Replay chat" : "Stream chat"}</span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[10px] tabular-nums text-muted-foreground">
                   {isReplay ? replayTimeline.length : event.totalMessages} messages
                 </span>
               </div>
@@ -229,7 +251,7 @@ export default function StreamViewerPage() {
                   {replayTimeline.map((m) => (
                     <div key={m.id} className="mb-2">
                       <span className="font-medium">{m.username ?? "viewer"}</span>
-                      <span className="text-muted-foreground"> · {new Date(m.createdAt).toLocaleTimeString()}</span>
+                      <time dateTime={m.createdAt} className="tabular-nums text-muted-foreground"> · {new Date(m.createdAt).toLocaleTimeString()}</time>
                       <div>{m.content}</div>
                     </div>
                   ))}
@@ -243,10 +265,11 @@ export default function StreamViewerPage() {
                 <button
                   type="button"
                   onClick={toggleWatching}
+                  aria-pressed={watching}
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
+                    "inline-flex items-center gap-1 rounded-sm px-2.5 py-1 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
                     watching
-                      ? "bg-green-500/20 text-green-700 dark:text-green-400"
+                      ? "border border-border bg-card font-semibold text-foreground"
                       : "bg-muted text-muted-foreground hover:bg-muted/80",
                   )}
                 >

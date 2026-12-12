@@ -27,7 +27,7 @@ import {
 const DEVICE_TYPES = ["sensor", "actuator", "gateway", "camera", "display", "speaker", "custom"];
 
 export default function IotPage() {
-  const { adminJwt, lastRoom } = useDashboardSession();
+  const { adminJwt, lastRoom, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [devices, setDevices] = useState<IotDeviceRow[]>([]);
@@ -191,7 +191,9 @@ export default function IotPage() {
       />
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token ? (
+      {!hasHydrated ? (
+        <Panel className="p-6 text-sm text-muted-foreground" aria-busy="true">Loading…</Panel>
+      ) : !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
           Admin JWT required. <Link href="/projects" className="font-medium underline-offset-2 hover:underline">Projects</Link>.
         </Panel>
@@ -200,21 +202,34 @@ export default function IotPage() {
           <div className="space-y-6">
             <Section title="Register device">
               <Panel className="space-y-3">
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Device name" />
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <select
-                    className="h-9 rounded-md border border-border bg-background px-3 text-sm"
-                    value={type}
-                    onChange={(e) => setType(e.target.value)}
-                  >
-                    {DEVICE_TYPES.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                  </select>
-                  <Input value={fleetId} onChange={(e) => setFleetId(e.target.value)} placeholder="Fleet id" />
+                <div>
+                  <label htmlFor="iot-device-name" className="mb-1 block text-xs font-medium text-muted-foreground">Device name</label>
+                  <Input id="iot-device-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Device name" />
                 </div>
-                <Input value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="Room id (fan-out)" />
-                <Button size="sm" disabled={busy === "register"} onClick={() => void handleRegister()}>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="iot-device-type" className="mb-1 block text-xs font-medium text-muted-foreground">Device type</label>
+                    <select
+                      id="iot-device-type"
+                      className="h-9 w-full rounded-sm border border-border bg-background px-3 text-sm [@media(pointer:coarse)]:min-h-11"
+                      value={type}
+                      onChange={(e) => setType(e.target.value)}
+                    >
+                      {DEVICE_TYPES.map((t) => (
+                        <option key={t} value={t}>{t}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="iot-fleet-id" className="mb-1 block text-xs font-medium text-muted-foreground">Fleet id</label>
+                    <Input id="iot-fleet-id" value={fleetId} onChange={(e) => setFleetId(e.target.value)} placeholder="Fleet id" />
+                  </div>
+                </div>
+                <div>
+                  <label htmlFor="iot-room-id" className="mb-1 block text-xs font-medium text-muted-foreground">Room id (fan-out)</label>
+                  <Input id="iot-room-id" value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="Room id (fan-out)" />
+                </div>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "register"} onClick={() => void handleRegister()}>
                   {busy === "register" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   Register
                 </Button>
@@ -223,13 +238,20 @@ export default function IotPage() {
 
             <Section title="Fleet">
               <div className="mb-3 flex items-center gap-2">
-                <Button size="sm" variant="outline" onClick={() => void loadDevices()}>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadDevices()}>
                   <RefreshCw className="mr-2 h-3.5 w-3.5" /> Refresh
                 </Button>
-                {loading ? <span className="text-xs text-muted-foreground">Loading…</span> : null}
+                {loading ? <span className="text-xs text-muted-foreground" role="status">Loading…</span> : null}
               </div>
               {devices.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No devices in this fleet yet.</p>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">No devices in this fleet yet.</p>
+                  {error ? (
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadDevices()}>
+                      Retry
+                    </Button>
+                  ) : null}
+                </div>
               ) : (
                 <div className="space-y-2">
                   {devices.map((device) => (
@@ -237,8 +259,9 @@ export default function IotPage() {
                       key={device.id}
                       type="button"
                       onClick={() => setSelectedId(device.id)}
-                      className={`w-full rounded-lg border px-3 py-2 text-left text-sm ${
-                        selectedId === device.id ? "border-primary bg-primary/5" : "border-border bg-card"
+                      aria-current={selectedId === device.id || undefined}
+                      className={`w-full rounded-sm border px-3 py-2 text-left text-sm [@media(pointer:coarse)]:min-h-11 ${
+                        selectedId === device.id ? "border-primary bg-primary/5 font-medium" : "border-border bg-card"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -260,15 +283,24 @@ export default function IotPage() {
               ) : (
                 <Panel className="space-y-4">
                   <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                    <span>Health {health?.health ?? "None"}</span>
+                    <span>Health {health?.health ?? "Not recorded"}</span>
                     {health?.alerts?.length ? <Badge variant="outline">{health.alerts.join(", ")}</Badge> : null}
                   </div>
                   <div className="grid gap-2 sm:grid-cols-3">
-                    <Input value={sensor} onChange={(e) => setSensor(e.target.value)} placeholder="Sensor" />
-                    <Input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" />
-                    <Input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit" />
+                    <div>
+                      <label htmlFor="iot-sensor" className="mb-1 block text-xs font-medium text-muted-foreground">Sensor</label>
+                      <Input id="iot-sensor" value={sensor} onChange={(e) => setSensor(e.target.value)} placeholder="Sensor" />
+                    </div>
+                    <div>
+                      <label htmlFor="iot-value" className="mb-1 block text-xs font-medium text-muted-foreground">Value</label>
+                      <Input id="iot-value" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Value" />
+                    </div>
+                    <div>
+                      <label htmlFor="iot-unit" className="mb-1 block text-xs font-medium text-muted-foreground">Unit</label>
+                      <Input id="iot-unit" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit" />
+                    </div>
                   </div>
-                  <Button size="sm" disabled={busy === "ingest"} onClick={() => void handleIngest()}>
+                  <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy === "ingest"} onClick={() => void handleIngest()}>
                     {busy === "ingest" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                     Ingest reading
                   </Button>
@@ -280,13 +312,14 @@ export default function IotPage() {
                       </pre>
                     </div>
                     <div>
-                      <p className="mb-1 text-xs font-medium text-muted-foreground">Desired</p>
+                      <label htmlFor="iot-desired" className="mb-1 block text-xs font-medium text-muted-foreground">Desired</label>
                       <textarea
-                        className="min-h-24 w-full rounded-md border border-border bg-background p-2 font-mono text-[11px]"
+                        id="iot-desired"
+                        className="min-h-24 w-full rounded-sm border border-border bg-background p-2 font-mono text-[11px]"
                         value={desiredJson}
                         onChange={(e) => setDesiredJson(e.target.value)}
                       />
-                      <Button className="mt-2" size="sm" variant="outline" disabled={busy === "desired"} onClick={() => void handleDesired()}>
+                      <Button className="mt-2 [@media(pointer:coarse)]:min-h-11" size="sm" variant="outline" disabled={busy === "desired"} onClick={() => void handleDesired()}>
                         Patch desired
                       </Button>
                     </div>
@@ -297,22 +330,35 @@ export default function IotPage() {
 
             <Section title="Threshold rule">
               <Panel className="space-y-3">
-                <Input value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="Rule name" />
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <select
-                    className="h-9 rounded-md border border-border bg-background px-3 text-sm"
-                    value={ruleOp}
-                    onChange={(e) => setRuleOp(e.target.value)}
-                  >
-                    {["<", "<=", ">", ">=", "==", "!="].map((op) => (
-                      <option key={op} value={op}>{op}</option>
-                    ))}
-                  </select>
-                  <Input value={ruleValue} onChange={(e) => setRuleValue(e.target.value)} placeholder="Threshold" />
+                <div>
+                  <label htmlFor="iot-rule-name" className="mb-1 block text-xs font-medium text-muted-foreground">Rule name</label>
+                  <Input id="iot-rule-name" value={ruleName} onChange={(e) => setRuleName(e.target.value)} placeholder="Rule name" />
                 </div>
-                <Button size="sm" disabled={!selectedId || busy === "rule"} onClick={() => void handleRule()}>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="iot-rule-op" className="mb-1 block text-xs font-medium text-muted-foreground">Operator</label>
+                    <select
+                      id="iot-rule-op"
+                      className="h-9 w-full rounded-sm border border-border bg-background px-3 text-sm [@media(pointer:coarse)]:min-h-11"
+                      value={ruleOp}
+                      onChange={(e) => setRuleOp(e.target.value)}
+                    >
+                      {["<", "<=", ">", ">=", "==", "!="].map((op) => (
+                        <option key={op} value={op}>{op}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="iot-rule-value" className="mb-1 block text-xs font-medium text-muted-foreground">Threshold</label>
+                    <Input id="iot-rule-value" value={ruleValue} onChange={(e) => setRuleValue(e.target.value)} placeholder="Threshold" />
+                  </div>
+                </div>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!selectedId || busy === "rule"} aria-describedby={!selectedId ? "iot-rule-hint" : undefined} onClick={() => void handleRule()}>
                   Save rule on selected device
                 </Button>
+                {!selectedId ? (
+                  <p id="iot-rule-hint" className="text-xs text-muted-foreground">Select a device first.</p>
+                ) : null}
                 <p className="text-xs text-muted-foreground">
                   Pair with{" "}
                   <Link href="/agents/ambient" className="underline underline-offset-2">ambient agents</Link>

@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, Video } from "lucide-react";
+import { Video } from "lucide-react";
 import { createHuddle } from "@fluxy-chat/sdk";
 import { CallButton, CallScreen } from "@fluxy-chat/ui";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
 import { RoomPicker } from "../components/room-picker";
-import { Button, Input, Panel, Section } from "../components/ui";
+import { Button, Input, Panel, Section, SkeletonCard } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -30,7 +30,7 @@ import { connectRealtimeHuddle, type RealtimeHuddleHandle } from "@/lib/connect-
 import { enableVoiceStage } from "@/lib/voice-stage-client";
 
 export default function HuddlesPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [loading, setLoading] = useState(true);
@@ -45,7 +45,7 @@ export default function HuddlesPage() {
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(true);
   const [displayName, setDisplayName] = useState("Console user");
-  const [eventLog, setEventLog] = useState<string[]>([]);
+  const [eventLog, setEventLog] = useState<Array<{ type: string; timestamp: string }>>([]);
   const [sfuConnected, setSfuConnected] = useState(false);
   const [budget, setBudget] = useState<HuddleSfuBudget | null>(null);
   const huddleMedia = useRef<RealtimeHuddleHandle | null>(null);
@@ -67,7 +67,7 @@ export default function HuddlesPage() {
 
   useEffect(() => {
     huddle.onEvent((e) => {
-      setEventLog((prev) => [`${e.type} @ ${e.timestamp.slice(11, 19)}`, ...prev.slice(0, 14)]);
+      setEventLog((prev) => [{ type: e.type, timestamp: e.timestamp }, ...prev.slice(0, 14)]);
     });
   }, [huddle]);
 
@@ -222,30 +222,34 @@ export default function HuddlesPage() {
       />
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token && (
+      {hasHydrated && !token && (
         <Panel className="p-4 text-sm text-muted-foreground">
           Admin JWT required. Copy one from <Link href="/projects" className="text-primary underline">Projects</Link>.
         </Panel>
       )}
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      {!hasHydrated || loading ? (
+        <div className="space-y-3" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : (
         <div className="space-y-8">
           <Section title="Start huddle">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <RoomPicker token={token} value={roomId} onChange={setRoomId} />
+              <RoomPicker token={token} value={roomId} onChange={setRoomId} label="Room" />
               {budget ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs tabular-nums text-muted-foreground">
                   This month (estimate): {(budget.bytesUsed / 1e9).toFixed(2)} / {budget.monthlyGbCap} GB.
                   {" "}Max {budget.maxConcurrent} huddles at once, {Math.round(budget.maxSessionSeconds / 60)} min each.
                   {" "}Video {budget.allowVideo ? "allowed" : "blocked"}.
                   {" "}Kill switch: REALTIME_SFU_DISABLED=true.
                 </p>
               ) : null}
-              <Input placeholder="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+              <div>
+                <label htmlFor="huddle-display-name" className="mb-1 block text-xs font-medium text-muted-foreground">Display name</label>
+                <Input id="huddle-display-name" placeholder="Display name" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+              </div>
               <div className="flex flex-wrap gap-2">
                 <CallButton
                   isActive={!!activeCallId}
@@ -254,13 +258,19 @@ export default function HuddlesPage() {
                   onStart={() => void handleCreateAndStart()}
                   onEnd={() => void handleEnd()}
                 />
-                <Button size="sm" variant="outline" disabled={!activeCallId} onClick={() => void handleToggleRecording()}>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!activeCallId} aria-describedby={!activeCallId ? "huddle-record-hint" : undefined} onClick={() => void handleToggleRecording()}>
                   <Video className="h-3 w-3 mr-1" /> Record
                 </Button>
-                <Button size="sm" variant="outline" disabled={!token || !roomId || !!busy} onClick={() => void handleEnableStage()}>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || !roomId || !!busy} onClick={() => void handleEnableStage()}>
                   Enable voice stage
                 </Button>
               </div>
+              {hasHydrated && (!token || !roomId) ? (
+                <p className="text-xs text-muted-foreground">Select a room to start a huddle.</p>
+              ) : null}
+              {!activeCallId ? (
+                <p id="huddle-record-hint" className="text-xs text-muted-foreground">Recording is available once a huddle is active.</p>
+              ) : null}
               {activeCallId ? (
                 <CallScreen
                   className="mt-4"
@@ -281,11 +291,11 @@ export default function HuddlesPage() {
                     <div className="grid gap-2 sm:grid-cols-2">
                       <div>
                         <p className="mb-1 text-xs text-muted-foreground">You</p>
-                        <video ref={localVideoRef} autoPlay muted playsInline className="w-full rounded-lg bg-black" />
+                        <video ref={localVideoRef} autoPlay muted playsInline className="w-full rounded-sm bg-black" />
                       </div>
                       <div>
                         <p className="mb-1 text-xs text-muted-foreground">Remote</p>
-                        <video ref={remoteVideoRef} autoPlay playsInline className="w-full rounded-lg bg-black" />
+                        <video ref={remoteVideoRef} autoPlay playsInline className="w-full rounded-sm bg-black" />
                       </div>
                     </div>
                   }
@@ -302,7 +312,14 @@ export default function HuddlesPage() {
           <Section title={`Active calls (${calls.length})`}>
             <Panel className="p-4 space-y-2">
               {calls.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No active calls.</p>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">No active calls.</p>
+                  {error ? (
+                    <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void loadCalls()}>
+                      Retry
+                    </Button>
+                  ) : null}
+                </div>
               ) : (
                 calls.map((c) => (
                   <div key={c.id} className="flex justify-between text-sm border-b border-border pb-2 last:border-0">
@@ -312,7 +329,7 @@ export default function HuddlesPage() {
                 ))
               )}
               {activeCallId ? (
-                <Button size="sm" variant="ghost" onClick={() => void handleRefreshCall()}>
+                <Button size="sm" variant="ghost" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handleRefreshCall()}>
                   Refresh participants
                 </Button>
               ) : null}
@@ -322,7 +339,11 @@ export default function HuddlesPage() {
           {eventLog.length > 0 && (
             <Section title="Local events">
               <Panel className="p-4 max-h-40 overflow-y-auto text-xs font-mono text-muted-foreground space-y-1">
-                {eventLog.map((line, i) => <p key={i}>{line}</p>)}
+                {eventLog.map((line, i) => (
+                  <p key={`${line.type}-${line.timestamp}-${i}`}>
+                    {line.type} @ <time dateTime={line.timestamp} className="tabular-nums">{line.timestamp.slice(11, 19)}</time>
+                  </p>
+                ))}
               </Panel>
             </Section>
           )}

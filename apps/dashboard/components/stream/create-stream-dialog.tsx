@@ -54,13 +54,14 @@ export function CreateStreamDialog({ open, onClose, onCreated, token }: CreateSt
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-      <div className="w-full max-w-md rounded-xl bg-card p-6 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-foreground">New live stream</h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Close dialog"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <X className="size-4" />
           </button>
@@ -68,8 +69,9 @@ export function CreateStreamDialog({ open, onClose, onCreated, token }: CreateSt
 
         <form onSubmit={handleCreate} className="flex flex-col gap-4">
           <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Title *</label>
+            <label htmlFor="new-stream-title" className="mb-1 block text-xs font-medium text-foreground">Title *</label>
             <input
+              id="new-stream-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
@@ -77,29 +79,31 @@ export function CreateStreamDialog({ open, onClose, onCreated, token }: CreateSt
               maxLength={200}
               required
               autoFocus
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand [@media(pointer:coarse)]:min-h-11"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Description</label>
+            <label htmlFor="new-stream-description" className="mb-1 block text-xs font-medium text-foreground">Description</label>
             <textarea
+              id="new-stream-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What's this stream about?"
               rows={3}
-              className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand"
+              className="w-full resize-none rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-1 focus:ring-brand [@media(pointer:coarse)]:min-h-11"
             />
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-medium text-foreground">Category</label>
+            <label htmlFor="new-stream-category" className="mb-1 block text-xs font-medium text-foreground">Category</label>
             <select
+              id="new-stream-category"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-brand"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-brand [@media(pointer:coarse)]:min-h-11"
             >
-              <option value="">None</option>
+              <option value="">No category</option>
               <option value="tech">Tech</option>
               <option value="gaming">Gaming</option>
               <option value="music">Music</option>
@@ -111,21 +115,21 @@ export function CreateStreamDialog({ open, onClose, onCreated, token }: CreateSt
           </div>
 
           {error && (
-            <p className="text-xs text-red-600">{error}</p>
+            <p className="text-xs text-destructive" role="alert">{error}</p>
           )}
 
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+              className="rounded-sm border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!title.trim() || busy}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fluxy-cta-color)] px-4 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-[var(--fluxy-cta-color)] px-4 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
             >
               {busy && <Loader2 className="size-3 animate-spin" />}
               Create stream

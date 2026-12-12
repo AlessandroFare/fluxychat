@@ -5,7 +5,7 @@ import { Loader2, Map, RefreshCw } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
-import { Button, Input, Panel, Section } from "../components/ui";
+import { Button, Input, Panel, Section, SkeletonCard } from "../components/ui";
 import { Badge } from "~/components/ui/badge";
 import { useDashboardSession } from "../components/dashboard-session";
 import { formatDateTime } from "@/lib/format-datetime";
@@ -20,7 +20,7 @@ import {
 import { RoomCartographyMap as CartographyCanvas } from "@/components/ui/room-cartography-map";
 
 export default function CartographyPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [roomId, setRoomId] = useState("");
@@ -101,12 +101,14 @@ export default function CartographyPage() {
       <Section title="Room map" description="Requires semantic embeddings on at least 5 messages in the room.">
         <Panel className="space-y-4">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="min-w-[240px] flex-1 space-y-1 text-sm">
+            <label htmlFor="cartography-room-id" className="min-w-[240px] flex-1 space-y-1 text-sm">
               <span className="text-muted-foreground">Room ID</span>
-              <Input value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="room uuid" />
+              <Input id="cartography-room-id" value={roomId} onChange={(e) => setRoomId(e.target.value)} placeholder="room uuid" />
             </label>
             <Button
               variant="outline"
+              className="[@media(pointer:coarse)]:min-h-11"
+              aria-describedby={!roomId.trim() ? "cartography-room-hint" : undefined}
               onClick={async () => {
                 setBusy(true);
                 await load(true);
@@ -118,17 +120,23 @@ export default function CartographyPage() {
               Rebuild
             </Button>
           </div>
+          {hasHydrated && !token ? (
+            <p className="text-xs text-muted-foreground">Admin JWT required to build a map.</p>
+          ) : null}
+          {!roomId.trim() ? (
+            <p id="cartography-room-hint" className="text-xs text-muted-foreground">Enter a room id to rebuild.</p>
+          ) : null}
 
-          {loading ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> Building map…
+          {!hasHydrated || loading ? (
+            <div aria-busy="true">
+              <SkeletonCard />
             </div>
           ) : map ? (
             <>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
                 <Badge variant="secondary">{map.messageCount} messages</Badge>
                 <Badge variant="secondary">{map.clusterCount} clusters</Badge>
-                <span>Built {formatDateTime(map.builtAt)}</span>
+                <span>Built <time dateTime={map.builtAt}>{formatDateTime(map.builtAt)}</time></span>
               </div>
               <CartographyCanvas
                 clusters={map.clusters}
@@ -140,6 +148,12 @@ export default function CartographyPage() {
                 Click a cluster blob to drill down. MVP shows zoom-out blobs only; continuous zoom is V1.
               </p>
             </>
+          ) : error ? (
+            <div role="alert">
+              <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void load(false)}>
+                Retry
+              </Button>
+            </div>
           ) : null}
         </Panel>
       </Section>
@@ -158,7 +172,7 @@ export default function CartographyPage() {
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">{s.label}</Badge>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       {s.messageCount} msgs · {Math.round(s.share * 100)}%
                     </span>
                   </div>
@@ -190,8 +204,8 @@ export default function CartographyPage() {
             <ul className="divide-y divide-border text-sm">
               {clusterMessages.map((point) => (
                 <li key={point.messageId} className="py-2">
-                  <div className="text-xs text-muted-foreground">
-                    #{point.messageId} · {point.userId} · {formatDateTime(point.createdAt)}
+                  <div className="text-xs tabular-nums text-muted-foreground">
+                    #{point.messageId} · {point.userId} · <time dateTime={point.createdAt}>{formatDateTime(point.createdAt)}</time>
                   </div>
                   <div>{point.preview}</div>
                 </li>

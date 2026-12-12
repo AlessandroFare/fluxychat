@@ -12,6 +12,7 @@ import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleProjectRoomBar } from "../components/console-project-room-bar";
 import { ConsoleFeedback } from "../components/console-feedback";
 import { Panel } from "~/components/ui/Panel";
+import { SkeletonCard } from "../components/ui";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Badge } from "~/components/ui/badge";
@@ -65,7 +66,7 @@ function workflowConditions(wf: WorkflowDefinition): string[] {
 }
 
 export default function ChatbotBuilderPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
   const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]);
   const [loading, setLoading] = useState(false);
@@ -186,7 +187,7 @@ export default function ChatbotBuilderPage() {
       <ConsoleProjectRoomBar requireProject hint="Saved as draft workflows on the active project." />
       <ConsoleFeedback error={error} notice={notice} />
 
-      {!token ? (
+      {hasHydrated && !token ? (
         <Panel className="p-6 text-sm text-muted-foreground">
           Admin JWT required. <Link href="/projects" className="font-medium underline-offset-2 hover:underline">Projects</Link>.
         </Panel>
@@ -196,17 +197,21 @@ export default function ChatbotBuilderPage() {
           <Panel className="p-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" /> Create rule</h3>
             <div className="mt-3 space-y-3">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Rule name (e.g. 'Welcome new users')" />
+              <div>
+                <label htmlFor="chatbot-rule-name" className="mb-1 block text-xs font-medium text-muted-foreground">Rule name</label>
+                <Input id="chatbot-rule-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Rule name (e.g. 'Welcome new users')" />
+              </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">When this happens:</label>
-                <div className="grid grid-cols-2 gap-1.5">
+                <span className="mb-1.5 block text-xs font-medium text-muted-foreground" id="chatbot-when-label">When this happens:</span>
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-labelledby="chatbot-when-label">
                   {EVENTS.map((e) => {
                     const Icon = e.icon;
                     return (
                       <button key={e.value} type="button"
+                        aria-pressed={event === e.value}
                         onClick={() => setEvent(e.value)}
-                        className={`flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors text-left ${event === e.value ? "border-primary/30 bg-primary/5 text-foreground" : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/30"}`}>
+                        className={`flex items-center gap-1.5 rounded-sm border px-2.5 py-1.5 text-left text-xs transition-colors [@media(pointer:coarse)]:min-h-11 ${event === e.value ? "border-primary/30 bg-primary/5 font-semibold text-foreground" : "border-border bg-muted/20 text-muted-foreground hover:bg-muted/30"}`}>
                         <Icon className="h-3 w-3 shrink-0" />
                         <span className="truncate">{e.label}</span>
                       </button>
@@ -216,36 +221,39 @@ export default function ChatbotBuilderPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Do this:</label>
-                <select className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm" value={action} onChange={(e) => setAction(e.target.value)}>
+                <label htmlFor="chatbot-action" className="mb-1.5 block text-xs font-medium text-muted-foreground">Do this:</label>
+                <select id="chatbot-action" className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" value={action} onChange={(e) => setAction(e.target.value)}>
                   {ACTIONS.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-muted-foreground mb-1.5">Conditions (optional):</label>
+                <label htmlFor="chatbot-condition" className="mb-1.5 block text-xs font-medium text-muted-foreground">Conditions (optional):</label>
                 <div className="flex gap-1.5">
-                  <Input value={conditionInput} onChange={(e) => setConditionInput(e.target.value)}
+                  <Input id="chatbot-condition" value={conditionInput} onChange={(e) => setConditionInput(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCondition(); } }}
                     placeholder="e.g. 'text contains hello'" className="flex-1 text-xs" />
-                  <Button size="sm" variant="outline" onClick={addCondition}><Plus className="h-3 w-3" /></Button>
+                  <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-label="Add condition" onClick={addCondition}><Plus className="h-3 w-3" /></Button>
                 </div>
                 {conditions.length > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {conditions.map((c, i) => (
-                      <Badge key={i} variant="outline" className="text-[9px] gap-1">
+                      <Badge key={i} variant="outline" className="gap-1 text-[11px]">
                         <Filter className="h-2.5 w-2.5" /> {c}
-                        <button onClick={() => setConditions((p) => p.filter((_, j) => j !== i))}><XCircle className="h-2.5 w-2.5" /></button>
+                        <button type="button" aria-label={`Remove condition ${c}`} className="inline-flex min-h-11 min-w-11 items-center justify-center" onClick={() => setConditions((p) => p.filter((_, j) => j !== i))}><XCircle className="h-2.5 w-2.5" /></button>
                       </Badge>
                     ))}
                   </div>
                 )}
               </div>
 
-              <Button onClick={() => void handleAddRule()} size="sm" className="w-full" disabled={busy === "create" || !name.trim()}>
+              <Button onClick={() => void handleAddRule()} size="sm" className="w-full [@media(pointer:coarse)]:min-h-11" disabled={busy === "create" || !name.trim()} aria-describedby={!name.trim() ? "chatbot-save-hint" : undefined}>
                 {busy === "create" ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
                 Save rule
               </Button>
+              {!name.trim() ? (
+                <p id="chatbot-save-hint" className="text-xs text-muted-foreground">Rule name is required.</p>
+              ) : null}
             </div>
           </Panel>
 
@@ -259,12 +267,12 @@ export default function ChatbotBuilderPage() {
                 return (
                   <button key={e.value} type="button"
                     onClick={() => void handleTrigger(e.value)}
-                    className="flex items-center justify-between gap-1 rounded-md border border-border bg-muted/20 px-2.5 py-1.5 text-xs hover:bg-muted/40 transition-colors">
+                    className="flex items-center justify-between gap-1 rounded-sm border border-border bg-muted/20 px-2.5 py-1.5 text-xs transition-colors hover:bg-muted/40 [@media(pointer:coarse)]:min-h-11">
                     <span className="flex items-center gap-1.5">
                       <Icon className="h-3 w-3 text-muted-foreground" />
                       {e.label.split(" ")[0]}
                     </span>
-                    {count > 0 ? <Badge className="text-[9px]">{count}</Badge> : null}
+                    {count > 0 ? <Badge className="text-[11px] tabular-nums">{count}</Badge> : null}
                   </button>
                 );
               })}
@@ -274,7 +282,7 @@ export default function ChatbotBuilderPage() {
 
         <div className="space-y-4">
           <div className="flex items-center gap-4">
-            <h3 className="flex items-center gap-2 text-sm font-semibold">
+            <h3 className="flex items-center gap-2 text-sm font-semibold tabular-nums" aria-busy={loading}>
               <ListChecks className="h-4 w-4" /> Active rules ({loading ? "…" : workflows.length})
             </h3>
             <div className="flex gap-1">
@@ -283,14 +291,21 @@ export default function ChatbotBuilderPage() {
                 if (count === 0) return null;
                 return (
                   <button key={e.value} type="button"
+                    aria-pressed={selectedEvent === e.value}
                     onClick={() => setSelectedEvent(e.value)}
-                    className={`rounded-md px-2 py-1 text-[10px] font-medium transition-colors ${selectedEvent === e.value ? "bg-primary/10 text-[var(--brand-hover)]" : "bg-muted/20 text-muted-foreground hover:bg-muted/30"}`}>
+                    className={`rounded-sm px-2 py-1 text-[10px] tabular-nums transition-colors [@media(pointer:coarse)]:min-h-11 ${selectedEvent === e.value ? "bg-primary/10 font-semibold text-foreground" : "bg-muted/20 font-medium text-muted-foreground hover:bg-muted/30"}`}>
                     {e.label.split(" ")[0]} ({count})
                   </button>
                 );
               })}
             </div>
           </div>
+
+          {loading && workflows.length === 0 ? (
+            <div aria-busy="true">
+              <SkeletonCard />
+            </div>
+          ) : null}
 
           {filteredRules.length > 0 && (
             <Panel className="p-4">
@@ -307,39 +322,41 @@ export default function ChatbotBuilderPage() {
                       {i > 0 && (
                         <div className="absolute -top-2 left-3 h-2 w-px bg-border" aria-hidden />
                       )}
-                      <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/20 p-3">
+                      <div className="flex items-center gap-3 rounded-sm border border-border bg-muted/20 p-3">
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-500/10 ring-1 ring-blue-500/20">
-                            <Zap className="h-4 w-4 text-blue-400" />
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted ring-1 ring-border">
+                            <Zap className="h-4 w-4 text-muted-foreground" />
                           </div>
-                          <span className="text-[10px] text-muted-foreground max-w-[60px] truncate">{wfEvent.replace(/_/g, " ")}</span>
+                          <span className="max-w-[60px] truncate text-[10px] text-muted-foreground">{wfEvent.replace(/_/g, " ")}</span>
                         </div>
-                        <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                         {wfConditions.length > 0 && (
                           <>
                             <div className="flex flex-col gap-0.5">
                               {wfConditions.map((c) => (
-                                <Badge key={c} variant="outline" className="text-[9px]">
-                                  <Filter className="h-2.5 w-2.5 mr-0.5" /> {c}
+                                <Badge key={c} variant="outline" className="text-[11px]">
+                                  <Filter className="mr-0.5 h-2.5 w-2.5" /> {c}
                                 </Badge>
                               ))}
                             </div>
-                            <ArrowRight className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                           </>
                         )}
-                        <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/10 ring-1 ring-emerald-500/20 shrink-0">
-                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted ring-1 ring-border">
+                            <CheckCircle2 className="h-4 w-4 text-[var(--accent-text)]" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-medium truncate">{wf.name}</p>
-                            <p className="text-[10px] text-muted-foreground capitalize truncate">{wfAction.replace(/_/g, " ")} · {wf.status}</p>
+                            <p className="truncate text-xs font-medium">{wf.name}</p>
+                            <p className="truncate text-[10px] capitalize text-muted-foreground">{wfAction.replace(/_/g, " ")} · {wf.status}</p>
                           </div>
                         </div>
                         <button
+                          type="button"
+                          aria-label={`Remove rule ${wf.name}`}
                           onClick={() => void handleRemoveRule(wf.id, wf.name)}
                           disabled={busy === `rm-${wf.id}`}
-                          className="shrink-0 text-muted-foreground hover:text-red-500 p-1"
+                          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1 text-muted-foreground hover:text-destructive"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -351,15 +368,20 @@ export default function ChatbotBuilderPage() {
             </Panel>
           )}
 
-          {filteredRules.length === 0 && workflows.length > 0 && (
+          {!loading && filteredRules.length === 0 && workflows.length > 0 && (
             <Panel className="p-6 text-center">
               <p className="text-sm text-muted-foreground">No rules for &quot;{EVENTS.find((e) => e.value === selectedEvent)?.label}&quot;. Select a different event.</p>
             </Panel>
           )}
 
-          {workflows.length === 0 && (
+          {!loading && workflows.length === 0 && (
             <Panel className="p-6 text-center">
               <p className="text-sm text-muted-foreground">No rules yet. Create one using the panel on the left.</p>
+              {error ? (
+                <Button size="sm" variant="outline" className="mt-3 [@media(pointer:coarse)]:min-h-11" onClick={() => void loadWorkflows()}>
+                  Retry
+                </Button>
+              ) : null}
               <p className="text-xs text-muted-foreground mt-1">
                 These rules are workflows in the same store as{" "}
                 <Link href="/automations" className="underline underline-offset-2">Automations</Link>. Use
@@ -370,7 +392,7 @@ export default function ChatbotBuilderPage() {
 
           <div>
             <h4 className="text-sm font-semibold mb-2">Activity log</h4>
-            <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+            <div className="max-h-40 space-y-0.5 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
               {log.length === 0 ? <p className="text-xs text-muted-foreground">Rule creation and trigger results will appear here.</p> : log.map((entry, i) => (
                 <p key={i} className="text-xs text-muted-foreground">{entry}</p>
               ))}

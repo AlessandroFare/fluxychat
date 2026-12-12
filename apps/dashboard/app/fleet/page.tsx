@@ -13,7 +13,7 @@ import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleProjectRoomBar } from "../components/console-project-room-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Panel } from "../components/ui";
+import { Panel, SkeletonCard } from "../components/ui";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { cn } from "@/lib/utils";
 import { DynamicPricing } from "@/components/fleet/dynamic-pricing";
@@ -35,12 +35,17 @@ interface Trip { id: string; vehicleId: string; status: string; startedAt: strin
 interface Geofence { id: string; name: string; lat: number; lng: number; radiusMeters: number; createdAt: string; }
 
 function statusBadge(status: string) {
-  const map: Record<string, string> = { online: "bg-green-500", en_route: "bg-blue-500", idle: "bg-yellow-500", offline: "bg-gray-400", pending: "bg-yellow-500", active: "bg-blue-500", completed: "bg-green-500", cancelled: "bg-red-400" };
-  return <span className={cn("inline-block h-2 w-2 rounded-full", map[status] || "bg-gray-400")} title={status} />;
+  const map: Record<string, string> = { online: "bg-[var(--accent-text)]", en_route: "bg-[var(--brand-text)]", idle: "bg-muted-foreground/60", offline: "bg-muted-foreground/40", pending: "bg-muted-foreground/60", active: "bg-[var(--brand-text)]", completed: "bg-[var(--accent-text)]", cancelled: "bg-destructive" };
+  return (
+    <span className="inline-flex items-center" title={status}>
+      <span aria-hidden className={cn("inline-block h-2 w-2 rounded-full", map[status] || "bg-muted-foreground/40")} />
+      <span className="sr-only">{status}</span>
+    </span>
+  );
 }
 
 export default function FleetPage() {
-  const { adminJwt, memberJwt } = useDashboardSession();
+  const { adminJwt, memberJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -195,6 +200,21 @@ export default function FleetPage() {
     }
   };
 
+  if (!hasHydrated) {
+    return (
+      <ConsoleShell>
+        <ConsolePageHeader
+          title="Fleet Tracking"
+          description="Real-time GPS tracking, trip management, and geofencing"
+        />
+        <div className="space-y-3 p-4" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </ConsoleShell>
+    );
+  }
+
   if (!token) {
     return (
       <ConsoleShell>
@@ -222,24 +242,29 @@ export default function FleetPage() {
       />
 
       {error && (
-        <div className="mx-4 mb-2 rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-          {error}
-          <button onClick={() => setError(null)} className="ml-2 font-bold">&times;</button>
+        <div className="mx-4 mb-2 flex items-center gap-2 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
+          <span className="flex-1">{error}</span>
+          {vehicles.length === 0 && trips.length === 0 ? (
+            <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void refresh()}>
+              Retry
+            </Button>
+          ) : null}
+          <button onClick={() => setError(null)} aria-label="Dismiss error" className="inline-flex min-h-11 min-w-11 items-center justify-center font-bold">&times;</button>
         </div>
       )}
 
-      <div className="flex flex-1 gap-3 p-4 pt-2" style={{ height: "calc(100vh - 10rem)" }}>
-        <div className="relative flex-1 overflow-hidden rounded-lg border">
-          <div className="absolute left-2 top-2 z-[1000] flex gap-1 rounded-md bg-background/80 p-1 shadow backdrop-blur">
-            <Button variant="ghost" size="sm" onClick={refresh} disabled={loading}>
+      <div className="flex flex-1 flex-col gap-3 p-4 pt-2 md:flex-row" style={{ height: "calc(100vh - 10rem)" }}>
+        <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-sm border md:min-h-0">
+          <div className="absolute left-2 top-2 z-[1000] flex max-w-[calc(100%-1rem)] flex-wrap gap-1 rounded-sm bg-background/80 p-1 shadow backdrop-blur">
+            <Button variant="ghost" size="sm" className="[@media(pointer:coarse)]:min-h-11" aria-label="Refresh fleet data" onClick={refresh} disabled={loading}>
               <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => void locateMe()} disabled={locating} title="Show my location on map">
+            <Button variant="ghost" size="sm" className="[@media(pointer:coarse)]:min-h-11" aria-label="Show my location on map" onClick={() => void locateMe()} disabled={locating} title="Show my location on map">
               {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <MapPin className="h-4 w-4" />}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowCreateVehicle(true)}><Plus className="h-4 w-4" /> Vehicle</Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowCreateTrip(true)}><Route className="h-4 w-4" /> Trip</Button>
-            <Button variant="ghost" size="sm" onClick={() => setShowCreateGeofence(true)}><Circle className="h-4 w-4" /> Geofence</Button>
+            <Button variant="ghost" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowCreateVehicle(true)}><Plus className="h-4 w-4" /> Vehicle</Button>
+            <Button variant="ghost" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowCreateTrip(true)}><Route className="h-4 w-4" /> Trip</Button>
+            <Button variant="ghost" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowCreateGeofence(true)}><Circle className="h-4 w-4" /> Geofence</Button>
           </div>
           <div className="h-full w-full">
             <FleetMapView
@@ -251,15 +276,17 @@ export default function FleetPage() {
           </div>
         </div>
 
-        <div className="flex w-80 flex-col gap-2">
-          <div className="flex rounded-lg border">
+        <div className="flex w-full shrink-0 flex-col gap-2 md:w-80">
+          <div className="flex rounded-sm border">
             {(["vehicles", "trips", "geofences"] as const).map((t) => (
               <button
                 key={t}
+                type="button"
+                aria-pressed={tab === t}
                 onClick={() => setTab(t)}
                 className={cn(
-                  "flex-1 px-3 py-2 text-xs font-medium capitalize transition-colors",
-                  tab === t ? "bg-primary text-primary-foreground" : "hover:bg-muted",
+                  "flex-1 px-3 py-2 text-xs font-medium capitalize transition-colors [@media(pointer:coarse)]:min-h-11",
+                  tab === t ? "bg-primary font-semibold text-primary-foreground" : "hover:bg-muted",
                 )}
               >
                 {t}
@@ -269,7 +296,7 @@ export default function FleetPage() {
 
           {/* ── Vehicle tab ── */}
           {tab === "vehicles" && (
-            <div className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+            <div className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-sm border p-2">
               {loading && vehicles.length === 0 && <Loader2 className="mx-auto mt-8 h-5 w-5 animate-spin text-muted-foreground" />}
               {!loading && vehicles.length === 0 && <p className="mt-8 text-center text-xs text-muted-foreground">No vehicles yet. Create one from the map toolbar.</p>}
               {vehicles.map((v) => (
@@ -277,13 +304,13 @@ export default function FleetPage() {
                   key={v.id}
                   onClick={() => { setSelectedVehicleId(v.id); setTab("trips"); }}
                   className={cn(
-                    "flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted",
-                    selectedVehicleId === v.id && "bg-muted",
+                    "flex items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs transition-colors hover:bg-muted [@media(pointer:coarse)]:min-h-11",
+                    selectedVehicleId === v.id && "bg-muted font-medium",
                   )}
                 >
                   {statusBadge(v.status)}
                   <span className="flex-1 font-medium truncate">{v.name}</span>
-                  {v.speed != null && <span className="text-muted-foreground">{Math.round(v.speed * 3.6)} km/h</span>}
+                  {v.speed != null && <span className="tabular-nums text-muted-foreground">{Math.round(v.speed * 3.6)} km/h</span>}
                   <span className="text-muted-foreground capitalize">{v.status}</span>
                 </button>
               ))}
@@ -292,11 +319,11 @@ export default function FleetPage() {
 
           {/* ── Trips tab ── */}
           {tab === "trips" && (
-            <div className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+            <div className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-sm border p-2">
               {loading && trips.length === 0 && <Loader2 className="mx-auto mt-8 h-5 w-5 animate-spin text-muted-foreground" />}
               {!loading && trips.length === 0 && <p className="mt-8 text-center text-xs text-muted-foreground">No trips yet. Create one from the map toolbar.</p>}
               {trips.map((t) => (
-                <div key={t.id} className="rounded-md border px-2 py-1.5">
+                <div key={t.id} className="rounded-sm border px-2 py-1.5">
                   <div className="flex items-center gap-1.5 text-xs">
                     {statusBadge(t.status)}
                     <span className="flex-1 font-medium truncate">
@@ -305,29 +332,30 @@ export default function FleetPage() {
                     <Badge variant="outline" className="text-[10px]">{t.status}</Badge>
                     <Link
                       href={`/fleet/tracking/${t.id}`}
-                      className="text-primary hover:underline flex items-center gap-0.5"
+                      aria-label={`Open live tracking for trip ${t.id}`}
+                      className="flex items-center gap-0.5 text-primary hover:underline [@media(pointer:coarse)]:min-h-11"
                       title="Live tracking with chat"
                     >
                       <ExternalLink className="h-3 w-3" />
                     </Link>
                   </div>
-                  {t.distanceMeters != null && <div className="mt-0.5 text-[10px] text-muted-foreground">{(t.distanceMeters / 1000).toFixed(1)} km</div>}
+                  {t.distanceMeters != null && <div className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">{(t.distanceMeters / 1000).toFixed(1)} km</div>}
                   {t.status === "pending" && (
                     <div className="mt-1 flex gap-1">
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => handleUpdateTripStatus(t.id, "active")}>
+                      <Button size="sm" variant="outline" className="px-2 text-[11px] [@media(pointer:coarse)]:min-h-11" onClick={() => handleUpdateTripStatus(t.id, "active")}>
                         <Play className="mr-1 h-3 w-3" /> Start
                       </Button>
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => handleUpdateTripStatus(t.id, "cancelled")}>
+                      <Button size="sm" variant="outline" className="px-2 text-[11px] [@media(pointer:coarse)]:min-h-11" onClick={() => handleUpdateTripStatus(t.id, "cancelled")}>
                         <XCircle className="mr-1 h-3 w-3" /> Cancel
                       </Button>
                     </div>
                   )}
                   {t.status === "active" && (
                     <div className="mt-1 flex gap-1">
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => handleUpdateTripStatus(t.id, "completed")}>
+                      <Button size="sm" variant="outline" className="px-2 text-[11px] [@media(pointer:coarse)]:min-h-11" onClick={() => handleUpdateTripStatus(t.id, "completed")}>
                         <CheckCircle className="mr-1 h-3 w-3" /> Complete
                       </Button>
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => handleUpdateTripStatus(t.id, "cancelled")}>
+                      <Button size="sm" variant="outline" className="px-2 text-[11px] [@media(pointer:coarse)]:min-h-11" onClick={() => handleUpdateTripStatus(t.id, "cancelled")}>
                         <XCircle className="mr-1 h-3 w-3" /> Cancel
                       </Button>
                     </div>
@@ -339,12 +367,12 @@ export default function FleetPage() {
 
           {/* ── Geofences tab ── */}
           {tab === "geofences" && (
-            <div className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+            <div className="flex flex-1 flex-col gap-1 overflow-y-auto rounded-sm border p-2">
               {geofences.length === 0 && <p className="mt-8 text-center text-xs text-muted-foreground">No geofences yet. Create one from the map toolbar.</p>}
               {geofences.map((g) => (
-                <div key={g.id} className="rounded-md border px-2 py-1.5 text-xs">
+                <div key={g.id} className="rounded-sm border px-2 py-1.5 text-xs">
                   <div className="font-medium">{g.name}</div>
-                  <div className="text-muted-foreground">{g.lat.toFixed(4)}, {g.lng.toFixed(4)} &mdash; {g.radiusMeters}m radius</div>
+                  <div className="tabular-nums text-muted-foreground">{g.lat.toFixed(4)}, {g.lng.toFixed(4)} &mdash; {g.radiusMeters}m radius</div>
                 </div>
               ))}
             </div>
@@ -352,27 +380,27 @@ export default function FleetPage() {
 
           {/* ── Selected vehicle detail ── */}
           {selectedVehicle && (
-            <div className="rounded-lg border p-2 text-xs">
+            <div className="rounded-sm border p-2 text-xs">
               <div className="font-semibold">{selectedVehicle.name}</div>
               {selectedVehicle.plate && <div className="text-muted-foreground">{selectedVehicle.plate}</div>}
               <div className="mt-1 flex items-center gap-2">
                 {statusBadge(selectedVehicle.status)}
                 <span className="capitalize">{selectedVehicle.status}</span>
               </div>
-              {selectedVehicle.speed != null && <div>Speed: {Math.round(selectedVehicle.speed * 3.6)} km/h</div>}
-              {selectedVehicle.lastSeenAt && <div className="text-muted-foreground">Last seen: {new Date(selectedVehicle.lastSeenAt).toLocaleTimeString()}</div>}
-              <div className="mt-1 text-muted-foreground">
+              {selectedVehicle.speed != null && <div className="tabular-nums">Speed: {Math.round(selectedVehicle.speed * 3.6)} km/h</div>}
+              {selectedVehicle.lastSeenAt && <div className="tabular-nums text-muted-foreground">Last seen: <time dateTime={selectedVehicle.lastSeenAt}>{new Date(selectedVehicle.lastSeenAt).toLocaleTimeString()}</time></div>}
+              <div className="mt-1 tabular-nums text-muted-foreground">
                 {vehicleTrips.length} trip{vehicleTrips.length !== 1 ? "s" : ""}
               </div>
             </div>
           )}
 
           {/* ── Summary bar ── */}
-          <div className="flex gap-1 rounded-lg border p-2 text-xs">
-            <div className="flex-1 text-center"><div className="font-semibold">{vehicles.length}</div><div className="text-muted-foreground">Vehicles</div></div>
-            <div className="flex-1 text-center"><div className="font-semibold">{vehicles.filter((v) => v.status === "online").length}</div><div className="text-muted-foreground">Online</div></div>
-            <div className="flex-1 text-center"><div className="font-semibold">{trips.filter((t) => t.status === "active").length}</div><div className="text-muted-foreground">Active trips</div></div>
-            <div className="flex-1 text-center"><div className="font-semibold">{geofences.length}</div><div className="text-muted-foreground">Geofences</div></div>
+          <div className="flex gap-1 rounded-sm border p-2 text-xs">
+            <div className="flex-1 text-center"><div className="font-semibold tabular-nums">{vehicles.length}</div><div className="text-muted-foreground">Vehicles</div></div>
+            <div className="flex-1 text-center"><div className="font-semibold tabular-nums">{vehicles.filter((v) => v.status === "online").length}</div><div className="text-muted-foreground">Online</div></div>
+            <div className="flex-1 text-center"><div className="font-semibold tabular-nums">{trips.filter((t) => t.status === "active").length}</div><div className="text-muted-foreground">Active trips</div></div>
+            <div className="flex-1 text-center"><div className="font-semibold tabular-nums">{geofences.length}</div><div className="text-muted-foreground">Geofences</div></div>
           </div>
 
           {/* ── Dynamic Pricing ── */}
@@ -382,19 +410,25 @@ export default function FleetPage() {
 
       <FleetModal open={showCreateVehicle} onClose={() => setShowCreateVehicle(false)} className="w-80">
         <h3 className="mb-3 font-semibold">Add Vehicle</h3>
-        <input className="mb-2 w-full rounded border px-2 py-1.5 text-sm" placeholder="Vehicle name *" value={newVehicleName} onChange={(e) => setNewVehicleName(e.target.value)} />
-        <input className="mb-3 w-full rounded border px-2 py-1.5 text-sm" placeholder="License plate (optional)" value={newVehiclePlate} onChange={(e) => setNewVehiclePlate(e.target.value)} />
+        <label htmlFor="fleet-vehicle-name" className="mb-1 block text-xs font-medium text-muted-foreground">Vehicle name *</label>
+        <input id="fleet-vehicle-name" className="mb-2 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" placeholder="Vehicle name *" value={newVehicleName} onChange={(e) => setNewVehicleName(e.target.value)} />
+        <label htmlFor="fleet-vehicle-plate" className="mb-1 block text-xs font-medium text-muted-foreground">License plate (optional)</label>
+        <input id="fleet-vehicle-plate" className="mb-3 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" placeholder="License plate (optional)" value={newVehiclePlate} onChange={(e) => setNewVehiclePlate(e.target.value)} />
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowCreateVehicle(false)}>Cancel</Button>
-          <Button size="sm" onClick={handleCreateVehicle} disabled={creating || !newVehicleName.trim()}>
+          <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowCreateVehicle(false)}>Cancel</Button>
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={handleCreateVehicle} disabled={creating || !newVehicleName.trim()} aria-describedby={!newVehicleName.trim() ? "fleet-vehicle-hint" : undefined}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
           </Button>
         </div>
+        {!newVehicleName.trim() ? (
+          <p id="fleet-vehicle-hint" className="mt-2 text-xs text-muted-foreground">Vehicle name is required.</p>
+        ) : null}
       </FleetModal>
 
       <FleetModal open={showCreateTrip} onClose={() => setShowCreateTrip(false)} className="w-[28rem]">
         <h3 className="mb-3 font-semibold">Create Trip</h3>
-        <select className="mb-2 w-full rounded border px-2 py-1.5 text-sm" value={newTripVehicleId} onChange={(e) => setNewTripVehicleId(e.target.value)}>
+        <label htmlFor="fleet-trip-vehicle" className="mb-1 block text-xs font-medium text-muted-foreground">Vehicle *</label>
+        <select id="fleet-trip-vehicle" className="mb-2 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={newTripVehicleId} onChange={(e) => setNewTripVehicleId(e.target.value)}>
           <option value="">Select vehicle *</option>
           {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
         </select>
@@ -413,6 +447,7 @@ export default function FleetPage() {
             type="button"
             variant="outline"
             size="sm"
+            className="[@media(pointer:coarse)]:min-h-11"
             disabled={locating}
             onClick={() => {
               void (async () => {
@@ -435,9 +470,9 @@ export default function FleetPage() {
             Use my GPS for pickup
           </Button>
         </div>
-        <div className="mb-2 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground">
-          <span>Lat: {newTripPickupLat || "None"}</span>
-          <span>Lng: {newTripPickupLng || "None"}</span>
+        <div className="mb-2 grid grid-cols-2 gap-2 text-[10px] tabular-nums text-muted-foreground">
+          <span>Lat: {newTripPickupLat || "Not set"}</span>
+          <span>Lng: {newTripPickupLng || "Not set"}</span>
         </div>
         <AddressSearchField
           label="Dropoff address"
@@ -449,13 +484,13 @@ export default function FleetPage() {
             setNewTripDropoffLng(String(r.lng));
           }}
         />
-        <div className="mb-3 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground">
-          <span>Lat: {newTripDropoffLat || "None"}</span>
-          <span>Lng: {newTripDropoffLng || "None"}</span>
+        <div className="mb-3 grid grid-cols-2 gap-2 text-[10px] tabular-nums text-muted-foreground">
+          <span>Lat: {newTripDropoffLat || "Not set"}</span>
+          <span>Lng: {newTripDropoffLng || "Not set"}</span>
         </div>
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowCreateTrip(false)}>Cancel</Button>
-          <Button size="sm" onClick={handleCreateTrip} disabled={creating || !newTripVehicleId || !newTripPickupLat || !newTripPickupLng || !newTripDropoffLat || !newTripDropoffLng}>
+          <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowCreateTrip(false)}>Cancel</Button>
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={handleCreateTrip} disabled={creating || !newTripVehicleId || !newTripPickupLat || !newTripPickupLng || !newTripDropoffLat || !newTripDropoffLng}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
           </Button>
         </div>
@@ -463,7 +498,8 @@ export default function FleetPage() {
 
       <FleetModal open={showCreateGeofence} onClose={() => setShowCreateGeofence(false)} className="w-80">
         <h3 className="mb-3 font-semibold">Create Geofence</h3>
-        <input className="mb-2 w-full rounded border px-2 py-1.5 text-sm" placeholder="Geofence name *" value={newGeofenceName} onChange={(e) => setNewGeofenceName(e.target.value)} />
+        <label htmlFor="fleet-geofence-name" className="mb-1 block text-xs font-medium text-muted-foreground">Geofence name *</label>
+        <input id="fleet-geofence-name" className="mb-2 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" placeholder="Geofence name *" value={newGeofenceName} onChange={(e) => setNewGeofenceName(e.target.value)} />
         <AddressSearchField
           label="Center address"
           value={newGeofenceSearch}
@@ -476,13 +512,20 @@ export default function FleetPage() {
           }}
         />
         <div className="mb-2 grid grid-cols-2 gap-2">
-          <input className="rounded border px-2 py-1.5 text-sm" placeholder="Center lat *" value={newGeofenceLat} onChange={(e) => setNewGeofenceLat(e.target.value)} />
-          <input className="rounded border px-2 py-1.5 text-sm" placeholder="Center lng *" value={newGeofenceLng} onChange={(e) => setNewGeofenceLng(e.target.value)} />
+          <div>
+            <label htmlFor="fleet-geofence-lat" className="mb-1 block text-xs font-medium text-muted-foreground">Center lat *</label>
+            <input id="fleet-geofence-lat" className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" placeholder="Center lat *" value={newGeofenceLat} onChange={(e) => setNewGeofenceLat(e.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="fleet-geofence-lng" className="mb-1 block text-xs font-medium text-muted-foreground">Center lng *</label>
+            <input id="fleet-geofence-lng" className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" placeholder="Center lng *" value={newGeofenceLng} onChange={(e) => setNewGeofenceLng(e.target.value)} />
+          </div>
         </div>
-        <input className="mb-3 w-full rounded border px-2 py-1.5 text-sm" placeholder="Radius in meters (default: 100)" value={newGeofenceRadius} onChange={(e) => setNewGeofenceRadius(e.target.value)} />
+        <label htmlFor="fleet-geofence-radius" className="mb-1 block text-xs font-medium text-muted-foreground">Radius in meters (default: 100)</label>
+        <input id="fleet-geofence-radius" className="mb-3 w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" placeholder="Radius in meters (default: 100)" value={newGeofenceRadius} onChange={(e) => setNewGeofenceRadius(e.target.value)} />
         <div className="flex justify-end gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowCreateGeofence(false)}>Cancel</Button>
-          <Button size="sm" onClick={handleCreateGeofence} disabled={creating || !newGeofenceName.trim() || !newGeofenceLat || !newGeofenceLng}>
+          <Button variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => setShowCreateGeofence(false)}>Cancel</Button>
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={handleCreateGeofence} disabled={creating || !newGeofenceName.trim() || !newGeofenceLat || !newGeofenceLng}>
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create"}
           </Button>
         </div>
@@ -548,22 +591,23 @@ function VoiceDispatch({ client, vehicles, refresh }: { client: FluxyChatClient 
       <button
         onClick={startListening}
         disabled={listening}
+        aria-label="Voice dispatch"
         className={cn(
           "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-xl transition-all",
-          listening ? "bg-red-500 animate-pulse" : "bg-primary hover:scale-105",
+          listening ? "bg-destructive animate-pulse" : "bg-primary hover:scale-105",
         )}
         title="Voice dispatch: say 'assign nearest driver'"
       >
         <Mic className={cn("h-6 w-6 text-white", listening && "animate-pulse")} />
       </button>
       {result && (
-        <div className={cn(
-          "fixed bottom-24 right-6 z-50 max-w-xs rounded-xl px-4 py-3 text-xs shadow-lg",
-          matched ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200" : "bg-background border",
+        <div role="status" className={cn(
+          "fixed bottom-24 right-6 z-50 max-w-xs rounded-sm border border-border bg-card px-4 py-3 text-xs shadow-lg",
+          matched ? "font-medium text-foreground" : "text-foreground",
         )}>
           {transcript && <div className="mb-1 italic text-muted-foreground">&quot;{transcript}&quot;</div>}
           <div>{result}</div>
-          <button onClick={() => setResult(null)} className="mt-1 text-primary hover:underline">Dismiss</button>
+          <button onClick={() => setResult(null)} className="mt-1 min-h-11 text-primary hover:underline">Dismiss</button>
         </div>
       )}
     </>

@@ -7,6 +7,7 @@ import { ConsoleShell } from "@/app/components/console-shell";
 import { useDashboardSession } from "@/app/components/dashboard-session";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { cn } from "@/lib/utils";
+import { SkeletonCard } from "@/app/components/ui";
 
 const WORKER_URL = getPublicWorkerUrl();
 
@@ -20,8 +21,9 @@ export default function BroadcastPage() {
   const params = useParams();
   const router = useRouter();
   const eventId = params.eventId as string;
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
+  const [reloadTick, setReloadTick] = useState(0);
 
   const [event, setEvent] = useState<LiveEvent | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,7 +52,7 @@ export default function BroadcastPage() {
       setLoading(false);
     };
     void load();
-  }, [eventId, token]);
+  }, [eventId, token, reloadTick]);
 
   const toggleLive = async () => {
     if (!token || !eventId) return;
@@ -133,11 +135,22 @@ export default function BroadcastPage() {
     });
   };
 
-  if (loading) {
+  if (!hasHydrated || (loading && token)) {
     return (
       <ConsoleShell>
-        <div className="flex items-center justify-center py-24">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+        <div className="space-y-3 py-6" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </ConsoleShell>
+    );
+  }
+
+  if (hasHydrated && !token) {
+    return (
+      <ConsoleShell>
+        <div className="flex flex-col items-center gap-3 py-24">
+          <p className="text-sm text-muted-foreground">Sign in to manage this broadcast.</p>
         </div>
       </ConsoleShell>
     );
@@ -146,15 +159,24 @@ export default function BroadcastPage() {
   if (error || !event) {
     return (
       <ConsoleShell>
-        <div className="flex flex-col items-center gap-3 py-24">
+        <div className="flex flex-col items-center gap-3 py-24" role="alert">
           <p className="text-sm text-muted-foreground">{error || "Stream not found"}</p>
-          <button
-            type="button"
-            onClick={() => router.push("/stream")}
-            className="text-xs text-brand underline underline-offset-2"
-          >
-            Back to streams
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => { setError(null); setLoading(true); setReloadTick((tick) => tick + 1); }}
+              className="rounded-sm border border-border bg-card px-3 py-1.5 text-xs font-medium [@media(pointer:coarse)]:min-h-11"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/stream")}
+              className="text-xs text-brand underline underline-offset-2"
+            >
+              Back to streams
+            </button>
+          </div>
         </div>
       </ConsoleShell>
     );
@@ -172,7 +194,7 @@ export default function BroadcastPage() {
             <button
               type="button"
               onClick={() => router.push(`/stream/${eventId}`)}
-              className="rounded-md border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted"
+              className="rounded-sm border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11"
             >
               View as viewer
             </button>
@@ -181,10 +203,10 @@ export default function BroadcastPage() {
               onClick={() => void toggleLive()}
               disabled={busy}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors",
+                "inline-flex items-center gap-1.5 rounded-sm px-4 py-1.5 text-xs font-semibold transition-colors [@media(pointer:coarse)]:min-h-11",
                 isLive
-                  ? "bg-red-600 text-white hover:bg-red-700"
-                  : "bg-green-600 text-white hover:bg-green-700",
+                  ? "bg-destructive text-white hover:bg-destructive/90"
+                  : "bg-[var(--fluxy-cta-color)] text-white hover:opacity-90",
                 busy && "cursor-not-allowed opacity-60",
               )}
             >
@@ -195,7 +217,7 @@ export default function BroadcastPage() {
         </div>
 
         {actionError ? (
-          <p className="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-400">
+          <p className="mb-3 rounded-sm border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive" role="alert">
             {actionError}
           </p>
         ) : null}
@@ -203,7 +225,7 @@ export default function BroadcastPage() {
         <div className="grid flex-1 gap-4 lg:grid-cols-3">
           {/* Camera preview */}
           <div className="relative lg:col-span-2">
-            <div className="aspect-video rounded-xl border border-border bg-black flex items-center justify-center overflow-hidden">
+            <div className="aspect-video rounded-sm border border-border bg-black flex items-center justify-center overflow-hidden">
               {cameraOn && cameraStream ? (
                 <video ref={videoRef} autoPlay muted playsInline className="h-full w-full object-cover" />
               ) : (
@@ -219,7 +241,7 @@ export default function BroadcastPage() {
               </p>
             )}
             {isLive && (
-              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-red-600/90 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+              <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-sm bg-destructive/90 px-2.5 py-0.5 text-[10px] font-semibold text-white">
                 <span className="size-1.5 rounded-full bg-white animate-pulse" />
                 LIVE
               </span>
@@ -229,7 +251,7 @@ export default function BroadcastPage() {
           {/* Controls panel */}
           <div className="flex flex-col gap-3">
             {event.rtmpsUrl && event.streamKey && (
-              <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+              <div className="rounded-sm border border-border bg-card p-4">
                 <h3 className="mb-2 text-xs font-semibold text-foreground">RTMPS ingest</h3>
                 <div className="mb-2">
                   <label className="text-[10px] text-muted-foreground">Server URL</label>
@@ -246,25 +268,28 @@ export default function BroadcastPage() {
                     <button
                       type="button"
                       onClick={copyStreamKey}
-                      className="shrink-0 rounded p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                      aria-label="Copy stream key"
+                      className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                       title="Copy stream key"
                     >
-                      {streamKeyCopied ? <Check className="size-3.5 text-green-500" /> : <Copy className="size-3.5" />}
+                      {streamKeyCopied ? <Check className="size-3.5 text-foreground" /> : <Copy className="size-3.5" />}
+                      <span className="sr-only">{streamKeyCopied ? "Copied" : "Copy"}</span>
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
-            <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+            <div className="rounded-sm border border-border bg-card p-4">
               <h3 className="mb-3 text-xs font-semibold text-foreground">Controls</h3>
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => void toggleCamera()}
+                  aria-pressed={cameraOn}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-colors",
-                    cameraOn ? "bg-green-600/20 text-green-700" : "bg-muted text-muted-foreground hover:bg-muted/80",
+                    "inline-flex items-center gap-2 rounded-sm px-3 py-2 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
+                    cameraOn ? "border border-border bg-card font-semibold text-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80",
                   )}
                 >
                   <Camera className="size-4" />
@@ -273,16 +298,18 @@ export default function BroadcastPage() {
                 <button
                   type="button"
                   disabled
-                  className="inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-xs font-medium text-muted-foreground/50"
+                  aria-describedby="broadcast-screen-share-hint"
+                  className="inline-flex items-center gap-2 rounded-sm bg-muted px-3 py-2 text-xs font-medium text-muted-foreground/50 [@media(pointer:coarse)]:min-h-11"
                 >
                   <Monitor className="size-4" />
                   Screen share (coming soon)
                 </button>
+                <span id="broadcast-screen-share-hint" className="sr-only">Screen share is not available yet.</span>
               </div>
             </div>
 
             {!event.rtmpsUrl && (
-              <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+              <div className="rounded-sm border border-border bg-card p-4">
                 <h3 className="mb-2 text-xs font-semibold text-foreground">Stream ingest</h3>
                 <p className="mb-3 text-[11px] text-muted-foreground">
                   Provision a Cloudflare Stream live input to get RTMP ingest URL and stream key.
@@ -291,7 +318,7 @@ export default function BroadcastPage() {
                   type="button"
                   onClick={() => void provisionStream()}
                   disabled={provisioning}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
                 >
                   {provisioning && <Loader2 className="size-3 animate-spin" />}
                   Provision stream
@@ -300,7 +327,7 @@ export default function BroadcastPage() {
             )}
 
             {!event.rtmpsUrl && (
-              <div className="rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
+              <div className="rounded-sm border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
                 <p className="font-medium text-foreground">OBS setup</p>
                 <ol className="mt-2 list-inside list-decimal space-y-1 leading-relaxed">
                   <li>Open OBS Studio</li>
@@ -313,12 +340,12 @@ export default function BroadcastPage() {
               </div>
             )}
 
-            <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+            <div className="rounded-sm border border-border bg-card p-4">
               <h3 className="text-xs font-semibold text-foreground">Stream info</h3>
               <dl className="mt-2 space-y-1 text-[11px]">
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Status</dt>
-                  <dd className={cn("font-medium", isLive ? "text-green-600" : "text-muted-foreground")}>
+                  <dd className={cn("font-medium", isLive ? "font-semibold text-foreground" : "text-muted-foreground")}>
                     {isLive ? "Live" : "Offline"}
                   </dd>
                 </div>

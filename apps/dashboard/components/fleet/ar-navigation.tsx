@@ -114,22 +114,22 @@ export function ARNavigation({ vehicleHeading, destinationLat, destinationLng, v
   }, [active, drawCanvas]);
 
   return (
-    <div className="relative overflow-hidden rounded-lg">
+    <div className="relative overflow-hidden rounded-sm">
       {!active ? (
         <button
           onClick={() => setActive(true)}
-          className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-2 text-xs font-medium text-primary-foreground"
+          className="flex w-full items-center justify-center gap-2 rounded-sm bg-primary py-2 text-xs font-medium text-primary-foreground [@media(pointer:coarse)]:min-h-11"
         >
           <Compass className="h-4 w-4" /> AR Navigation
         </button>
       ) : (
-        <div className="relative h-48 w-full overflow-hidden rounded-lg bg-black">
+        <div className="relative h-48 w-full overflow-hidden rounded-sm bg-black">
           <video ref={videoRef} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
           <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
           <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
             <span className="rounded bg-black/50 px-2 py-0.5 text-[10px] text-white">{destinationLabel || "Destination"}</span>
-            <button onClick={() => setActive(false)} className="rounded-full bg-black/50 p-1">
+            <button onClick={() => setActive(false)} aria-label="Close AR navigation" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full bg-black/50 p-1">
               <Minimize2 className="h-4 w-4 text-white" />
             </button>
           </div>
@@ -147,7 +147,7 @@ export function ARNavigation({ vehicleHeading, destinationLat, destinationLng, v
                   const perm = await (DeviceOrientationEvent as any).requestPermission();
                   if (perm === "granted") setPermission("granted");
                 }}
-                className="rounded-lg bg-primary px-4 py-2 text-xs text-white"
+                className="rounded-sm bg-primary px-4 py-2 text-xs text-white [@media(pointer:coarse)]:min-h-11"
               >
                 Enable AR Navigation
               </button>

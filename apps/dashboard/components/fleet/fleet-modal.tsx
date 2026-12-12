@@ -32,7 +32,7 @@ export function FleetModal({
       role="presentation"
     >
       <div
-        className={`max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-2xl ${className}`}
+        className={`max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-background p-4 shadow-2xl ${className}`}
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -148,7 +148,7 @@ export function AddressSearchField({
           aria-activedescendant={
             activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
           }
-          className="w-full rounded-md border border-border bg-background py-2 pl-8 pr-8 text-sm shadow-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full rounded-sm border border-border bg-background py-2 pl-8 pr-8 text-sm shadow-sm outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
           placeholder={placeholder}
           value={value}
           autoComplete="off"

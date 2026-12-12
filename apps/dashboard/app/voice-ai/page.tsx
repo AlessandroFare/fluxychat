@@ -8,7 +8,7 @@ import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { ConsoleFeedback } from "../components/console-feedback";
 import { RoomPicker } from "../components/room-picker";
-import { Button, Input, Panel, Section } from "../components/ui";
+import { Button, Input, Panel, Section, SkeletonCard } from "../components/ui";
 import { formatReadinessLabel, readinessBadgeClass } from "@/lib/readiness-display";
 import { PLATFORM_READINESS } from "@fluxy-chat/sdk";
 import { Badge } from "~/components/ui/badge";
@@ -34,7 +34,7 @@ import { useClerkUser } from "@/lib/clerk-user";
 import { fluxyUserIdFromClerk } from "@/lib/fluxy-clerk-user";
 
 export default function VoiceAiPage() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [loading, setLoading] = useState(true);
@@ -289,24 +289,26 @@ export default function VoiceAiPage() {
         <code className="rounded bg-muted px-1 py-0.5 text-xs">onnxModelUrl</code> to the SDK voice pipeline.
       </Panel>
 
-      {!token && (
+      {hasHydrated && !token && (
         <Panel className="p-4 text-sm text-muted-foreground">
           Admin JWT required. Copy one from <Link href="/projects" className="text-primary underline">Projects</Link>.
         </Panel>
       )}
 
-      {loading ? (
-        <div className="flex justify-center py-12">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      {!hasHydrated || loading ? (
+        <div className="space-y-3" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+          <SkeletonCard />
         </div>
       ) : (
         <div className="space-y-8">
           {stats && (
             <div className="grid gap-3 sm:grid-cols-4">
-              <Panel className="p-4"><p className="text-xs text-muted-foreground">Samples</p><p className="text-xl font-semibold">{stats.sampleCount}</p></Panel>
-              <Panel className="p-4"><p className="text-xs text-muted-foreground">Avg latency</p><p className="text-xl font-semibold">{stats.avgLatencyMs}ms</p></Panel>
-              <Panel className="p-4"><p className="text-xs text-muted-foreground">P95</p><p className="text-xl font-semibold">{stats.p95LatencyMs}ms</p></Panel>
-              <Panel className="p-4"><p className="text-xs text-muted-foreground">Under 300ms</p><p className="text-xl font-semibold">{stats.under300Ms}</p></Panel>
+              <Panel className="p-4"><p className="text-xs text-muted-foreground">Samples</p><p className="text-xl font-semibold tabular-nums">{stats.sampleCount}</p></Panel>
+              <Panel className="p-4"><p className="text-xs text-muted-foreground">Avg latency</p><p className="text-xl font-semibold tabular-nums">{stats.avgLatencyMs}ms</p></Panel>
+              <Panel className="p-4"><p className="text-xs text-muted-foreground">P95</p><p className="text-xl font-semibold tabular-nums">{stats.p95LatencyMs}ms</p></Panel>
+              <Panel className="p-4"><p className="text-xs text-muted-foreground">Under 300ms</p><p className="text-xl font-semibold tabular-nums">{stats.under300Ms}</p></Panel>
             </div>
           )}
 
@@ -314,10 +316,10 @@ export default function VoiceAiPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               {providers.map((p) => (
                 <Panel key={p.id} className={`p-4 cursor-pointer ${providerId === p.id ? "ring-1 ring-primary" : ""}`} onClick={() => setProviderId(p.id)}>
-                  <p className="text-sm font-semibold">{p.label}</p>
-                  <p className="text-xs text-muted-foreground">{p.model} · target {p.targetLatencyMs}ms</p>
+                  <p className="text-sm font-semibold">{p.label}{providerId === p.id ? <span className="ml-2 text-xs font-medium text-muted-foreground">(selected)</span> : null}</p>
+                  <p className="text-xs tabular-nums text-muted-foreground">{p.model} · target {p.targetLatencyMs}ms</p>
                   <div className="mt-2 flex flex-wrap gap-1">
-                    {p.features.map((f) => <Badge key={f} variant="outline" className="text-[8px]">{f}</Badge>)}
+                    {p.features.map((f) => <Badge key={f} variant="outline" className="text-[11px]">{f}</Badge>)}
                   </div>
                 </Panel>
               ))}
@@ -327,13 +329,14 @@ export default function VoiceAiPage() {
           <Section title="Workers AI speech" description="Runs on the Worker via env.AI.run. Uses your dashboard JWT, so no OpenAI key is required.">
             <Panel className="p-4 space-y-3 max-w-xl">
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" disabled={!token || busy === "speak"} onClick={() => void handleWorkerSpeak()}>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "speak"} onClick={() => void handleWorkerSpeak()}>
                   {busy === "speak" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Play className="h-3 w-3 mr-1" />}
                   Speak test text
                 </Button>
                 <Button
                   size="sm"
                   variant="outline"
+                  className="[@media(pointer:coarse)]:min-h-11"
                   disabled={!token || busy === "transcribe"}
                   onClick={() => void handleWorkerRecord()}
                 >
@@ -349,8 +352,8 @@ export default function VoiceAiPage() {
 
           <Section title="Session">
             <Panel className="p-4 space-y-3 max-w-xl">
-              <RoomPicker token={token} value={roomId} onChange={setRoomId} allowEmpty emptyLabel="No room" />
-              <Button size="sm" disabled={!token || busy === "session"} onClick={() => void handleCreateSession()}>
+              <RoomPicker token={token} value={roomId} onChange={setRoomId} allowEmpty emptyLabel="No room" label="Room" />
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={!token || busy === "session"} onClick={() => void handleCreateSession()}>
                 {busy === "session" ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Mic className="h-3 w-3 mr-1" />}
                 Create voice session
               </Button>
@@ -395,16 +398,19 @@ export default function VoiceAiPage() {
                   </label>
                 ))}
               </fieldset>
-              <Input value={testText} onChange={(e) => setTestText(e.target.value)} aria-label="Test phrase" />
+              <div>
+                <label htmlFor="voice-test-phrase" className="mb-1 block text-xs font-medium text-muted-foreground">Test phrase</label>
+                <Input id="voice-test-phrase" value={testText} onChange={(e) => setTestText(e.target.value)} aria-label="Test phrase" />
+              </div>
               <div className="flex gap-2">
-                <Button size="sm" onClick={() => void handlePipelineTest()} disabled={voice.status === "running"}>
+                <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void handlePipelineTest()} disabled={voice.status === "running"}>
                   <Play className="h-3 w-3 mr-1" /> Run pipeline
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => void voice.stop()}>
+                <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={() => void voice.stop()}>
                   <Square className="h-3 w-3 mr-1" /> Stop
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs tabular-nums text-muted-foreground">
                 Status: {voice.status} · Mode: {voice.pipelineMode} · Transport: {voice.activeTransport} · Latency: {voice.latencyMs}ms
                 {voice.lastEvent?.type === "vad" ? (
                   <> · VAD: {voice.lastEvent.vad?.event}</>
@@ -430,12 +436,16 @@ export default function VoiceAiPage() {
                 />
                 Enable empathy adaptation for this room
               </label>
-              <Input
-                value={empathyMinConfidence}
-                onChange={(e) => setEmpathyMinConfidence(e.target.value)}
-                placeholder="Min confidence (0.5–0.95)"
-                disabled={!token || !roomId.trim()}
-              />
+              <div>
+                <label htmlFor="voice-empathy-confidence" className="mb-1 block text-xs font-medium text-muted-foreground">Minimum confidence (0.5-0.95)</label>
+                <Input
+                  id="voice-empathy-confidence"
+                  value={empathyMinConfidence}
+                  onChange={(e) => setEmpathyMinConfidence(e.target.value)}
+                  placeholder="Min confidence (0.5-0.95)"
+                  disabled={!token || !roomId.trim()}
+                />
+              </div>
               {empathyEnabled && empathyOperatorHint ? (
                 <p className="rounded border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                   {empathyOperatorHint}
@@ -458,6 +468,7 @@ export default function VoiceAiPage() {
               <Button
                 size="sm"
                 variant="outline"
+                className="[@media(pointer:coarse)]:min-h-11"
                 onClick={() =>
                   setOnHoldPhrase("One moment. I'm looking that up.")
                 }

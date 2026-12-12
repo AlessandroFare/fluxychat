@@ -48,10 +48,18 @@ const ALL_TABS: { key: CollabTab; label: string; icon: LucideIcon }[] = [
 export default function CollabRoomPage() {
   const params = useParams();
   const roomId = params.roomId as string;
-  const { adminJwt, memberJwt, clerkUserId } = useDashboardSession();
+  const { adminJwt, memberJwt, clerkUserId, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
   const userId = clerkUserId || "anonymous";
   const [tab, setTab] = useState<CollabTab>("overview");
+
+  if (!hasHydrated) {
+    return (
+      <div className="flex min-h-screen items-center justify-center" aria-busy="true">
+        <p className="text-muted-foreground" role="status">Loading workspace…</p>
+      </div>
+    );
+  }
 
   if (!token) {
     return (
@@ -89,7 +97,7 @@ function CollabLayout({ roomId, tab, setTab }: { roomId: string; tab: CollabTab;
   return (
     <div ref={shellRef} className="flex h-full min-h-0 flex-col overflow-hidden bg-background">
       <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-2">
-        <Link href="/collab" className="text-muted-foreground hover:text-foreground">
+        <Link href="/collab" aria-label="Back to collab rooms" className="inline-flex min-h-11 min-w-11 items-center justify-center text-muted-foreground hover:text-foreground">
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
         </Link>
         <div className="flex-1 min-w-0">
@@ -97,10 +105,10 @@ function CollabLayout({ roomId, tab, setTab }: { roomId: string; tab: CollabTab;
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {tab !== "spatial" && tab !== "spatialBoard" && (
-            <><button onClick={() => undoManager?.undo()} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted" title="Undo"><Undo2 className="h-4 w-4" /></button>
-            <button onClick={() => undoManager?.redo()} className="rounded-md p-1.5 text-muted-foreground hover:bg-muted" title="Redo"><Redo2 className="h-4 w-4" /></button></>
+            <><button onClick={() => undoManager?.undo()} aria-label="Undo" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1.5 text-muted-foreground hover:bg-muted" title="Undo"><Undo2 className="h-4 w-4" /></button>
+            <button onClick={() => undoManager?.redo()} aria-label="Redo" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1.5 text-muted-foreground hover:bg-muted" title="Redo"><Redo2 className="h-4 w-4" /></button></>
           )}
-          <div className={cn("flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium", connected ? "bg-green-50 text-green-700 dark:bg-green-950 dark:text-green-300" : "bg-yellow-50 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300")}>
+          <div className={cn("flex items-center gap-1.5 rounded-sm border px-3 py-1 text-xs font-medium", connected ? "border-border bg-muted text-foreground" : "border-destructive/40 text-destructive")} aria-label={connected ? "Status: Live" : "Status: Offline"}>
             {connected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
             {connected ? "Live" : "Offline"}
           </div>
@@ -113,10 +121,12 @@ function CollabLayout({ roomId, tab, setTab }: { roomId: string; tab: CollabTab;
           return (
           <button
             key={t.key}
+            type="button"
+            aria-pressed={tab === t.key}
             onClick={() => setTab(t.key)}
             className={cn(
-              "flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors shrink-0",
-              tab === t.key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+              "flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium whitespace-nowrap transition-colors shrink-0 [@media(pointer:coarse)]:min-h-11",
+              tab === t.key ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >
             <TabIcon className="h-3.5 w-3.5" />

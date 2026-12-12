@@ -177,11 +177,11 @@ export default function FluxyStreamDemoPage() {
         actions={
           <div className="flex items-center gap-2">
             <WorkerBackendBadge connected={Boolean(workerStream)} label="FluxyStream" />
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
-              <span className="size-1.5 rounded-full bg-red-600 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 rounded-sm bg-destructive/10 px-2.5 py-0.5 text-[11px] font-semibold text-destructive">
+              <span className="size-1.5 animate-pulse rounded-full bg-destructive" aria-hidden />
               LIVE
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium">
+            <span className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2.5 py-0.5 text-xs font-medium tabular-nums">
               <Eye className="size-3" /> {viewerCount}
             </span>
           </div>
@@ -207,7 +207,7 @@ export default function FluxyStreamDemoPage() {
         <StatChip label="Messages" value={stats.totalMessages} icon={<MessageSquare className="size-3" />} />
         <StatChip label="Gifts" value={stats.totalGifts} icon={<Gift className="size-3" />} />
         <StatChip label="Revenue" value={`$${(stats.totalRevenue / 100).toFixed(2)}`} icon={<TrendingUp className="size-3" />} />
-        <StatChip label="Sentiment" value={`${(stats.sentimentScore * 100).toFixed(0)}%`} icon={stats.sentimentScore > 0.1 ? <TrendingUp className="size-3 text-green-500" /> : stats.sentimentScore < -0.1 ? <TrendingDown className="size-3 text-red-500" /> : <Minus className="size-3 text-muted-foreground" />} />
+        <StatChip label="Sentiment" value={`${(stats.sentimentScore * 100).toFixed(0)}%`} icon={stats.sentimentScore > 0.1 ? <TrendingUp className="size-3 text-[var(--accent-text)]" /> : stats.sentimentScore < -0.1 ? <TrendingDown className="size-3 text-destructive" /> : <Minus className="size-3 text-muted-foreground" />} />
       </div>
 
       {workerStream ? (
@@ -217,18 +217,18 @@ export default function FluxyStreamDemoPage() {
               type="button"
               onClick={() => void createWorkerEvent()}
               disabled={workerBusy}
-              className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
             >
               {workerBusy ? <Loader2 className="mr-1 inline size-3.5 animate-spin" /> : <Plus className="mr-1 inline size-3.5" />}
               Create live event on Worker
             </button>
-            <span className="text-xs text-muted-foreground">{workerEvents.length} persisted event(s)</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{workerEvents.length} persisted event(s)</span>
           </div>
-          {workerError ? <p className="mt-2 text-xs text-red-600">{workerError}</p> : null}
+          {workerError ? <p className="mt-2 text-xs text-destructive" role="alert">{workerError}</p> : null}
           {workerEvents.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {workerEvents.map((ev) => (
-                <span key={ev.id} className="rounded-lg border border-primary/20 bg-primary/5 px-2 py-1 text-[10px]">
+                <span key={ev.id} className="rounded-sm border border-primary/20 bg-primary/5 px-2 py-1 text-[10px] tabular-nums">
                   {ev.title} · {ev.status}
                 </span>
               ))}
@@ -243,11 +243,12 @@ export default function FluxyStreamDemoPage() {
           <button
             key={tab.id}
             type="button"
+            aria-pressed={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11",
               activeTab === tab.id
-                ? "bg-foreground text-background"
+                ? "bg-foreground font-semibold text-background"
                 : "text-muted-foreground hover:bg-muted",
             )}
           >
@@ -283,7 +284,7 @@ export default function FluxyStreamDemoPage() {
 
 function StatChip({ label, value, icon }: { label: string; value: string | number; icon: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-card shadow-[var(--shadow-2)] px-2.5 py-1.5">
+    <div className="flex items-center gap-2 rounded-sm border border-border bg-card px-2.5 py-1.5">
       <span className="text-muted-foreground">{icon}</span>
       <div>
         <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
@@ -310,20 +311,20 @@ function ViewersPanel({ stream }: { stream: FluxyStreamApi }) {
   };
 
   const handColor = (v: StreamViewer) => {
-    if (v.isBanned) return "text-red-500";
-    if (v.handRaised) return "text-yellow-500";
+    if (v.isBanned) return "text-destructive";
+    if (v.handRaised) return "text-amber-700 dark:text-amber-300";
     return "text-muted-foreground";
   };
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground tabular-nums">
           Active viewers ({viewers.length})
         </h3>
         <div className="space-y-1.5">
           {viewers.map((v) => (
-            <div key={v.userId} className="flex items-center gap-3 rounded-lg bg-card shadow-[var(--shadow-2)] p-2.5">
+            <div key={v.userId} className="flex items-center gap-3 rounded-sm border border-border bg-card p-2.5">
               <div className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                 {v.username.slice(0, 2).toUpperCase()}
               </div>
@@ -331,39 +332,42 @@ function ViewersPanel({ stream }: { stream: FluxyStreamApi }) {
                 <div className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">{v.username}</span>
                   <span className={cn(
-                    "rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-                    v.role === "host" && "bg-red-500/15 text-red-600",
-                    v.role === "moderator" && "bg-blue-500/15 text-blue-600",
-                    v.role === "vip" && "bg-purple-500/15 text-purple-600",
-                    v.role === "subscriber" && "bg-green-500/15 text-green-600",
+                    "rounded-sm px-1.5 py-0.5 text-[9px] font-semibold uppercase",
+                    v.role === "host" && "bg-destructive/10 text-destructive",
+                    v.role === "moderator" && "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+                    v.role === "vip" && "border border-border bg-card text-foreground",
+                    v.role === "subscriber" && "bg-muted text-[var(--accent-text)]",
                     v.role === "viewer" && "bg-muted text-muted-foreground",
                   )}>{v.role}</span>
                 </div>
-                <div className="text-[10px] text-muted-foreground">
-                  {v.messageCount} messages · joined {new Date(v.joinedAt).toLocaleTimeString()}
+                <div className="text-[10px] tabular-nums text-muted-foreground">
+                  {v.messageCount} messages · joined <time dateTime={new Date(v.joinedAt).toISOString()}>{new Date(v.joinedAt).toLocaleTimeString()}</time>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => { stream.raiseHand(v.userId); refresh(); }}
-                className={cn("rounded p-1.5 hover:bg-muted", handColor(v))}
+                className={cn("inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1.5 hover:bg-muted", handColor(v))}
                 title={v.handRaised ? "Lower hand" : "Raise hand"}
+                aria-label={v.handRaised ? `Lower hand for ${v.username}` : `Raise hand for ${v.username}`}
+                aria-pressed={v.handRaised}
               >
                 <Hand className="size-4" />
               </button>
               <button
                 type="button"
                 onClick={() => { stream.muteViewer(v.userId, !v.isMuted); refresh(); }}
-                className={cn("rounded p-1.5 hover:bg-muted", v.isMuted ? "text-red-500" : "text-muted-foreground")}
+                className={cn("inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1.5 hover:bg-muted", v.isMuted ? "text-destructive" : "text-muted-foreground")}
                 title={v.isMuted ? "Unmute" : "Mute"}
                 aria-label={v.isMuted ? `Unmute ${v.username}` : `Mute ${v.username}`}
+                aria-pressed={v.isMuted}
               >
                 {v.isMuted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}
               </button>
               <button
                 type="button"
                 onClick={() => { stream.banViewer(v.userId); refresh(); }}
-                className="rounded p-1.5 text-muted-foreground hover:bg-red-500/10 hover:text-red-500"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                 title="Ban"
                 aria-label={`Ban ${v.username}`}
               >
@@ -378,20 +382,22 @@ function ViewersPanel({ stream }: { stream: FluxyStreamApi }) {
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Add test viewer
         </h3>
+        <label htmlFor="studio-new-viewer" className="mb-1 block text-xs font-medium text-muted-foreground">Username</label>
         <div className="flex gap-2">
           <input
+            id="studio-new-viewer"
             type="text"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleJoin()}
             placeholder="Username"
-            className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
           />
           <button
             type="button"
             onClick={handleJoin}
             aria-label="Add viewer"
-            className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             <Plus className="size-4" />
           </button>
@@ -401,11 +407,11 @@ function ViewersPanel({ stream }: { stream: FluxyStreamApi }) {
           Roles
         </h3>
         <div className="space-y-1 text-xs text-muted-foreground">
-          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-red-500" /> Host: full control</p>
-          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-blue-500" /> Moderator: manage chat and viewers</p>
-          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-purple-500" /> VIP: special badge</p>
-          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-green-500" /> Subscriber: paid supporter</p>
-          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-muted-foreground/40" /> Viewer: default</p>
+          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-destructive" aria-hidden /> Host: full control</p>
+          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-amber-500" aria-hidden /> Moderator: manage chat and viewers</p>
+          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-foreground/60" aria-hidden /> VIP: special badge</p>
+          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-[var(--accent-text)]" aria-hidden /> Subscriber: paid supporter</p>
+          <p className="flex items-center gap-2"><span className="size-2 rounded-full bg-muted-foreground/40" aria-hidden /> Viewer: default</p>
         </div>
 
         <h3 className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -416,8 +422,8 @@ function ViewersPanel({ stream }: { stream: FluxyStreamApi }) {
             <p className="text-xs text-muted-foreground">No hands raised</p>
           ) : (
             viewers.filter((v) => v.handRaised).map((v, i) => (
-              <div key={v.userId} className="flex items-center gap-2 rounded-lg bg-yellow-500/10 px-2.5 py-1.5 text-xs">
-                <span className="font-semibold text-yellow-600">#{i + 1}</span>
+              <div key={v.userId} className="flex items-center gap-2 rounded-sm bg-amber-100 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                <span className="font-semibold tabular-nums">#{i + 1}</span>
                 <span>{v.username}</span>
               </div>
             ))
@@ -479,35 +485,38 @@ function ChatPanel({ stream }: { stream: FluxyStreamApi }) {
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Stream chat (AI-moderated)
         </h3>
-        <div className="h-64 space-y-1.5 overflow-auto rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
+        <div className="h-64 space-y-1.5 overflow-auto rounded-sm border border-border bg-card p-3">
           {messages.map((msg, i) => (
-            <div key={i} className={cn("rounded px-2 py-1 text-sm", msg.ok ? "" : "bg-red-500/10 text-red-600 line-through")}>
+            <div key={i} className={cn("rounded-sm px-2 py-1 text-sm", msg.ok ? "" : "bg-destructive/10 text-destructive line-through")}>
               <span className="font-semibold">{msg.username}:</span>{" "}
               <span>{msg.content}</span>
               {!msg.ok && <span className="ml-2 text-[10px] italic">({msg.reason})</span>}
             </div>
           ))}
         </div>
-        <div className="mt-2 flex gap-2">
+        <label htmlFor="studio-chat-message" className="mb-1 mt-2 block text-xs font-medium text-muted-foreground">Message</label>
+        <div className="flex gap-2">
           <input
+            id="studio-chat-message"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSend()}
             placeholder="Send a message..."
-            className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
           />
           <button
             type="button"
             onClick={handleSend}
-            className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
+            aria-label="Send message"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             <Send className="size-4" />
           </button>
           <button
             type="button"
             onClick={handleAutoMod}
-            className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted"
+            className="rounded-sm border border-border px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-muted [@media(pointer:coarse)]:min-h-11"
           >
             Test moderation
           </button>
@@ -599,16 +608,16 @@ function AnglesPanel({
     <div className="grid gap-4 lg:grid-cols-3">
       <div className="lg:col-span-2">
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          Active camera: {active?.label || "None"}
+          Active camera: {active?.label || "Not recorded"}
         </h3>
-        <div className="relative aspect-video rounded-xl border border-border bg-black">
+        <div className="relative aspect-video rounded-sm border border-border bg-black">
           <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
             <Video className="size-12 opacity-30" />
             <span className="text-sm">{active?.label || "No camera selected"}</span>
-            <code className="text-[10px] opacity-50">{active?.streamUrl || "None"}</code>
+            <code className="text-[10px] break-all opacity-50">{active?.streamUrl || "Not recorded"}</code>
           </div>
           {active && (
-            <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded bg-red-600/90 px-2 py-0.5 text-[10px] font-semibold text-white">
+            <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-sm bg-destructive/90 px-2 py-0.5 text-[10px] font-semibold text-white">
               <span className="size-1.5 rounded-full bg-white animate-pulse" />
               {active.label}
             </span>
@@ -625,20 +634,21 @@ function AnglesPanel({
             <button
               key={angle.id}
               type="button"
+              aria-pressed={active?.id === angle.id}
               onClick={() => { stream.setActiveAngle(angle.id); refresh(); }}
               className={cn(
-                "flex w-full items-center gap-2 rounded-lg border p-2.5 text-left transition-colors",
+                "flex w-full items-center gap-2 rounded-sm border p-2.5 text-left transition-colors [@media(pointer:coarse)]:min-h-11",
                 active?.id === angle.id
-                  ? "border-foreground bg-foreground/5"
+                  ? "border-foreground bg-foreground/5 font-semibold"
                   : "border-border bg-card hover:bg-muted",
               )}
             >
               <Camera className="size-4 text-muted-foreground" />
               <div className="flex-1">
-                <div className="text-sm font-medium">{angle.label}</div>
+                <div className="text-sm font-medium">{angle.label}{active?.id === angle.id ? <span className="sr-only"> (active)</span> : null}</div>
                 {angle.isDefault && <span className="text-[10px] text-muted-foreground">Default</span>}
               </div>
-              {active?.id === angle.id && <span className="size-2 rounded-full bg-green-500" />}
+              {active?.id === angle.id && <span className="size-2 rounded-full bg-[var(--accent-text)]" aria-hidden />}
             </button>
           ))}
         </div>
@@ -659,7 +669,7 @@ function AnglesPanel({
               type="button"
               onClick={() => void runVisualModeration()}
               disabled={modBusy}
-              className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-1.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
             >
               {modBusy ? <Loader2 className="mr-1 inline size-3 animate-spin" /> : null}
               Scan frame now
@@ -668,17 +678,18 @@ function AnglesPanel({
               type="button"
               onClick={() => setAutoScan((v) => !v)}
               disabled={!liveEventId || !authToken}
+              aria-pressed={autoScan}
               className={cn(
-                "rounded-lg border px-3 py-1.5 text-xs font-medium",
-                autoScan ? "border-emerald-500 bg-emerald-500/10 text-emerald-700" : "border-border hover:bg-muted",
+                "rounded-sm border px-3 py-1.5 text-xs font-medium [@media(pointer:coarse)]:min-h-11",
+                autoScan ? "border-border bg-muted font-semibold text-foreground" : "border-border hover:bg-muted",
               )}
             >
               {autoScan ? "Auto-scan ON (15s)" : "Auto-scan OFF"}
             </button>
           </div>
-          {modError ? <p className="mt-2 text-xs text-red-600">{modError}</p> : null}
+          {modError ? <p className="mt-2 text-xs text-destructive" role="alert">{modError}</p> : null}
           {modResult?.ok ? (
-            <p className={cn("mt-2 text-xs", modResult.flagged ? "text-amber-700" : "text-emerald-700")}>
+            <p className={cn("mt-2 text-xs", modResult.flagged ? "text-amber-800 dark:text-amber-300" : "text-[var(--accent-text)]")}>
               Last scan: {modResult.flagged ? "flagged for review" : "no policy violations detected"}
               {modResult.queued ? " · queued for ai_moderation_queue" : ""}
             </p>
@@ -735,16 +746,16 @@ function HighlightsPanel({ stream }: { stream: FluxyStreamApi }) {
                   <div>
                     <h4 className="text-sm font-medium">{hl.title}</h4>
                     <p className="text-[11px] text-muted-foreground">{hl.reason}</p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">
                       {hl.startSeconds}s to {hl.endSeconds}s · {hl.status}
                     </p>
                   </div>
                   <span className={cn(
-                    "rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-                    hl.status === "ready" && "bg-green-500/15 text-green-600",
-                    hl.status === "suggested" && "bg-amber-500/15 text-amber-600",
-                    hl.status === "rendering" && "bg-blue-500/15 text-blue-600",
-                    hl.status === "failed" && "bg-red-500/15 text-red-600",
+                    "rounded-sm px-1.5 py-0.5 text-[9px] font-semibold uppercase",
+                    hl.status === "ready" && "bg-muted text-[var(--accent-text)]",
+                    hl.status === "suggested" && "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+                    hl.status === "rendering" && "border border-border bg-card text-foreground",
+                    hl.status === "failed" && "bg-destructive/10 text-destructive",
                   )}>{hl.status}</span>
                 </div>
                 {hl.clipUrl && (
@@ -760,19 +771,21 @@ function HighlightsPanel({ stream }: { stream: FluxyStreamApi }) {
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Create highlight
         </h3>
+        <label htmlFor="studio-highlight-title" className="mb-1 block text-xs font-medium text-muted-foreground">Highlight title</label>
         <div className="flex gap-2">
           <input
+            id="studio-highlight-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleAdd()}
             placeholder="Highlight title"
-            className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
           />
           <button
             type="button"
             onClick={handleAdd}
-            className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
+            className="rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 [@media(pointer:coarse)]:min-h-11"
           >
             Add
           </button>
@@ -784,7 +797,7 @@ function HighlightsPanel({ stream }: { stream: FluxyStreamApi }) {
         <button
           type="button"
           onClick={handleAuto}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-card shadow-[var(--shadow-2)] px-3 py-2 text-xs font-medium hover:bg-muted"
+          className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
         >
           <Sparkles className="size-3.5" />
           Auto-generate from sentiment + gifts
@@ -813,13 +826,13 @@ function SentimentPanel({ stream }: { stream: FluxyStreamApi }) {
   return (
     <div>
       <div className="mb-4 flex gap-2">
-        <button type="button" onClick={() => handleRecord("positive")} className="inline-flex items-center gap-1 rounded-lg bg-green-500/15 px-3 py-1.5 text-xs font-medium text-green-600 hover:bg-green-500/25">
+        <button type="button" onClick={() => handleRecord("positive")} className="inline-flex items-center gap-1 rounded-sm border border-border bg-muted px-3 py-1.5 text-xs font-medium text-[var(--accent-text)] hover:bg-muted/80 [@media(pointer:coarse)]:min-h-11">
           <TrendingUp className="size-3.5" /> Positive
         </button>
-        <button type="button" onClick={() => handleRecord("neutral")} className="inline-flex items-center gap-1 rounded-lg bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted/80">
+        <button type="button" onClick={() => handleRecord("neutral")} className="inline-flex items-center gap-1 rounded-sm bg-muted px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted/80 [@media(pointer:coarse)]:min-h-11">
           <Minus className="size-3.5" /> Neutral
         </button>
-        <button type="button" onClick={() => handleRecord("negative")} className="inline-flex items-center gap-1 rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-500/25">
+        <button type="button" onClick={() => handleRecord("negative")} className="inline-flex items-center gap-1 rounded-sm bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive hover:bg-destructive/20 [@media(pointer:coarse)]:min-h-11">
           <TrendingDown className="size-3.5" /> Negative
         </button>
       </div>
@@ -827,7 +840,7 @@ function SentimentPanel({ stream }: { stream: FluxyStreamApi }) {
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         Real-time sentiment chart
       </h3>
-      <div className="flex h-48 items-end gap-1 rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
+      <div className="flex h-48 items-end gap-1 rounded-sm border border-border bg-card p-3">
         {data.length === 0 ? (
           <p className="m-auto text-sm text-muted-foreground">No data yet</p>
         ) : (
@@ -848,17 +861,17 @@ function SentimentPanel({ stream }: { stream: FluxyStreamApi }) {
       </div>
 
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg bg-card shadow-[var(--shadow-2)] p-2">
+        <div className="rounded-sm border border-border bg-card p-2">
           <div className="text-[10px] uppercase text-muted-foreground">Positive</div>
-          <div className="text-lg font-bold text-green-600">{data.reduce((s, d) => s + d.positive, 0)}</div>
+          <div className="text-lg font-bold tabular-nums text-[var(--accent-text)]">{data.reduce((s, d) => s + d.positive, 0)}</div>
         </div>
-        <div className="rounded-lg bg-card shadow-[var(--shadow-2)] p-2">
+        <div className="rounded-sm border border-border bg-card p-2">
           <div className="text-[10px] uppercase text-muted-foreground">Neutral</div>
-          <div className="text-lg font-bold text-muted-foreground">{data.reduce((s, d) => s + d.neutral, 0)}</div>
+          <div className="text-lg font-bold tabular-nums text-muted-foreground">{data.reduce((s, d) => s + d.neutral, 0)}</div>
         </div>
-        <div className="rounded-lg bg-card shadow-[var(--shadow-2)] p-2">
+        <div className="rounded-sm border border-border bg-card p-2">
           <div className="text-[10px] uppercase text-muted-foreground">Negative</div>
-          <div className="text-lg font-bold text-red-600">{data.reduce((s, d) => s + d.negative, 0)}</div>
+          <div className="text-lg font-bold tabular-nums text-destructive">{data.reduce((s, d) => s + d.negative, 0)}</div>
         </div>
       </div>
     </div>
@@ -1103,7 +1116,7 @@ function CommercePanel({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {workerNote ? (
-        <p className="col-span-full rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700">{workerNote}</p>
+        <p className="col-span-full rounded-sm bg-amber-100 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300" role="status">{workerNote}</p>
       ) : null}
       {workerStream && liveEventId ? (
         <p className="col-span-full text-[11px] text-muted-foreground">
@@ -1130,12 +1143,12 @@ function CommercePanel({
               <div className="flex-1">
                 <div className="text-sm font-medium">{p.name}</div>
                 {p.description && <div className="text-[11px] text-muted-foreground">{p.description}</div>}
-                <div className="text-sm font-bold">${(p.priceAmount / 100).toFixed(2)}</div>
+                <div className="text-sm font-bold tabular-nums">${(p.priceAmount / 100).toFixed(2)}</div>
                 {p.checkoutProvider === "stripe" ? (
-                  <div className="text-[10px] font-medium text-violet-600">Stripe Checkout</div>
+                  <div className="text-[10px] font-medium text-foreground">Stripe Checkout</div>
                 ) : null}
                 {(p.inventoryQty != null || (p.moq != null && p.moq > 1)) && (
-                  <div className="text-[10px] text-muted-foreground">
+                  <div className="text-[10px] tabular-nums text-muted-foreground">
                     {p.inventoryQty != null ? `${p.inventoryQty} left` : "Unlimited stock"}
                     {p.moq != null && p.moq > 1 ? ` · MOQ ${p.moq}` : ""}
                     {p.unitsSold ? ` · ${p.unitsSold} sold` : ""}
@@ -1146,9 +1159,10 @@ function CommercePanel({
                 type="button"
                 disabled={workerBusy}
                 onClick={() => { void handleShowProduct(p.id); }}
+                aria-pressed={p.active}
                 className={cn(
-                  "rounded-lg px-2.5 py-1 text-xs font-medium",
-                  p.active ? "bg-green-500/15 text-green-600" : "bg-muted text-muted-foreground hover:bg-muted/80",
+                  "rounded-sm px-2.5 py-1 text-xs font-medium [@media(pointer:coarse)]:min-h-11",
+                  p.active ? "bg-muted font-semibold text-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80",
                 )}
               >
                 {p.active ? "Showing" : "Show now"}
@@ -1162,7 +1176,7 @@ function CommercePanel({
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           Live &quot;Buy Now&quot; overlay
         </h3>
-        <div className="relative aspect-video rounded-xl border border-border bg-black">
+        <div className="relative aspect-video rounded-sm border border-border bg-black">
           {active ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-4">
               <div className="flex size-16 items-center justify-center rounded bg-muted">
@@ -1174,17 +1188,17 @@ function CommercePanel({
               </div>
               <h4 className="text-sm font-semibold text-white">{active.name}</h4>
               {active.description && <p className="text-center text-[11px] text-white/60">{active.description}</p>}
-              <div className="text-lg font-bold text-white">${(active.priceAmount / 100).toFixed(2)}</div>
+              <div className="text-lg font-bold tabular-nums text-white">${(active.priceAmount / 100).toFixed(2)}</div>
               <button
                 type="button"
                 disabled={workerBusy}
                 onClick={() => { void handleCheckout(active); }}
-                className="rounded-lg bg-green-600 px-6 py-2 text-xs font-semibold text-white hover:bg-green-700 disabled:opacity-50"
+                className="rounded-sm bg-[var(--accent-text)] px-6 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
               >
                 Buy now →
               </button>
-              <p className="text-[10px] text-white/40">
-                Shown at {active.shownAt ? new Date(active.shownAt).toLocaleTimeString() : "None"}
+              <p className="text-[10px] tabular-nums text-white/40">
+                Shown at {active.shownAt ? new Date(active.shownAt).toLocaleTimeString() : "Not recorded"}
               </p>
             </div>
           ) : (
@@ -1240,12 +1254,12 @@ function PollsPanel({ stream }: { stream: FluxyStreamApi }) {
           {polls.map((poll) => {
             const totalVotes = poll.options.reduce((s, o) => s + o.votes, 0);
             return (
-              <div key={poll.id} className="rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
+              <div key={poll.id} className="rounded-sm border border-border bg-card p-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-medium">{poll.question}</h4>
                   <span className={cn(
-                    "rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase",
-                    poll.status === "open" ? "bg-green-500/15 text-green-600" : "bg-muted text-muted-foreground",
+                    "rounded-sm px-1.5 py-0.5 text-[9px] font-semibold uppercase",
+                    poll.status === "open" ? "bg-muted text-[var(--accent-text)]" : "bg-muted text-muted-foreground",
                   )}>{poll.status}</span>
                 </div>
                 <div className="mt-2 space-y-1.5">
@@ -1264,7 +1278,8 @@ function PollsPanel({ stream }: { stream: FluxyStreamApi }) {
                           <button
                             type="button"
                             onClick={() => handleVote(poll.id, opt.id)}
-                            className="mt-0.5 text-[10px] text-brand underline underline-offset-2"
+                            aria-label={`Vote for ${opt.label}`}
+                            className="mt-0.5 inline-flex min-h-11 items-center text-[10px] text-brand underline underline-offset-2"
                           >
                             Vote
                           </button>
@@ -1277,7 +1292,7 @@ function PollsPanel({ stream }: { stream: FluxyStreamApi }) {
                   <button
                     type="button"
                     onClick={() => handleClose(poll.id)}
-                    className="mt-2 text-[10px] text-muted-foreground underline underline-offset-2"
+                    className="mt-2 inline-flex min-h-11 items-center text-[10px] text-muted-foreground underline underline-offset-2"
                   >
                     Close poll
                   </button>
@@ -1294,33 +1309,39 @@ function PollsPanel({ stream }: { stream: FluxyStreamApi }) {
         </h3>
         <div className="space-y-3">
           <div>
-            <label className="mb-1 block text-xs font-medium">Question</label>
+            <label htmlFor="studio-poll-question" className="mb-1 block text-xs font-medium">Question</label>
             <input
+              id="studio-poll-question"
               type="text"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="What should we ask?"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium">Options (comma-separated)</label>
+            <label htmlFor="studio-poll-options" className="mb-1 block text-xs font-medium">Options (comma-separated)</label>
             <input
+              id="studio-poll-options"
               type="text"
               value={options}
               onChange={(e) => setOptions(e.target.value)}
               placeholder="Option 1, Option 2, Option 3"
-              className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+              className="w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
             />
           </div>
           <button
             type="button"
             onClick={handleCreate}
             disabled={!question.trim() || !options.trim()}
-            className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+            aria-describedby={!question.trim() || !options.trim() ? "studio-poll-hint" : undefined}
+            className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
           >
             Create poll
           </button>
+          {!question.trim() || !options.trim() ? (
+            <p id="studio-poll-hint" className="text-xs text-muted-foreground">Add a question and at least one option.</p>
+          ) : null}
         </div>
       </div>
     </div>
@@ -1364,37 +1385,40 @@ function CoHostPanel({ stream }: { stream: FluxyStreamApi }) {
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           AI Co-Host chat
         </h3>
-        <div className="h-64 space-y-2 overflow-auto rounded-lg bg-card shadow-[var(--shadow-2)] p-3">
+        <div className="h-64 space-y-2 overflow-auto rounded-sm border border-border bg-card p-3">
           {chat.length === 0 ? (
             <p className="m-auto text-sm text-muted-foreground">Ask the AI co-host a question!</p>
           ) : (
             chat.map((msg) => (
               <div key={msg.id} className={cn(
-                "rounded-lg px-3 py-2 text-sm",
-                msg.role === "cohost" && "bg-blue-500/10",
-                msg.role === "user" && "bg-muted",
-                msg.role === "system" && "bg-amber-500/10 text-xs italic",
+                "rounded-sm px-3 py-2 text-sm",
+                msg.role === "cohost" && "bg-muted",
+                msg.role === "user" && "bg-muted/60",
+                msg.role === "system" && "bg-amber-100 text-xs italic dark:bg-amber-950",
               )}>
-                {msg.role === "cohost" && <span className="mr-1 text-xs font-semibold text-blue-600">🤖 Co-Host:</span>}
-                {msg.role === "system" && <span className="mr-1 text-xs font-semibold text-amber-600">⚙️ System:</span>}
+                {msg.role === "cohost" && <span className="mr-1 text-xs font-semibold text-foreground">Co-Host:</span>}
+                {msg.role === "system" && <span className="mr-1 text-xs font-semibold text-amber-800 dark:text-amber-300">System:</span>}
                 <span className="whitespace-pre-wrap">{msg.content}</span>
               </div>
             ))
           )}
         </div>
-        <div className="mt-2 flex gap-2">
+        <label htmlFor="studio-cohost-question" className="mb-1 mt-2 block text-xs font-medium text-muted-foreground">Ask the AI co-host</label>
+        <div className="flex gap-2">
           <input
+            id="studio-cohost-question"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleAsk()}
             placeholder="Ask the AI co-host..."
-            className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm"
+            className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
           />
           <button
             type="button"
             onClick={handleAsk}
-            className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
+            aria-label="Ask the AI co-host"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90"
           >
             <Send className="size-4" />
           </button>
@@ -1414,7 +1438,7 @@ function CoHostPanel({ stream }: { stream: FluxyStreamApi }) {
         <button
           type="button"
           onClick={handleModerate}
-          className="mt-3 w-full rounded-lg bg-card shadow-[var(--shadow-2)] px-3 py-2 text-xs font-medium hover:bg-muted"
+          className="mt-3 w-full rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium hover:bg-muted [@media(pointer:coarse)]:min-h-11"
         >
           Test moderation scan
         </button>
@@ -1441,18 +1465,19 @@ function LeaderboardPanel({ stream }: { stream: FluxyStreamApi }) {
         ) : (
           board.map((entry, i) => (
             <div key={entry.userId} className={cn(
-              "flex items-center gap-3 rounded-lg border p-3",
-              i === 0 ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-card",
+              "flex items-center gap-3 rounded-sm border p-3",
+              i === 0 ? "border-foreground/40 bg-muted font-medium" : "border-border bg-card",
             )}>
-              <span className="w-6 text-center text-lg">
-                {i < 3 ? medals[i] : <span className="text-sm text-muted-foreground">#{i + 1}</span>}
+              <span className="w-6 text-center text-lg tabular-nums">
+                {i < 3 ? <span aria-hidden>{medals[i]}</span> : <span className="text-sm text-muted-foreground">#{i + 1}</span>}
+                <span className="sr-only">Rank {i + 1}</span>
               </span>
               <div className="flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold">
                 {entry.username?.slice(0, 2).toUpperCase() || entry.userId.slice(0, 2).toUpperCase()}
               </div>
               <div className="flex-1">
                 <div className="text-sm font-medium">{entry.username || entry.userId}</div>
-                <div className="text-[10px] text-muted-foreground">
+                <div className="text-[10px] tabular-nums text-muted-foreground">
                   {entry.badges} badges · rank #{entry.rank}
                 </div>
               </div>

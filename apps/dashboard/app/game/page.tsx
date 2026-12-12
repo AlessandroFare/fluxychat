@@ -11,6 +11,8 @@ import { ConsoleProjectRoomBar } from "@/app/components/console-project-room-bar
 import { WorkerBackendBadge } from "@/app/components/worker-backend-badge";
 import { cn } from "@/lib/utils";
 import { useWorkerChatClient } from "@/lib/use-worker-chat-client";
+import { useDashboardSession } from "@/app/components/dashboard-session";
+import { SkeletonCard } from "@/app/components/ui";
 import {
   createWorkerFluxyGameClient,
   type MatchResult,
@@ -18,6 +20,7 @@ import {
 } from "@fluxy-chat/sdk";
 
 export default function FluxyGamePage() {
+  const { hasHydrated } = useDashboardSession();
   const chatClient = useWorkerChatClient("game-demo");
   const workerGame = useMemo(
     () => (chatClient ? createWorkerFluxyGameClient(chatClient) : null),
@@ -141,6 +144,21 @@ export default function FluxyGamePage() {
     { id: "party", label: "Party System", icon: <PartyPopper className="size-3.5" /> },
   ];
 
+  if (!hasHydrated) {
+    return (
+      <ConsoleShell>
+        <ConsolePageHeader
+          title="FluxyGame"
+          description="Matchmaking, authoritative ticks, D1 leaderboards and checkpoints. Not a netcode engine."
+        />
+        <div className="space-y-3 p-4" aria-busy="true">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      </ConsoleShell>
+    );
+  }
+
   return (
     <ConsoleShell>
       <ConsolePageHeader
@@ -156,8 +174,8 @@ export default function FluxyGamePage() {
 
       <div className="flex flex-wrap gap-1 border-b border-border px-4 py-2">
         {tabs.map((tab) => (
-          <button key={tab.id} type="button" onClick={() => setActiveTab(tab.id)}
-            className={cn("inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors", activeTab === tab.id ? "bg-foreground text-background" : "text-muted-foreground hover:bg-muted")}>
+          <button key={tab.id} type="button" aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id)}
+            className={cn("inline-flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors [@media(pointer:coarse)]:min-h-11", activeTab === tab.id ? "bg-foreground font-semibold text-background" : "text-muted-foreground hover:bg-muted")}>
             {tab.icon} {tab.label}
           </button>
         ))}
@@ -168,12 +186,12 @@ export default function FluxyGamePage() {
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Match control</h3>
-              <div className="space-y-3 rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+              <div className="space-y-3 rounded-sm border border-border bg-card p-4">
                 {workerError ? (
-                  <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-600">{workerError}</p>
+                  <p className="rounded-sm bg-destructive/10 px-3 py-2 text-xs text-destructive">{workerError}</p>
                 ) : null}
                 {workerGame && lobbies.length > 0 ? (
-                  <div className="rounded-lg border border-border p-2 text-xs">
+                  <div className="rounded-sm border border-border p-2 text-xs">
                     <div className="mb-1 text-[10px] uppercase text-muted-foreground">Waiting lobbies (Colyseus joinById / Nakama ListMatches)</div>
                     {lobbies.map((lobby) => (
                       <button
@@ -194,7 +212,7 @@ export default function FluxyGamePage() {
                             }
                           })();
                         }}
-                        className="mt-1 w-full rounded bg-muted px-2 py-1 text-left hover:bg-muted/80 disabled:opacity-50"
+                        className="mt-1 w-full rounded-sm bg-muted px-2 py-1 text-left tabular-nums hover:bg-muted/80 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11"
                       >
                         {lobby.id} · {lobby.players.length} players · {lobby.gameMode}
                       </button>
@@ -202,7 +220,7 @@ export default function FluxyGamePage() {
                   </div>
                 ) : null}
                 {!activeMatchId && !matchResult && (
-                  <button type="button" onClick={() => void handleQuickMatch()} disabled={workerBusy} className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+                  <button type="button" onClick={() => void handleQuickMatch()} disabled={workerBusy} className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90 disabled:opacity-50">
                     {workerBusy ? <Loader2 className="mr-1 inline size-3.5 animate-spin" /> : <Play className="mr-1 inline size-3.5" />}
                     Quick match (4 players){workerConnected ? " · Worker" : ""}
                   </button>
@@ -210,22 +228,22 @@ export default function FluxyGamePage() {
                 {activeMatchId && (
                   <>
                     <div className="flex items-center gap-2 text-sm">
-                      <span className="size-2 rounded-full bg-green-500 animate-pulse" />
+                      <span className="size-2 animate-pulse rounded-full bg-[var(--accent-text)]" aria-hidden />
                       <span className="font-medium">Match active: {activeMatchId}</span>
                       {workerMatchId ? <span className="text-[10px] uppercase text-muted-foreground">D1 persisted</span> : null}
                     </div>
-                    <button type="button" onClick={() => void handleSimulate()} disabled={workerBusy} className="w-full rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-50">
+                    <button type="button" onClick={() => void handleSimulate()} disabled={workerBusy} className="w-full rounded-sm border border-border px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium hover:bg-muted disabled:opacity-50">
                       Simulate 20 ticks
                     </button>
-                    <button type="button" onClick={() => void handleEndMatch()} disabled={workerBusy} className="w-full rounded-lg bg-red-600 px-3 py-2 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-50">
+                    <button type="button" onClick={() => void handleEndMatch()} disabled={workerBusy} className="w-full rounded-sm bg-destructive px-3 py-2 text-xs font-medium text-white hover:bg-destructive/90 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">
                       <Square className="mr-1 inline size-3.5" /> End match
                     </button>
                   </>
                 )}
                 {matchResult && (
                   <div className="space-y-2">
-                    <div className="flex items-center gap-2 rounded-lg bg-green-500/10 p-2 text-sm">
-                      <Trophy className="size-4 text-green-500" />
+                    <div className="flex items-center gap-2 rounded-sm bg-muted p-2 text-sm">
+                      <Trophy className="size-4 text-[var(--accent-text)]" />
                       <span className="font-semibold">Winner: {matchResult.winner || "Draw"}</span>
                     </div>
                     {Object.entries(matchResult.scores).map(([pid, score]) => (
@@ -234,7 +252,7 @@ export default function FluxyGamePage() {
                         <span className="font-bold tabular-nums">{score} pts</span>
                       </div>
                     ))}
-                    <button type="button" onClick={() => { setMatchResult(null); handleQuickMatch(); }} className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90">
+                    <button type="button" onClick={() => { setMatchResult(null); handleQuickMatch(); }} className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90">
                       New match
                     </button>
                   </div>
@@ -244,7 +262,7 @@ export default function FluxyGamePage() {
 
             <div>
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Game design info</h3>
-              <div className="space-y-2 rounded-xl bg-card shadow-[var(--shadow-2)] p-4 text-xs text-muted-foreground">
+              <div className="space-y-2 rounded-sm border border-border bg-card p-4 text-xs text-muted-foreground">
                 <p><span className="font-medium text-foreground">Authoritative tick</span>: `submitInput` writes D1 and fans out `game.tick` on the lobby room. Not 60fps netcode.</p>
                 <p><span className="font-medium text-foreground">Reconnect</span>: `getMatch` returns the D1 snapshot. No Colyseus seat token.</p>
                 <p><span className="font-medium text-foreground">Anti-cheat</span>: the Worker applies input; the browser does not own the score.</p>
@@ -267,9 +285,13 @@ export default function FluxyGamePage() {
 function LeaderboardTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null }) {
   const [board, setBoard] = useState<Array<{ playerId: string; username: string; skillRating: number; rank: number }>>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!workerGame) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loader sets loading state synchronously; data itself arrives from async callbacks
+    setLoading(true);
     void workerGame.listLeaderboard(10, "p1").then((rows) => {
       setBoard(rows.map((row) => ({
         playerId: row.playerId,
@@ -280,8 +302,8 @@ function LeaderboardTab({ workerGame }: { workerGame: WorkerFluxyGameClient | nu
       setError(null);
     }).catch((err) => {
       setError(err instanceof Error ? err.message : "Leaderboard failed");
-    });
-  }, [workerGame]);
+    }).finally(() => setLoading(false));
+  }, [workerGame, reloadTick]);
 
   if (!workerGame) {
     return <p className="text-sm text-muted-foreground">Sign in to load the D1 leaderboard. Local seed scores are not production data.</p>;
@@ -290,13 +312,22 @@ function LeaderboardTab({ workerGame }: { workerGame: WorkerFluxyGameClient | nu
   return (
     <div>
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Leaderboard · D1</h3>
-      {error ? <p className="mb-2 text-xs text-red-600">{error}</p> : null}
+      {error ? <p className="mb-2 text-xs text-destructive" role="alert">{error}</p> : null}
       <div className="space-y-1.5">
-        {board.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No rows yet. Run a Worker match so upsertPlayer writes ratings.</p>
+        {loading && board.length === 0 ? (
+          <p className="text-sm text-muted-foreground" role="status" aria-busy="true">Loading leaderboard…</p>
+        ) : board.length === 0 ? (
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">No rows yet. Run a Worker match so upsertPlayer writes ratings.</p>
+            {error ? (
+              <button type="button" onClick={() => setReloadTick((tick) => tick + 1)} className="rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium [@media(pointer:coarse)]:min-h-11">
+                Retry
+              </button>
+            ) : null}
+          </div>
         ) : board.map((entry, i) => (
-          <div key={entry.playerId} className={cn("flex items-center gap-3 rounded-lg border p-3", i === 0 ? "border-amber-500/30 bg-amber-500/5" : "border-border bg-card")}>
-            <span className="w-6 text-center text-sm text-muted-foreground">#{entry.rank || i + 1}</span>
+          <div key={entry.playerId} className={cn("flex items-center gap-3 rounded-sm border p-3", i === 0 ? "border-foreground/40 bg-muted font-medium" : "border-border bg-card")}>
+            <span className="w-6 text-center text-sm tabular-nums text-muted-foreground">#{entry.rank || i + 1}</span>
             <div className="flex-1"><span className="text-sm font-medium">{entry.username}</span></div>
             <div className="text-right"><div className="text-sm font-bold tabular-nums">{entry.skillRating}</div><div className="text-[9px] uppercase text-muted-foreground">rating</div></div>
           </div>
@@ -379,18 +410,27 @@ function NPCTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null }) {
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           AI NPCs ({npcs.length}) · Worker D1
         </h3>
-        {error ? <p className="mb-2 text-xs text-red-600">{error}</p> : null}
+        {error ? (
+          <div className="mb-2 flex items-center gap-2">
+            <p className="text-xs text-destructive" role="alert">{error}</p>
+            {npcs.length === 0 ? (
+              <button type="button" onClick={() => void refresh().catch(() => undefined)} className="rounded-sm border border-border bg-card px-3 py-2 text-xs font-medium [@media(pointer:coarse)]:min-h-11">
+                Retry
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         {npcs.length === 0 ? (
-          <button type="button" onClick={() => void handleSeed()} disabled={busy} className="rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-50">
+          <button type="button" onClick={() => void handleSeed()} disabled={busy} className="rounded-sm border border-border px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium hover:bg-muted disabled:opacity-50">
             Upsert Merlin / Dragon / Shopkeeper
           </button>
         ) : (
           <div className="space-y-2">
             {npcs.map((npc, i) => (
-              <button key={npc.id} type="button" onClick={() => setSelected(i)}
-                className={cn("flex w-full items-center gap-3 rounded-lg border p-3 text-left", selected === i ? "border-foreground bg-foreground/5" : "border-border bg-card hover:bg-muted")}>
+              <button key={npc.id} type="button" aria-pressed={selected === i} onClick={() => setSelected(i)}
+                className={cn("flex w-full items-center gap-3 rounded-sm border p-3 text-left [@media(pointer:coarse)]:min-h-11", selected === i ? "border-foreground bg-foreground/5 font-semibold" : "border-border bg-card hover:bg-muted")}>
                 <Bot className="size-4 text-muted-foreground" />
-                <div className="flex-1"><div className="text-sm font-medium">{npc.name}</div><div className="text-[10px] text-muted-foreground">{npc.personality} · difficulty {(npc.difficulty * 100).toFixed(0)}% · rate-limited</div></div>
+                <div className="flex-1"><div className="text-sm font-medium">{npc.name}</div><div className="text-[10px] tabular-nums text-muted-foreground">{npc.personality} · difficulty {(npc.difficulty * 100).toFixed(0)}% · rate-limited</div></div>
               </button>
             ))}
           </div>
@@ -398,20 +438,21 @@ function NPCTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null }) {
       </div>
       <div>
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Talk to {npcs[selected]?.name || "someone"}</h3>
-        <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+        <div className="rounded-sm border border-border bg-card p-4">
           {rateLimitSec ? (
-            <div className="mb-3 rounded-lg bg-amber-500/10 p-2 text-sm text-amber-700">
+            <div className="mb-3 rounded-sm bg-amber-100 p-2 text-sm tabular-nums text-amber-800 dark:bg-amber-950 dark:text-amber-300" role="status">
               Rate limited. Retry in {rateLimitSec}s
             </div>
           ) : null}
           {response && !rateLimitSec ? (
-            <div className="mb-3 rounded-lg bg-blue-500/10 p-2 text-sm">
-              <span className="font-semibold text-blue-600">{npcs[selected]?.name}:</span> {response}
+            <div className="mb-3 rounded-sm bg-muted p-2 text-sm">
+              <span className="font-semibold text-foreground">{npcs[selected]?.name}:</span> {response}
             </div>
           ) : null}
+          <label htmlFor="game-npc-message" className="mb-1 block text-xs font-medium text-muted-foreground">Message to NPC</label>
           <div className="flex gap-2">
-            <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void handleTalk()} placeholder="Say something..." className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm" disabled={busy || npcs.length === 0} />
-            <button type="button" onClick={() => void handleTalk()} disabled={busy || npcs.length === 0} className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+            <input id="game-npc-message" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void handleTalk()} placeholder="Say something..." className="min-w-0 flex-1 rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" disabled={busy || npcs.length === 0} />
+            <button type="button" onClick={() => void handleTalk()} disabled={busy || npcs.length === 0} className="rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90 disabled:opacity-50">
               {busy ? <Loader2 className="size-4 animate-spin" /> : "Talk"}
             </button>
           </div>
@@ -529,44 +570,49 @@ function QuestsTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null })
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+      <div className="rounded-sm border border-border bg-card p-4">
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cloud checkpoint</h3>
         {crdtMerged ? (
-          <p className="mb-2 text-[10px] text-violet-600">Yjs CRDT merged from room {gameRoomId}</p>
+          <p className="mb-2 text-[10px] font-medium text-foreground">Yjs CRDT merged from room {gameRoomId}</p>
         ) : null}
-        <pre className="mb-3 max-h-40 overflow-auto rounded-lg bg-muted p-2 text-[11px]">
+        <pre className="mb-3 max-h-40 overflow-auto rounded-sm bg-muted p-2 text-[11px]">
           {checkpoint ? JSON.stringify(checkpoint, null, 2) : "{}"}
         </pre>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => void handleSaveCheckpoint()} disabled={busy}
-            className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+            className="rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90 disabled:opacity-50">
             Save random state
           </button>
-          <input
-            value={federateTargetRoomId}
-            onChange={(e) => setFederateTargetRoomId(e.target.value)}
-            placeholder="Target room ID"
-            className="min-w-[8rem] flex-1 rounded-lg border border-border bg-background px-2 py-2 text-xs"
-          />
+          <div className="min-w-[8rem] flex-1">
+            <label htmlFor="game-federate-room" className="mb-1 block text-xs font-medium text-muted-foreground">Target room ID</label>
+            <input
+              id="game-federate-room"
+              value={federateTargetRoomId}
+              onChange={(e) => setFederateTargetRoomId(e.target.value)}
+              placeholder="Target room ID"
+              className="w-full rounded-sm border border-border bg-background px-2 py-2 text-xs [@media(pointer:coarse)]:min-h-11"
+            />
+          </div>
           <button type="button" onClick={() => void handleFederateCheckpoint()} disabled={busy || !federateTargetRoomId.trim()}
-            className="rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-50">
+            className="rounded-sm border border-border bg-background px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium hover:bg-muted disabled:opacity-50">
             Federate to room
           </button>
         </div>
-        {conflict ? <p className="mt-2 text-xs text-amber-600">Version conflict detected (optimistic concurrency).</p> : null}
+        {conflict ? <p className="mt-2 text-xs text-amber-800 dark:text-amber-300" role="alert">Version conflict detected (optimistic concurrency).</p> : null}
       </div>
-      <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+      <div className="rounded-sm border border-border bg-card p-4">
         <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Quest moderation</h3>
-        <input value={title} onChange={(e) => setTitle(e.target.value)} className="mb-2 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+        <label htmlFor="game-quest-title" className="mb-1 block text-xs font-medium text-muted-foreground">Quest title</label>
+        <input id="game-quest-title" value={title} onChange={(e) => setTitle(e.target.value)} className="mb-2 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11" />
         <button type="button" onClick={() => void handleCreateQuest()} disabled={busy}
-          className="rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+          className="rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90 disabled:opacity-50">
           Create quest
         </button>
         <ul className="mt-3 space-y-1 text-sm">
           {quests.map((q) => (
             <li key={q.id} className="flex justify-between gap-2 rounded bg-muted/50 px-2 py-1">
               <span>{q.title}</span>
-              <span className={cn("text-[10px] uppercase", q.moderationStatus === "approved" ? "text-green-600" : q.moderationStatus === "pending" ? "text-amber-600" : "text-red-600")}>
+              <span className={cn("text-[10px] font-semibold uppercase", q.moderationStatus === "approved" ? "text-[var(--accent-text)]" : q.moderationStatus === "pending" ? "text-amber-800 dark:text-amber-300" : "text-destructive")}>
                 {q.moderationStatus}
               </span>
             </li>
@@ -673,13 +719,13 @@ function TournamentTab({ workerGame }: { workerGame: WorkerFluxyGameClient | nul
       </h3>
       {workerGame && !workerTourney ? (
         <button type="button" onClick={() => void handleWorkerCreate()} disabled={busy}
-          className="mb-3 rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50">
+          className="mb-3 rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90 disabled:opacity-50">
           Create & start on Worker
         </button>
       ) : null}
       {workerGame && workerTourney ? (
         <button type="button" onClick={() => void handleJoin()} disabled={busy}
-          className="mb-3 ml-2 rounded-lg border border-border px-3 py-2 text-xs font-medium hover:bg-muted disabled:opacity-50">
+          className="mb-3 ml-2 rounded-sm border border-border px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium hover:bg-muted disabled:opacity-50">
           Join as p5
         </button>
       ) : null}
@@ -687,23 +733,23 @@ function TournamentTab({ workerGame }: { workerGame: WorkerFluxyGameClient | nul
       {!display ? (
         <p className="text-sm text-muted-foreground">Create a tournament on the Worker to persist the bracket in D1.</p>
       ) : (
-      <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+      <div className="rounded-sm border border-border bg-card p-4">
         <div className="flex items-center justify-between">
           <div><h4 className="text-sm font-semibold">{display.name}</h4><p className="text-xs text-muted-foreground">Prize: {display.prize}</p></div>
-          <span className={cn("rounded px-2 py-0.5 text-[10px] font-semibold uppercase", display.status === "registration" ? "bg-blue-500/15 text-blue-600" : display.status === "active" ? "bg-green-500/15 text-green-600" : "bg-muted text-muted-foreground")}>{display.status}</span>
+          <span className={cn("rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase", display.status === "registration" ? "border border-border bg-card text-foreground" : display.status === "active" ? "bg-muted font-bold text-foreground" : "bg-muted text-muted-foreground")}>{display.status}</span>
         </div>
-        <div className="mt-3 text-xs text-muted-foreground">{display.currentPlayers} / {display.maxPlayers} players registered</div>
+        <div className="mt-3 text-xs tabular-nums text-muted-foreground">{display.currentPlayers} / {display.maxPlayers} players registered</div>
         {display.rounds.length > 0 ? (
           <div className="mt-3 space-y-2">
             {display.rounds.map((round) => (
-              <div key={round.round} className="rounded-lg border border-border p-2">
+              <div key={round.round} className="rounded-sm border border-border p-2">
                 <div className="text-[10px] font-semibold uppercase text-muted-foreground">Round {round.round}</div>
                 {round.matches.map((m) => (
-                  <div key={m.id} className="flex items-center gap-2 py-1 text-xs">
-                    <span className={cn("flex-1", m.winner === m.player1 && "font-bold text-green-600")}>{m.player1}</span>
+                  <div key={m.id} className="flex items-center gap-2 py-1 text-xs tabular-nums">
+                    <span className={cn("flex-1", m.winner === m.player1 && "font-bold text-[var(--accent-text)]")}>{m.player1}{m.winner === m.player1 ? <span className="sr-only"> (winner)</span> : null}</span>
                     <span className="text-muted-foreground">vs</span>
-                    <span className={cn("flex-1 text-right", m.winner === m.player2 && "font-bold text-green-600")}>{m.player2}</span>
-                    {m.winner && <Trophy className="size-3 text-amber-500" />}
+                    <span className={cn("flex-1 text-right", m.winner === m.player2 && "font-bold text-[var(--accent-text)]")}>{m.player2}{m.winner === m.player2 ? <span className="sr-only"> (winner)</span> : null}</span>
+                    {m.winner && <Trophy className="size-3 text-[var(--brand-text)]" aria-hidden />}
                   </div>
                 ))}
               </div>
@@ -714,7 +760,7 @@ function TournamentTab({ workerGame }: { workerGame: WorkerFluxyGameClient | nul
         )}
         {workerGame && workerTourney?.rounds[0]?.matches.some((m) => !m.winner) ? (
           <button type="button" onClick={() => void handleReportFirstMatch()} disabled={busy}
-            className="mt-3 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50">
+            className="mt-3 rounded-sm border border-border px-3 py-1.5 text-xs hover:bg-muted disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">
             Report first match winner
           </button>
         ) : null}
@@ -770,17 +816,17 @@ function PartyTab({ workerGame }: { workerGame: WorkerFluxyGameClient | null }) 
   return (
     <div className="max-w-md">
       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Party · D1</h3>
-      {error ? <p className="mb-2 text-xs text-red-600">{error}</p> : null}
+      {error ? <p className="mb-2 text-xs text-destructive" role="alert">{error}</p> : null}
       {!party ? (
-        <button type="button" onClick={() => void handleCreate()} disabled={busy} className="w-full rounded-lg bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"><Plus className="mr-1 inline size-3.5" /> Create party</button>
+        <button type="button" onClick={() => void handleCreate()} disabled={busy} className="w-full rounded-sm bg-[var(--fluxy-cta-color)] px-3 py-2 text-xs [@media(pointer:coarse)]:min-h-11 font-medium text-white hover:opacity-90 disabled:opacity-50"><Plus className="mr-1 inline size-3.5" /> {error ? "Retry create party" : "Create party"}</button>
       ) : (
-        <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+        <div className="rounded-sm border border-border bg-card p-4">
           <div className="text-sm font-medium">Party: {party.id}</div>
           <div className="mt-2 text-xs text-muted-foreground">Leader: {party.leaderId}</div>
           <div className="mt-2"><div className="text-[10px] uppercase text-muted-foreground">Members</div>{party.members.map((m) => (<div key={m} className="text-sm">{m}</div>))}</div>
           <div className="mt-3 flex flex-wrap gap-1">
             {["p2", "p3", "p4"].filter((p) => !party.members.includes(p)).map((p) => (
-              <button key={p} type="button" onClick={() => void handleInvite(p)} disabled={busy} className="rounded bg-muted px-2 py-1 text-[10px] hover:bg-muted/80 disabled:opacity-50">Join {p}</button>
+              <button key={p} type="button" onClick={() => void handleInvite(p)} disabled={busy} className="rounded-sm bg-muted px-2 py-1 text-[11px] hover:bg-muted/80 disabled:opacity-50 [@media(pointer:coarse)]:min-h-11">Join {p}</button>
             ))}
           </div>
         </div>

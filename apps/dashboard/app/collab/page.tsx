@@ -7,6 +7,7 @@ import { ConsoleShell } from "../components/console-shell";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { FluxyChatClient } from "@fluxy-chat/sdk";
 import { useDashboardSession } from "../components/dashboard-session";
+import { SkeletonCard } from "../components/ui";
 import { getPublicWorkerUrl } from "@/lib/worker-url-client";
 import { cn } from "@/lib/utils";
 
@@ -17,10 +18,11 @@ interface Room {
 }
 
 export default function CollabPage() {
-  const { adminJwt, memberJwt } = useDashboardSession();
+  const { adminJwt, memberJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim() || memberJwt.trim();
   const [rooms, setRooms] = useState<Room[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const client = React.useMemo(() => {
     if (!token) return null;
@@ -32,6 +34,7 @@ export default function CollabPage() {
       setLoading(false);
       return;
     }
+    setLoadError(null);
     try {
       const rooms = await client.listRooms();
       setRooms(
@@ -44,6 +47,7 @@ export default function CollabPage() {
       );
     } catch {
       setRooms([]);
+      setLoadError("Failed to load rooms. Check your connection and try again.");
     }
     setLoading(false);
   }, [client]);
@@ -64,10 +68,10 @@ export default function CollabPage() {
             <Link
               key={room.id}
               href={`/collab/${room.id}`}
-              className="group rounded-xl border bg-white p-4 shadow-sm transition-all hover:shadow-md dark:bg-gray-900"
+              className="group rounded-sm border border-border bg-card p-4 transition-colors hover:bg-muted/40"
             >
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
+                <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-muted text-foreground">
                   <Pen className="h-5 w-5" />
                 </div>
                 <div className="flex-1 min-w-0">
@@ -75,7 +79,7 @@ export default function CollabPage() {
                   <p className="text-xs text-muted-foreground">
                     <MessageSquare className="mr-0.5 inline h-3 w-3" />
                     {room.type || "group"}
-                    <span className="ml-2">{new Date(room.createdAt).toLocaleDateString()}</span>
+                    <time dateTime={room.createdAt} className="ml-2 tabular-nums">{new Date(room.createdAt).toLocaleDateString()}</time>
                   </p>
                 </div>
                 <ExternalLink className="h-4 w-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
@@ -84,20 +88,41 @@ export default function CollabPage() {
           ))}
         </div>
 
-        {!token ? (
+        {!hasHydrated || loading ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : null}
+
+        {loadError && token && rooms.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-3 text-center" role="alert">
+            <p className="max-w-sm text-sm text-destructive">{loadError}</p>
+            <button
+              type="button"
+              onClick={() => void loadRooms()}
+              className="rounded-sm bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 [@media(pointer:coarse)]:min-h-11"
+            >
+              Retry
+            </button>
+          </div>
+        ) : null}
+
+        {hasHydrated && !token ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <Pen className="h-12 w-12 text-muted-foreground" />
             <h2 className="text-lg font-semibold">Sign in to list workspaces</h2>
             <p className="max-w-sm text-sm text-muted-foreground">
               FluxyCollab attaches a whiteboard, notes, kanban, and comments to each room. Sign in with your project JWT, then pick a room below.
             </p>
-            <Link href="/enter" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <Link href="/enter" className="inline-flex items-center rounded-sm bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 [@media(pointer:coarse)]:min-h-11">
               Connect session
             </Link>
           </div>
         ) : null}
 
-        {!loading && token && rooms.length === 0 && (
+        {hasHydrated && !loading && token && rooms.length === 0 && !loadError && (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             <Pen className="h-12 w-12 text-muted-foreground" />
             <h2 className="text-lg font-semibold">No rooms in this project yet</h2>
@@ -105,7 +130,7 @@ export default function CollabPage() {
               Create or join a room first. Each room gets its own collab workspace (whiteboard, notes, kanban, comments) at{" "}
               <code className="text-xs">/collab/[roomId]</code>.
             </p>
-            <Link href="/rooms" className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+            <Link href="/rooms" className="inline-flex items-center rounded-sm bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 [@media(pointer:coarse)]:min-h-11">
               Browse rooms
             </Link>
           </div>

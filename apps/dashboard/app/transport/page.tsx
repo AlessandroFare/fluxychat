@@ -88,50 +88,58 @@ export default function WebTransportPage() {
       <div className="flex flex-1 flex-col gap-4 p-4 pt-2">
         {/* Status banner */}
         <div className={cn(
-          "flex items-center gap-3 rounded-xl border p-4",
+          "flex items-center gap-3 rounded-sm border p-4",
           negotiation?.supported
-            ? "border-green-500/30 bg-green-500/5"
-            : "border-amber-500/30 bg-amber-500/5",
-        )}>
+            ? "border-[var(--accent-text)]/40 bg-muted"
+            : negotiation
+              ? "border-amber-500/30 bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-300"
+              : "border-border bg-muted",
+        )} aria-busy={negotiation === null || undefined}>
           {negotiation?.supported ? (
-            <CheckCircle2 className="size-5 text-green-500" />
+            <CheckCircle2 className="size-5 text-[var(--accent-text)]" />
+          ) : negotiation ? (
+            <AlertTriangle className="size-5 text-amber-700 dark:text-amber-300" />
           ) : (
-            <AlertTriangle className="size-5 text-amber-500" />
+            <Activity className="size-5 text-muted-foreground" />
           )}
           <div>
-            <p className="text-sm font-medium">
-              {negotiation?.supported
-                ? "WebTransport is available in this browser"
-                : "WebTransport NOT available. Using WebSocket fallback"}
+            <p className="text-sm font-medium" role="status">
+              {negotiation === null
+                ? "Checking transport support in this browser…"
+                : negotiation.supported
+                  ? "WebTransport is available in this browser"
+                  : "WebTransport NOT available. Using WebSocket fallback"}
             </p>
             <p className="text-xs text-muted-foreground">
               {negotiation?.supported
                 ? `Capabilities: ${negotiation.capabilities.join(", ")}. Fallback: ${negotiation.fallback}`
-                : `Fallback transport: ${negotiation?.fallback || "websocket"}. Cloudflare Workers does not support WebTransport yet (issue #6451).`}
+                : negotiation
+                  ? `Fallback transport: ${negotiation.fallback || "websocket"}. Cloudflare Workers does not support WebTransport yet (issue #6451).`
+                  : "Running local feature detection."}
             </p>
           </div>
         </div>
 
         {/* Current transport */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+          <div className="rounded-sm border border-border bg-card p-4">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Active Transport</div>
             <div className="mt-1 flex items-center gap-2">
-              <span className="text-sm font-bold capitalize">{current}</span>
-              <span className="size-2 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-sm font-bold capitalize">{current || "Checking"}</span>
+              <span className="size-2 rounded-full bg-[var(--accent-text)] animate-pulse" aria-hidden />
             </div>
           </div>
-          <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+          <div className="rounded-sm border border-border bg-card p-4">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Available</div>
-            <div className="mt-1 text-sm font-bold">{available.length} transports</div>
+            <div className="mt-1 text-sm font-bold tabular-nums">{available.length} transports</div>
           </div>
-          <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+          <div className="rounded-sm border border-border bg-card p-4">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Failures</div>
             <div className="mt-1 text-sm font-bold tabular-nums">{health?.consecutiveFailures ?? 0}</div>
           </div>
-          <div className="rounded-xl bg-card shadow-[var(--shadow-2)] p-4">
+          <div className="rounded-sm border border-border bg-card p-4">
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Threshold</div>
-            <div className="mt-1 text-sm font-bold">3 failures</div>
+            <div className="mt-1 text-sm font-bold tabular-nums">3 failures</div>
           </div>
         </div>
 
@@ -144,14 +152,14 @@ export default function WebTransportPage() {
             {available.map((t, i) => (
               <React.Fragment key={t}>
                 <div className={cn(
-                  "flex items-center gap-2 rounded-lg border px-3 py-2",
-                  t === current ? "border-foreground bg-foreground/5" : "border-border bg-card",
+                  "flex items-center gap-2 rounded-sm border px-3 py-2",
+                  t === current ? "border-foreground bg-foreground/5 font-semibold" : "border-border bg-card",
                 )}>
                   <span className={cn(
                     "size-2 rounded-full",
-                    t === current ? "bg-green-500" : i < available.indexOf(current) ? "bg-red-500/50" : "bg-muted-foreground/30",
-                  )} />
-                  <span className="text-sm font-medium capitalize">{t}</span>
+                    t === current ? "bg-[var(--accent-text)]" : i < available.indexOf(current) ? "bg-destructive/60" : "bg-muted-foreground/30",
+                  )} aria-hidden />
+                  <span className="text-sm font-medium capitalize">{t}{t === current ? <span className="sr-only"> (current)</span> : null}</span>
                 </div>
                 {i < available.length - 1 && <ArrowRight className="size-3 text-muted-foreground" />}
               </React.Fragment>
@@ -163,17 +171,17 @@ export default function WebTransportPage() {
         <div className="grid gap-3 lg:grid-cols-2">
           {transportDetails.map((t) => (
             <div key={t.name} className={cn(
-              "rounded-xl border p-4",
+              "rounded-sm border p-4",
               t.status === "available" && "border-border bg-card",
-              t.status === "unavailable" && "border-amber-500/20 bg-amber-500/5",
+              t.status === "unavailable" && "border-amber-500/30 bg-amber-100/60 dark:bg-amber-950/40",
               t.status === "fallback" && "border-border bg-muted/30",
             )}>
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <span className={cn(
-                    "flex size-8 items-center justify-center rounded-lg",
-                    t.status === "available" ? "bg-green-500/10 text-green-600" : "",
-                    t.status === "unavailable" ? "bg-amber-500/10 text-amber-600" : "",
+                    "flex size-8 items-center justify-center rounded-sm",
+                    t.status === "available" ? "bg-muted text-[var(--accent-text)]" : "",
+                    t.status === "unavailable" ? "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" : "",
                     t.status === "fallback" ? "bg-muted text-muted-foreground" : "",
                   )}>
                     {t.icon}
@@ -182,8 +190,8 @@ export default function WebTransportPage() {
                     <h4 className="text-sm font-semibold">{t.name}</h4>
                     <span className={cn(
                       "text-[10px] font-semibold uppercase",
-                      t.status === "available" && "text-green-600",
-                      t.status === "unavailable" && "text-amber-600",
+                      t.status === "available" && "text-[var(--accent-text)]",
+                      t.status === "unavailable" && "text-amber-800 dark:text-amber-300",
                       t.status === "fallback" && "text-muted-foreground",
                     )}>
                       {t.status === "available" && "Ready"}
@@ -197,11 +205,11 @@ export default function WebTransportPage() {
               <ul className="mt-2 space-y-0.5">
                 {t.benefits.map((b) => (
                   <li key={b} className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                    <CheckCircle2 className="size-3 text-green-500/60" /> {b}
+                    <CheckCircle2 className="size-3 text-[var(--accent-text)]/70" /> {b}
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 rounded bg-muted/50 px-2 py-1 text-[10px] italic text-muted-foreground">{t.note}</p>
+              <p className="mt-2 rounded-sm bg-muted/50 px-2 py-1 text-[10px] italic text-muted-foreground">{t.note}</p>
             </div>
           ))}
         </div>
@@ -214,12 +222,12 @@ export default function WebTransportPage() {
             </h3>
             <div className="space-y-1">
               {fallbackLog.map((e, i) => (
-                <div key={i} className="flex items-center gap-2 rounded-lg bg-card shadow-[var(--shadow-2)] px-3 py-1.5 text-xs">
-                  <XCircle className="size-3 text-red-500" />
+                <div key={i} className="flex items-center gap-2 rounded-sm border border-border bg-card px-3 py-1.5 text-xs">
+                  <XCircle className="size-3 text-destructive" />
                   <span className="font-medium">{e.from}</span>
                   <ArrowRight className="size-3 text-muted-foreground" />
                   <span className="font-medium">{e.to}</span>
-                  <span className="ml-auto text-muted-foreground">{new Date(e.timestamp).toLocaleTimeString()}</span>
+                  <time dateTime={e.timestamp} className="ml-auto tabular-nums text-muted-foreground">{new Date(e.timestamp).toLocaleTimeString()}</time>
                 </div>
               ))}
             </div>
@@ -227,14 +235,14 @@ export default function WebTransportPage() {
         )}
 
         {/* Info panel */}
-        <div className="rounded-xl border border-blue-500/20 bg-blue-500/5 p-4">
-          <h3 className="mb-2 text-sm font-semibold text-blue-600 dark:text-blue-400">
+        <div className="rounded-sm border border-border bg-muted/40 p-4">
+          <h3 className="mb-2 text-sm font-semibold text-foreground">
             Implementation status
           </h3>
           <div className="space-y-1.5 text-xs text-muted-foreground">
             <p><span className="font-medium text-foreground">SDK ready</span>: <code className="rounded bg-muted px-1">createWebTransportAdapter()</code> with feature detection + <code className="rounded bg-muted px-1">createAdaptiveTransport()</code> with auto-fallback chain</p>
             <p><span className="font-medium text-foreground">Client negotiation</span>: tries WebTransport first, falls back to WebSocket automatically</p>
-            <p><span className="font-medium text-foreground">Cloudflare Workers</span>: does NOT support WebTransport (issue <a href="https://github.com/cloudflare/workerd/issues/6451" className="text-blue-500 underline underline-offset-2" target="_blank" rel="noopener noreferrer">cloudflare/workerd#6451</a>). WebSocket is production transport.</p>
+            <p><span className="font-medium text-foreground">Cloudflare Workers</span>: does NOT support WebTransport (issue <a href="https://github.com/cloudflare/workerd/issues/6451" className="text-[var(--brand-text)] underline underline-offset-2" target="_blank" rel="noopener noreferrer">cloudflare/workerd#6451</a>). WebSocket is production transport.</p>
             <p><span className="font-medium text-foreground">Browser support</span>: Safari 26.4+, Chrome 97+. Firefox behind flag.</p>
           </div>
         </div>

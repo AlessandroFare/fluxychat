@@ -106,7 +106,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
   const readinessLabel = formatReadinessLabel(PLATFORM_READINESS[READINESS_KEY[config.id]].readiness);
   const seed = VERTICAL_DEMO_SEEDS[verticalId];
   const workflow = useMemo(() => createVerticalWorkflow(seed), [seed]);
-  const { memberJwt, adminJwt, activeProject, lastRoom } = useDashboardSession();
+  const { memberJwt, adminJwt, activeProject, lastRoom, hasHydrated } = useDashboardSession();
   const token = (adminJwt || memberJwt).trim();
   const capabilityClient = useMemo(() => {
     if (!token) return null;
@@ -248,7 +248,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
               {syncState === "synced" ? "Worker synced" : syncState === "partial" ? "Partial sync" : syncState === "local" ? "Local only" : "Demo mode"}
             </Badge>
             {liveRemoteEvents > 0 ? (
-              <Badge variant="default" className="gap-1">
+              <Badge variant="default" className="gap-1 tabular-nums">
                 <Radio className="size-3" />
                 {liveRemoteEvents} live
               </Badge>
@@ -269,7 +269,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
           Some journey events did not reach the Worker. The workspace below mixes local and synced
           state.
         </Banner>
-      ) : syncState !== "synced" ? (
+      ) : !hasHydrated ? null : syncState !== "synced" ? (
         <SimulatedPreviewBanner>
           Metrics and journey events are generated in your browser until a room syncs with the
           Worker.
@@ -277,7 +277,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
       ) : null}
 
       <div className="flex flex-col gap-4" key={tick}>
-        <section className="rounded-2xl border border-border bg-foreground p-5 text-background sm:p-7">
+        <section className="rounded-sm border border-border bg-foreground p-5 text-background sm:p-7">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-background/60">{config.eyebrow}</p>
@@ -286,12 +286,12 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
                 This studio runs the shared vertical workflow SDK against deterministic demo seeds. Events, polls, attendance and checkpoints are real domain calls, not hidden React state.
               </p>
             </div>
-            <Button type="button" onClick={advance} className="shrink-0 bg-background text-foreground hover:bg-background/90">
+            <Button type="button" onClick={advance} className="shrink-0 bg-background text-foreground hover:bg-background/90 [@media(pointer:coarse)]:min-h-11">
               <Play data-icon="inline-start" />
               {running ? "Advance demo" : config.primaryAction}
             </Button>
           </div>
-          <div className="mt-6 grid gap-px overflow-hidden rounded-xl bg-background/15 sm:grid-cols-3">
+          <div className="mt-6 grid gap-px overflow-hidden rounded-sm bg-background/15 sm:grid-cols-3">
             {metrics.map((metric) => (
               <div key={metric.label} className="bg-foreground p-4">
                 <p className="text-2xl font-semibold tabular-nums">{metric.value}</p>
@@ -313,11 +313,11 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
                   const complete = running && index < step;
                   const active = index === step;
                   return (
-                    <li key={item} className="flex items-center gap-3 rounded-lg border border-border p-3">
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden>
+                    <li key={item} aria-current={active || undefined} className="flex items-center gap-3 rounded-sm border border-border p-3">
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums" aria-hidden>
                         {complete ? <Check className="size-4" /> : index + 1}
                       </span>
-                      <span className={active ? "font-medium text-foreground" : "text-sm text-muted-foreground"}>{item}</span>
+                      <span className={active ? "font-medium text-foreground" : "text-sm text-muted-foreground"}>{item}{complete ? <span className="sr-only"> (completed)</span> : null}{active ? <span className="sr-only"> (current step)</span> : null}</span>
                       {active ? <Badge className="ml-auto">Active</Badge> : null}
                     </li>
                   );
@@ -376,7 +376,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {config.capabilities.map((capability) => (
-              <div key={capability.name} className="rounded-xl border border-border p-4">
+              <div key={capability.name} className="rounded-sm border border-border p-4">
                 <div className="flex items-center justify-between gap-3">
                   <p className="font-medium">{capability.name}</p>
                   <Badge variant={capability.status === "Ready" ? "default" : "outline"}>{capability.status}</Badge>
@@ -396,7 +396,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
             <CardContent className="flex flex-col gap-4">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-sm bg-muted">
                     <Video className="size-5" aria-hidden />
                   </span>
                   <div>
@@ -404,19 +404,19 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
                     <p className="text-sm text-muted-foreground">Creates a demo join URL without hard-coding a vendor in the domain layer.</p>
                   </div>
                 </div>
-                <Button type="button" variant="outline" onClick={launchSfuDemo}>
+                <Button type="button" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={launchSfuDemo}>
                   Launch SFU demo
                 </Button>
               </div>
               {sfuJoinUrl ? (
-                <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono text-xs break-all">{sfuJoinUrl}</p>
+                <p className="rounded-sm border border-border bg-muted/40 px-3 py-2 font-mono text-xs break-all">{sfuJoinUrl}</p>
               ) : null}
-              {adapterNotice ? <p className="text-sm text-muted-foreground">{adapterNotice}</p> : null}
+              {adapterNotice ? <p className="text-sm text-muted-foreground" role="status">{adapterNotice}</p> : null}
               <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11">
                   <Link href="/collab"><Pen data-icon="inline-start" className="size-3.5" />Open whiteboard</Link>
                 </Button>
-                <Button asChild variant="outline" size="sm">
+                <Button asChild variant="outline" size="sm" className="[@media(pointer:coarse)]:min-h-11">
                   <Link href="/rooms">Open class room</Link>
                 </Button>
               </div>
@@ -432,7 +432,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
             </CardHeader>
             <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {sessionReport.map((line) => (
-                <div key={line.label} className="rounded-xl border border-border p-4">
+                <div key={line.label} className="rounded-sm border border-border p-4">
                   <p className="text-2xl font-semibold tabular-nums">{line.value}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{line.label}</p>
                 </div>
@@ -449,7 +449,7 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
             </CardHeader>
             <CardContent className="grid gap-2 sm:grid-cols-2">
               {config.relatedLinks.map((link) => (
-                <Link key={link.href} href={link.href} className="rounded-xl bg-card px-4 py-3 shadow-[var(--shadow-2)] transition hover:shadow-[var(--shadow-3)]">
+                <Link key={link.href} href={link.href} className="rounded-sm border border-border bg-card px-4 py-3 transition-colors hover:bg-muted/40 [@media(pointer:coarse)]:min-h-11">
                   <p className="font-medium">{link.label}</p>
                   <p className="mt-1 text-sm text-muted-foreground">{link.description}</p>
                 </Link>
@@ -458,17 +458,17 @@ export function VerticalStudio({ config }: { config: VerticalStudioConfig }) {
           </Card>
         ) : null}
 
-        <div className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 rounded-sm border border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex gap-3">
             <ShieldCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
             <p className="max-w-3xl text-sm leading-6 text-muted-foreground">{config.complianceNote}</p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" className="[@media(pointer:coarse)]:min-h-11">
               <Link href="/security">Review controls <ArrowRight data-icon="inline-end" /></Link>
             </Button>
             {config.id === "edu" ? (
-              <Button asChild variant="outline">
+              <Button asChild variant="outline" className="[@media(pointer:coarse)]:min-h-11">
                 <Link href="https://github.com/AlessandroFare/fluxychat/blob/main/docs/guides/fluxy-edu-quickstart.md" target="_blank" rel="noopener noreferrer">
                   FluxyEdu guide <ArrowRight data-icon="inline-end" />
                 </Link>

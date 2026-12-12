@@ -17,6 +17,7 @@ import { Badge } from "~/components/ui/badge";
 import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogClose } from "~/components/ui/dialog";
 import { type LlmProvider } from "@fluxy-chat/sdk";
 import { useDashboardSession } from "../components/dashboard-session";
+import { SkeletonCard } from "../components/ui";
 import { useClerkUser } from "@/lib/clerk-user";
 import { fluxyUserIdFromClerk } from "@/lib/fluxy-clerk-user";
 import { messageFromUnknown } from "@/lib/error-message";
@@ -93,7 +94,7 @@ export default function MarketplacePage() {
             type="button"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className="-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4"
+            className={`-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 [@media(pointer:coarse)]:min-h-11 ${tab === t.id ? "font-semibold" : ""}`}
             style={{ borderColor: tab === t.id ? "var(--fluxy-cta-color)" : "transparent", color: tab === t.id ? "var(--foreground)" : "var(--muted-foreground)" }}
           >
             <t.icon className="h-4 w-4" />
@@ -115,7 +116,7 @@ export default function MarketplacePage() {
 /* ─── Apps (Worker KV per project) ─── */
 
 function AppMarketplaceTab() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
   const [apps, setApps] = useState<ProjectMarketplaceApp[]>([]);
   const [appName, setAppName] = useState("");
@@ -169,25 +170,46 @@ function AppMarketplaceTab() {
         Manifests persist in Worker KV for the active project (`/admin/marketplace/apps`). Agent
         templates and MCP installs are separate tabs.
       </p>
-      {!token ? <p className="text-sm text-muted-foreground">Admin JWT required.</p> : null}
-      {error ? <p className="text-sm text-red-700">{error}</p> : null}
-      {notice ? <p className="text-sm text-emerald-700">{notice}</p> : null}
+      {hasHydrated && !token ? <p className="text-sm text-muted-foreground">Admin JWT required.</p> : null}
+      {error ? (
+        <div role="alert">
+          <p className="text-sm text-destructive">{error}</p>
+          {apps.length === 0 ? (
+            <Button onClick={() => void load()} size="sm" variant="outline" className="mt-2 [@media(pointer:coarse)]:min-h-11">
+              Retry
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {notice ? <p className="text-sm text-[var(--accent-text)]" role="status">{notice}</p> : null}
       <Panel className="p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
           <Package className="h-4 w-4" /> Publish a new app
         </h3>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Input value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="App name" className="max-w-[160px]" />
-          <Input value={appGrants} onChange={(e) => setAppGrants(e.target.value)} placeholder="grants: chat:write, chat:read" className="max-w-[200px] font-mono text-xs" />
-          <Button onClick={() => void handlePublish()} size="sm" disabled={busy || !token}>
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="market-app-name" className="mb-1 block text-xs font-medium text-muted-foreground">App name</label>
+            <Input id="market-app-name" value={appName} onChange={(e) => setAppName(e.target.value)} placeholder="App name" className="max-w-[160px]" />
+          </div>
+          <div>
+            <label htmlFor="market-app-grants" className="mb-1 block text-xs font-medium text-muted-foreground">Permissions (grants)</label>
+            <Input id="market-app-grants" value={appGrants} onChange={(e) => setAppGrants(e.target.value)} placeholder="grants: chat:write, chat:read" className="max-w-[200px] font-mono text-xs" />
+          </div>
+          <Button onClick={() => void handlePublish()} size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={busy || !token} aria-describedby={!appName.trim() ? "market-app-name-hint" : undefined}>
             {busy ? "Saving…" : "Publish"}
           </Button>
         </div>
+        {!appName.trim() ? (
+          <p id="market-app-name-hint" className="mt-2 text-xs text-muted-foreground">App name is required.</p>
+        ) : null}
       </Panel>
 
-      <div className="flex gap-2 items-center">
-        <Search className="h-4 w-4 text-muted-foreground" />
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search apps..." className="max-w-xs" />
+      <div>
+        <label htmlFor="market-app-search" className="mb-1 block text-xs font-medium text-muted-foreground">Search apps</label>
+        <div className="flex gap-2 items-center">
+          <Search className="h-4 w-4 text-muted-foreground" />
+          <Input id="market-app-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search apps..." className="max-w-xs" />
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -199,16 +221,17 @@ function AppMarketplaceTab() {
               <Store className="h-3.5 w-3.5" /> {a.name}
             </h4>
             <p className="text-xs text-muted-foreground">{a.description || "No description"}</p>
-            <p className="text-xs text-muted-foreground">v{a.version}</p>
+            <p className="text-xs tabular-nums text-muted-foreground">v{a.version}</p>
             <div className="mt-1.5 flex flex-wrap gap-1">
               {a.permissions.map((g) => (
-                <Badge key={g} variant="outline" className="text-[9px]">{g}</Badge>
+                <Badge key={g} variant="outline" className="text-[11px]">{g}</Badge>
               ))}
             </div>
             <Button
               size="sm"
               variant="outline"
-              className="mt-3"
+              aria-label={`Remove ${a.name}`}
+              className="mt-3 [@media(pointer:coarse)]:min-h-11"
               onClick={() => {
                 void deleteProjectMarketplaceApp(token, a.appId).then(load).catch((err: unknown) => {
                   setError(messageFromUnknown(err, "Delete failed"));
@@ -246,7 +269,7 @@ const CATEGORY_ICONS: Record<string, typeof Bot> = {
 };
 
 function AgentTemplateGallery() {
-  const { adminJwt, memberJwt, activeProject } = useDashboardSession();
+  const { adminJwt, memberJwt, activeProject, hasHydrated } = useDashboardSession();
   const { user: clerkUser } = useClerkUser();
   const memberUserId = clerkUser?.id ? fluxyUserIdFromClerk(clerkUser.id) : "dashboard";
   const token = (adminJwt || memberJwt).trim();
@@ -425,10 +448,12 @@ function AgentTemplateGallery() {
     }
   };
 
-  if (loading && agents.length === 0) {
+  if ((!hasHydrated || loading) && agents.length === 0) {
     return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="space-y-3" aria-busy="true">
+        <SkeletonCard />
+        <SkeletonCard />
+        <SkeletonCard />
       </div>
     );
   }
@@ -436,17 +461,22 @@ function AgentTemplateGallery() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="flex items-start gap-2 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
-          <button onClick={() => setError(null)} aria-label="Dismiss error" className="ml-auto inline-flex size-8 items-center justify-center"><X className="h-4 w-4" /></button>
+          {agents.length === 0 ? (
+            <Button size="sm" variant="outline" className="ml-2 shrink-0 [@media(pointer:coarse)]:min-h-11" onClick={() => void fetchData()}>
+              Retry
+            </Button>
+          ) : null}
+          <button onClick={() => setError(null)} aria-label="Dismiss error" className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button>
         </div>
       )}
       {successMsg && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-sm border border-border bg-card p-3 text-sm text-foreground" role="status">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           <span>{successMsg}</span>
-          <button onClick={() => setSuccessMsg(null)} aria-label="Dismiss message" className="ml-auto inline-flex size-8 items-center justify-center"><X className="h-4 w-4" /></button>
+          <button onClick={() => setSuccessMsg(null)} aria-label="Dismiss message" className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button>
         </div>
       )}
 
@@ -457,21 +487,39 @@ function AgentTemplateGallery() {
               <h3 className="text-sm font-semibold">Publish agent template</h3>
               <p className="text-xs text-muted-foreground">Create a draft, then submit for review to list in the gallery.</p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setShowPublish((v) => !v)}>
+            <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" aria-expanded={showPublish} onClick={() => setShowPublish((v) => !v)}>
               {showPublish ? "Hide" : "New template"}
             </Button>
           </div>
           {showPublish && (
             <div className="grid gap-2 sm:grid-cols-2">
-              <Input placeholder="Name" value={pubName} onChange={(e) => setPubName(e.target.value)} />
-              <Input placeholder="Slug" value={pubSlug} onChange={(e) => setPubSlug(e.target.value)} />
-              <Input placeholder="Description" value={pubDescription} onChange={(e) => setPubDescription(e.target.value)} className="sm:col-span-2" />
-              <select className="rounded-md border border-border bg-background px-2 py-1.5 text-sm" value={pubCategory} onChange={(e) => setPubCategory(e.target.value)}>
-                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-              <Input placeholder="Version" value={pubVersion} onChange={(e) => setPubVersion(e.target.value)} />
-              <Input placeholder="System prompt (optional)" value={pubSystemPrompt} onChange={(e) => setPubSystemPrompt(e.target.value)} className="sm:col-span-2" />
-              <Button size="sm" disabled={publishing} onClick={() => void handlePublish()}>
+              <div>
+                <label htmlFor="market-tpl-name" className="mb-1 block text-xs font-medium text-muted-foreground">Name</label>
+                <Input id="market-tpl-name" placeholder="Name" value={pubName} onChange={(e) => setPubName(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="market-tpl-slug" className="mb-1 block text-xs font-medium text-muted-foreground">Slug</label>
+                <Input id="market-tpl-slug" placeholder="Slug" value={pubSlug} onChange={(e) => setPubSlug(e.target.value)} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="market-tpl-description" className="mb-1 block text-xs font-medium text-muted-foreground">Description</label>
+                <Input id="market-tpl-description" placeholder="Description" value={pubDescription} onChange={(e) => setPubDescription(e.target.value)} />
+              </div>
+              <div>
+                <label htmlFor="market-tpl-category" className="mb-1 block text-xs font-medium text-muted-foreground">Category</label>
+                <select id="market-tpl-category" className="w-full rounded-sm border border-border bg-background px-2 py-1.5 text-sm [@media(pointer:coarse)]:min-h-11" value={pubCategory} onChange={(e) => setPubCategory(e.target.value)}>
+                  {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="market-tpl-version" className="mb-1 block text-xs font-medium text-muted-foreground">Version</label>
+                <Input id="market-tpl-version" placeholder="Version" value={pubVersion} onChange={(e) => setPubVersion(e.target.value)} />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="market-tpl-prompt" className="mb-1 block text-xs font-medium text-muted-foreground">System prompt (optional)</label>
+                <Input id="market-tpl-prompt" placeholder="System prompt (optional)" value={pubSystemPrompt} onChange={(e) => setPubSystemPrompt(e.target.value)} />
+              </div>
+              <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" disabled={publishing} onClick={() => void handlePublish()}>
                 {publishing ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
                 Publish draft
               </Button>
@@ -482,15 +530,15 @@ function AgentTemplateGallery() {
               <p className="text-xs font-medium text-muted-foreground">Your templates</p>
               {myAgents.map((a) => (
                 <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span>{a.name} <Badge variant="outline" className="text-[9px] ml-1">{a.status}</Badge></span>
+                  <span>{a.name} <Badge variant="outline" className="ml-1 text-[11px]">{a.status}</Badge></span>
                   <div className="flex gap-1">
                     {a.status === "draft" && (
-                      <Button size="sm" variant="outline" disabled={reviewBusy === a.id} onClick={() => void handleSubmitReview(a.id)}>
+                      <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={reviewBusy === a.id} onClick={() => void handleSubmitReview(a.id)}>
                         Submit for review
                       </Button>
                     )}
                     {a.status === "review" && (
-                      <Button size="sm" variant="default" disabled={reviewBusy === a.id} onClick={() => void handleApproveAgent(a.id)}>
+                      <Button size="sm" variant="default" className="[@media(pointer:coarse)]:min-h-11" disabled={reviewBusy === a.id} onClick={() => void handleApproveAgent(a.id)}>
                         Approve &amp; publish
                       </Button>
                     )}
@@ -502,43 +550,55 @@ function AgentTemplateGallery() {
         </Panel>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 basis-full items-center gap-2 sm:basis-auto">
-          <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search templates..."
-            className="max-w-xs"
-          />
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+          <label htmlFor="market-tpl-search" className="mb-1 block text-xs font-medium text-muted-foreground">Search templates</label>
+          <div className="flex items-center gap-2">
+            <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <Input
+              id="market-tpl-search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search templates..."
+              className="max-w-xs"
+            />
+          </div>
         </div>
-        <select
-          className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="">All categories</option>
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-          ))}
-        </select>
-        <select
-          className="rounded-md border border-border bg-background px-3 py-2 text-sm"
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-        >
-          {SORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-        <Button size="sm" variant="outline" onClick={fetchData} disabled={loading}>
+        <div>
+          <label htmlFor="market-tpl-filter-category" className="mb-1 block text-xs font-medium text-muted-foreground">Category</label>
+          <select
+            id="market-tpl-filter-category"
+            className="rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">All categories</option>
+            {CATEGORIES.map((c) => (
+              <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="market-tpl-sort" className="mb-1 block text-xs font-medium text-muted-foreground">Sort</label>
+          <select
+            id="market-tpl-sort"
+            className="rounded-sm border border-border bg-background px-3 py-2 text-sm [@media(pointer:coarse)]:min-h-11"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+          >
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+        <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" onClick={fetchData} disabled={loading}>
           {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
           Refresh
         </Button>
       </div>
 
       {stats && (
-        <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-4 text-xs tabular-nums text-muted-foreground">
           <span>{stats.totalAgents} templates</span>
           <span>{stats.totalInstalls} total installs</span>
           {stats.avgRating > 0 && <span>{stats.avgRating.toFixed(1)} avg rating</span>}
@@ -573,14 +633,14 @@ function AgentTemplateGallery() {
                   className="flex flex-1 flex-col p-4 text-left transition-colors hover:bg-muted/20"
                 >
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-gradient-to-br from-primary/10 to-primary/5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-muted">
                       <CatIcon className="h-5 w-5 text-primary" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <h3 className="truncate text-sm font-semibold">{agent.name}</h3>
                         {agent.featured && (
-                          <Badge variant="default" className="text-[9px]">Featured</Badge>
+                          <Badge variant="default" className="text-[11px]">Featured</Badge>
                         )}
                       </div>
                       <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
@@ -589,8 +649,8 @@ function AgentTemplateGallery() {
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
-                    <Badge variant="outline" className="text-[9px]">
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] tabular-nums text-muted-foreground">
+                    <Badge variant="outline" className="text-[11px]">
                       {agent.category}
                     </Badge>
                     <span>v{agent.version}</span>
@@ -609,10 +669,10 @@ function AgentTemplateGallery() {
                   {agent.tags && agent.tags.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1">
                       {agent.tags.slice(0, 3).map((t) => (
-                        <Badge key={t} variant="outline" className="text-[8px]">{t}</Badge>
+                        <Badge key={t} variant="outline" className="text-[11px]">{t}</Badge>
                       ))}
                       {agent.tags.length > 3 && (
-                        <span className="text-[8px] text-muted-foreground">+{agent.tags.length - 3}</span>
+                        <span className="text-[11px] tabular-nums text-muted-foreground">+{agent.tags.length - 3}</span>
                       )}
                     </div>
                   )}
@@ -622,8 +682,9 @@ function AgentTemplateGallery() {
                   <Button
                     size="sm"
                     variant={isInstalled ? "secondary" : "default"}
-                    className="flex-1 h-7 text-xs"
+                    className="flex-1 text-xs [@media(pointer:coarse)]:min-h-11"
                     disabled={!token || isDeploying}
+                    aria-describedby={!token && hasHydrated ? `install-hint-${agent.id}` : undefined}
                     onClick={() => isInstalled ? handleUninstall(agent) : handleInstall(agent)}
                   >
                     {isDeploying ? (
@@ -634,10 +695,14 @@ function AgentTemplateGallery() {
                       <><Download className="h-3 w-3 mr-1" /> Install in 1-click</>
                     )}
                   </Button>
+                  {!token && hasHydrated ? (
+                    <span id={`install-hint-${agent.id}`} className="sr-only">Admin JWT required to install.</span>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 w-7 p-0"
+                    aria-label={`View ${agent.name} details`}
+                    className="min-h-11 min-w-11 p-0"
                     onClick={() => setSelectedAgent(agent)}
                   >
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -704,7 +769,7 @@ function AgentTemplateDetail({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-border bg-gradient-to-br from-primary/10 to-primary/5">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-sm border border-border bg-muted">
               <CatIcon className="h-7 w-7 text-primary" />
             </div>
             <div className="min-w-0 flex-1">
@@ -712,8 +777,8 @@ function AgentTemplateDetail({
               <DialogDescription className="mt-1">
                 {agent.description || "No description"}
               </DialogDescription>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline" className="text-[10px]">{agent.category}</Badge>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
+                <Badge variant="outline" className="text-[11px]">{agent.category}</Badge>
                 <span>v{agent.version}</span>
                 {agent.installCount > 0 && (
                   <span className="flex items-center gap-1"><Download className="h-3 w-3" /> {agent.installCount} installs</span>
@@ -737,7 +802,7 @@ function AgentTemplateDetail({
           {agent.systemPrompt && (
             <div>
               <h4 className="mb-1 text-xs font-semibold uppercase text-muted-foreground">System prompt</h4>
-              <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md bg-muted/30 p-3 text-xs font-mono text-muted-foreground">
+              <pre className="max-h-32 overflow-y-auto whitespace-pre-wrap rounded-sm bg-muted/30 p-3 text-xs font-mono text-muted-foreground">
                 {agent.systemPrompt}
               </pre>
             </div>
@@ -766,21 +831,21 @@ function AgentTemplateDetail({
           )}
 
           <div className="grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-md bg-muted/20 p-2">
+            <div className="rounded-sm bg-muted/20 p-2">
               <span className="text-muted-foreground">Model</span>
               <p className="font-medium">{(agent.configTemplate.model as string) || "gpt-4o-mini"}</p>
             </div>
-            <div className="rounded-md bg-muted/20 p-2">
+            <div className="rounded-sm bg-muted/20 p-2">
               <span className="text-muted-foreground">Provider</span>
               <p className="font-medium">{(agent.configTemplate.provider as string) || "openai"}</p>
             </div>
-            <div className="rounded-md bg-muted/20 p-2">
+            <div className="rounded-sm bg-muted/20 p-2">
               <span className="text-muted-foreground">Pricing</span>
               <p className="font-medium capitalize">{agent.pricing}</p>
             </div>
-            <div className="rounded-md bg-muted/20 p-2">
+            <div className="rounded-sm bg-muted/20 p-2">
               <span className="text-muted-foreground">Published</span>
-              <p className="font-medium">{new Date(agent.createdAt).toLocaleDateString()}</p>
+              <time dateTime={agent.createdAt} className="block font-medium tabular-nums">{new Date(agent.createdAt).toLocaleDateString()}</time>
             </div>
           </div>
         </div>
@@ -794,6 +859,7 @@ function AgentTemplateDetail({
           <Button
             size="sm"
             variant={isInstalled ? "secondary" : "default"}
+            className="[@media(pointer:coarse)]:min-h-11"
             disabled={!token || deploying}
             onClick={handleAction}
           >
@@ -835,7 +901,7 @@ function ProviderMarketplaceTab() {
         <p className="mt-1 text-xs text-muted-foreground">Reference pricing only. Billing is on the provider.</p>
         <div className="mt-3 space-y-3">
           {BUILTIN_PROVIDERS.map((p) => (
-            <div key={p.id} className="rounded-md border border-border p-3">
+            <div key={p.id} className="rounded-sm border border-border p-3">
               <p className="text-sm font-medium">{p.name}</p>
               <p className="text-[10px] text-muted-foreground">{p.models.map((m) => m.id).join(" · ")}</p>
             </div>
@@ -849,7 +915,7 @@ function ProviderMarketplaceTab() {
 /* ─── MCP Apps marketplace (curated + 1-click install) ─── */
 
 function McpAppsMarketplaceTab() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
 
   const [apps, setApps] = useState<McpAppCatalogEntry[]>([]);
@@ -916,10 +982,11 @@ function McpAppsMarketplaceTab() {
     }
   }
 
-  if (loading) {
+  if (!hasHydrated || loading) {
     return (
-      <div className="flex justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <div className="space-y-3" aria-busy="true">
+        <SkeletonCard />
+        <SkeletonCard />
       </div>
     );
   }
@@ -927,22 +994,27 @@ function McpAppsMarketplaceTab() {
   return (
     <div className="space-y-6">
       {error && (
-        <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div className="flex items-start gap-2 rounded-sm border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="ml-auto inline-flex size-8 items-center justify-center"><X className="h-4 w-4" /></button>
+          {apps.length === 0 ? (
+            <Button size="sm" variant="outline" className="ml-2 shrink-0 [@media(pointer:coarse)]:min-h-11" onClick={() => void loadAll()}>
+              Retry
+            </Button>
+          ) : null}
+          <button type="button" onClick={() => setError(null)} aria-label="Dismiss error" className="ml-auto inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center"><X className="h-4 w-4" /></button>
         </div>
       )}
       {notice && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-sm border border-border bg-card p-3 text-sm text-foreground" role="status">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--accent-text)]" />
           <span>{notice}</span>
         </div>
       )}
 
       <Panel className="p-4 space-y-2 max-w-md">
-        <p className="text-xs text-muted-foreground">Optional agent ID to scope the install (leave empty for project-wide).</p>
-        <Input placeholder="Agent ID (optional)" value={agentId} onChange={(e) => setAgentId(e.target.value)} />
+        <label htmlFor="market-mcp-agent-id" className="block text-xs font-medium text-muted-foreground">Optional agent ID to scope the install (leave empty for project-wide).</label>
+        <Input id="market-mcp-agent-id" placeholder="Agent ID (optional)" value={agentId} onChange={(e) => setAgentId(e.target.value)} />
       </Panel>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -956,11 +1028,11 @@ function McpAppsMarketplaceTab() {
                   <h3 className="text-sm font-semibold">{app.name}</h3>
                   <p className="text-xs text-muted-foreground">{app.vendor}</p>
                 </div>
-                {app.verified && <Badge variant="default" className="text-[9px]">Verified</Badge>}
+                {app.verified && <Badge variant="default" className="text-[11px]">Verified</Badge>}
                 {app.auditGrade && (
                   <Badge
                     variant="outline"
-                    className={`text-[9px] font-mono ${app.auditGrade === "A" || app.auditGrade === "B" ? "border-emerald-300 text-emerald-700" : app.auditSeverityCritical ? "border-red-300 text-red-700" : ""}`}
+                    className={`text-[11px] font-mono ${app.auditGrade === "A" || app.auditGrade === "B" ? "border-[var(--accent-text)] text-[var(--accent-text)]" : app.auditSeverityCritical ? "border-destructive/40 text-destructive" : ""}`}
                     title={
                       [
                         app.auditScore != null ? `Score ${app.auditScore}` : null,
@@ -992,19 +1064,23 @@ function McpAppsMarketplaceTab() {
               ) : null}
               <div className="mt-2 flex flex-wrap gap-1">
                 {app.tools.slice(0, 3).map((t) => (
-                  <Badge key={t} variant="outline" className="text-[8px]">{t}</Badge>
+                  <Badge key={t} variant="outline" className="text-[11px]">{t}</Badge>
                 ))}
               </div>
               <Button
                 size="sm"
-                className="mt-3 w-full"
+                className="mt-3 w-full [@media(pointer:coarse)]:min-h-11"
                 variant={isInstalled ? "secondary" : "default"}
                 disabled={!token || isBusy}
+                aria-describedby={!token && hasHydrated ? `mcp-install-hint-${app.id}` : undefined}
                 onClick={() => void (isInstalled ? handleUninstall(app.id) : handleInstall(app.id))}
               >
                 {isBusy ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
                 {isInstalled ? "Uninstall" : "Install 1-click"}
               </Button>
+              {!token && hasHydrated ? (
+                <span id={`mcp-install-hint-${app.id}`} className="mt-1 text-[11px] text-muted-foreground">Admin JWT required.</span>
+              ) : null}
             </Panel>
           );
         })}

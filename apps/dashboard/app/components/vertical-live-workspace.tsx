@@ -87,7 +87,7 @@ export function VerticalLiveWorkspace({
   );
 
   const pushFeed = useCallback((label: string) => {
-    const item = { id: crypto.randomUUID(), label, at: new Date().toLocaleTimeString() };
+    const item = { id: crypto.randomUUID(), label, at: new Date().toISOString() };
     setFeed((prev) => [item, ...prev].slice(0, 8));
     onActivity?.(label);
   }, [onActivity]);
@@ -196,22 +196,24 @@ export function VerticalLiveWorkspace({
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {error ? <p className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p> : null}
-        {notice ? <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">{notice}</p> : null}
+        {error ? <p className="rounded-sm border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive" role="alert">{error}</p> : null}
+        {notice ? <p className="rounded-sm border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground" role="status">{notice}</p> : null}
 
         {showEdu ? (
           <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-border p-4">
+            <div className="rounded-sm border border-border p-4">
               <div className="flex items-center gap-2">
                 <Vote className="size-4" aria-hidden />
                 <p className="font-medium">Launch poll</p>
               </div>
-              <Input className="mt-3" value={pollTitle} onChange={(e) => setPollTitle(e.target.value)} placeholder="Poll title" />
+              <div className="mt-3">
+                <label htmlFor="vlw-poll-title" className="mb-1 block text-xs font-medium text-muted-foreground">Poll title</label>
+                <Input id="vlw-poll-title" value={pollTitle} onChange={(e) => setPollTitle(e.target.value)} placeholder="Poll title" />
+              </div>
               <Button
                 type="button"
-                size="sm"
-                className="mt-3"
+                size="sm" className="mt-3 [@media(pointer:coarse)]:min-h-11"
                 disabled={!!busy}
                 onClick={() => void runAction("poll", async () => {
                   const result = await createRoomPoll(token, {
@@ -238,9 +240,7 @@ export function VerticalLiveWorkspace({
               </Button>
               <Button
                 type="button"
-                size="sm"
-                variant="outline"
-                className="mt-3 ml-2"
+                size="sm" variant="outline" className="mt-3 ml-2 [@media(pointer:coarse)]:min-h-11"
                 disabled={!!busy}
                 onClick={() => void runAction("attend", async () => {
                   if (!capabilityClient) throw new Error("Sign in to record attendance");
@@ -261,7 +261,7 @@ export function VerticalLiveWorkspace({
                 Mark attendance
               </Button>
             </div>
-            <div className="rounded-xl border border-border p-4">
+            <div className="rounded-sm border border-border p-4">
               <div className="flex items-center gap-2">
                 <Clock className="size-4" aria-hidden />
                 <p className="font-medium">Class timer</p>
@@ -271,8 +271,7 @@ export function VerticalLiveWorkspace({
               </p>
               <Button
                 type="button"
-                size="sm"
-                className="mt-3"
+                size="sm" className="mt-3 [@media(pointer:coarse)]:min-h-11"
                 disabled={!!busy}
                 onClick={() => void runAction("timer-start", async () => {
                   const result = await activateRoomTimer(token, roomId, {
@@ -291,9 +290,7 @@ export function VerticalLiveWorkspace({
               </Button>
               <Button
                 type="button"
-                size="sm"
-                variant="outline"
-                className="mt-3 ml-2"
+                size="sm" variant="outline" className="mt-3 ml-2 [@media(pointer:coarse)]:min-h-11"
                 disabled={!!busy}
                 onClick={() => void runAction("timer-stop", async () => {
                   const result = await stopRoomTimer(token, roomId);
@@ -306,17 +303,18 @@ export function VerticalLiveWorkspace({
                 Stop
               </Button>
             </div>
-            <div className="rounded-xl border border-border p-4">
+            <div className="rounded-sm border border-border p-4">
               <div className="flex items-center gap-2">
                 <Users className="size-4" aria-hidden />
                 <p className="font-medium">Breakout group</p>
               </div>
-              <Input className="mt-3" value={breakoutName} onChange={(e) => setBreakoutName(e.target.value)} placeholder="Breakout name" />
+              <div className="mt-3">
+                <label htmlFor="vlw-breakout-name" className="mb-1 block text-xs font-medium text-muted-foreground">Breakout name</label>
+                <Input id="vlw-breakout-name" value={breakoutName} onChange={(e) => setBreakoutName(e.target.value)} placeholder="Breakout name" />
+              </div>
               <Button
                 type="button"
-                size="sm"
-                variant="outline"
-                className="mt-3"
+                size="sm" variant="outline" className="mt-3 [@media(pointer:coarse)]:min-h-11"
                 disabled={!!busy}
                 onClick={() => void runAction("breakout", async () => {
                   const result = await createRoomBreakout(token, roomId, breakoutName);
@@ -333,19 +331,19 @@ export function VerticalLiveWorkspace({
           </div>
           {(polls.length > 0 || breakouts.length > 0) ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-border p-4">
+              <div className="rounded-sm border border-border p-4">
                 <p className="text-sm font-medium">Open polls</p>
                 {polls.length === 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">Create a poll to see tallies here.</p>
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {polls.map((poll) => (
-                      <li key={poll.id} className="rounded-md border border-border px-2 py-2 text-xs">
+                      <li key={poll.id} className="rounded-sm border border-border px-2 py-2 text-xs">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium">{poll.title}</span>
+                          <span className="font-medium">{poll.title}{poll.closed ? <span className="ml-1 text-muted-foreground">(closed)</span> : null}</span>
                           <Button
                             type="button"
-                            size="sm"
+                            size="sm" className="[@media(pointer:coarse)]:min-h-11"
                             variant="outline"
                             disabled={!!busy || poll.closed}
                             onClick={() => void runAction(`close-${poll.id}`, async () => {
@@ -361,7 +359,7 @@ export function VerticalLiveWorkspace({
                             Close
                           </Button>
                         </div>
-                        <p className="mt-1 text-muted-foreground">
+                        <p className="mt-1 tabular-nums text-muted-foreground">
                           {(poll.options ?? []).map((opt) => `${opt.text} ${opt.votes}`).join(" · ") || "No votes yet"}
                         </p>
                       </li>
@@ -369,7 +367,7 @@ export function VerticalLiveWorkspace({
                   </ul>
                 )}
               </div>
-              <div className="rounded-xl border border-border p-4">
+              <div className="rounded-sm border border-border p-4">
                 <p className="text-sm font-medium">Breakouts</p>
                 {breakouts.length === 0 ? (
                   <p className="mt-2 text-xs text-muted-foreground">No open groups on this room.</p>
@@ -377,10 +375,10 @@ export function VerticalLiveWorkspace({
                   <ul className="mt-2 space-y-2">
                     {breakouts.map((group) => (
                       <li key={group.id} className="flex items-center justify-between gap-2 text-xs">
-                        <span>{group.name} · {group.memberCount} people</span>
+                        <span className="tabular-nums">{group.name} · {group.memberCount} people</span>
                         <Button
                           type="button"
-                          size="sm"
+                          size="sm" className="[@media(pointer:coarse)]:min-h-11"
                           variant="outline"
                           disabled={!!busy}
                           onClick={() => void runAction(`end-${group.id}`, async () => {
@@ -404,13 +402,16 @@ export function VerticalLiveWorkspace({
 
         {showEvents ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-xl border border-border p-4">
+            <div className="rounded-sm border border-border p-4">
               <p className="font-medium">Main stage (FluxyStream)</p>
-              <Input className="mt-3" value={stageTitle} onChange={(e) => setStageTitle(e.target.value)} placeholder="Stage title" />
+              <div className="mt-3">
+                <label htmlFor="vlw-stage-title" className="mb-1 block text-xs font-medium text-muted-foreground">Stage title</label>
+                <Input id="vlw-stage-title" value={stageTitle} onChange={(e) => setStageTitle(e.target.value)} placeholder="Stage title" />
+              </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm" className="[@media(pointer:coarse)]:min-h-11"
                   disabled={!!busy || !adminToken}
                   onClick={() => void runAction("stage-create", async () => {
                     if (!adminToken) throw new Error("Admin JWT required for live stage");
@@ -425,7 +426,7 @@ export function VerticalLiveWorkspace({
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm" className="[@media(pointer:coarse)]:min-h-11"
                   variant="default"
                   disabled={!!busy || !adminToken || !liveEventId}
                   onClick={() => void runAction("stage-live", async () => {
@@ -442,14 +443,19 @@ export function VerticalLiveWorkspace({
                   Go live
                 </Button>
               </div>
+              {!adminToken ? (
+                <p className="mt-2 text-xs text-muted-foreground">Admin JWT required for live stage.</p>
+              ) : !liveEventId ? (
+                <p className="mt-2 text-xs text-muted-foreground">Schedule a stage first, then go live.</p>
+              ) : null}
               {whipUrl ? <p className="mt-2 font-mono text-xs break-all text-muted-foreground">WHIP: {whipUrl}</p> : null}
             </div>
-            <div className="rounded-xl border border-border p-4">
+            <div className="rounded-sm border border-border p-4">
               <p className="font-medium">Hybrid check-in</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm" className="[@media(pointer:coarse)]:min-h-11"
                   variant="outline"
                   disabled={!!busy || !adminToken}
                   onClick={() => void runAction("hybrid", async () => {
@@ -464,7 +470,7 @@ export function VerticalLiveWorkspace({
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm" className="[@media(pointer:coarse)]:min-h-11"
                   disabled={!!busy || !hybridEventId}
                   onClick={() => void runAction("checkin", async () => {
                     if (!hybridEventId) throw new Error("Create hybrid event first");
@@ -476,12 +482,15 @@ export function VerticalLiveWorkspace({
                   Remote check-in
                 </Button>
               </div>
+              {!hybridEventId ? (
+                <p className="mt-2 text-xs text-muted-foreground">Create a hybrid event first, then record a remote check-in.</p>
+              ) : null}
             </div>
           </div>
         ) : null}
 
         {showCompliance ? (
-          <div className="rounded-xl border border-border p-4">
+          <div className="rounded-sm border border-border p-4">
             <p className="font-medium">Compliance signal</p>
             <p className="mt-1 text-sm text-muted-foreground">
               Publish a versioned capability event for audit trails: {verticalCapabilityType(verticalId)}.
@@ -491,7 +500,7 @@ export function VerticalLiveWorkspace({
                 {auditEvents.map((event) => (
                   <li key={event.eventId} className="flex justify-between gap-2 font-mono">
                     <span className="truncate">{event.type}</span>
-                    <span className="shrink-0">{new Date(event.occurredAt).toLocaleTimeString()}</span>
+                    <time dateTime={event.occurredAt} className="shrink-0 tabular-nums">{new Date(event.occurredAt).toLocaleTimeString()}</time>
                   </li>
                 ))}
               </ul>
@@ -500,8 +509,7 @@ export function VerticalLiveWorkspace({
             )}
             <Button
               type="button"
-              size="sm"
-              className="mt-3"
+              size="sm" className="mt-3 [@media(pointer:coarse)]:min-h-11"
               variant="outline"
               disabled={!!busy}
               onClick={() => void runAction("compliance", async () => {
@@ -525,7 +533,7 @@ export function VerticalLiveWorkspace({
           {(showEdu || showEvents) ? (
             <Button
               type="button"
-              size="sm"
+              size="sm" className="[@media(pointer:coarse)]:min-h-11"
               disabled={!!busy}
               onClick={() => void runAction("session", async () => {
                 await publishCapability(
@@ -541,13 +549,13 @@ export function VerticalLiveWorkspace({
         </div>
 
         {feed.length > 0 ? (
-          <div className="rounded-xl border border-border p-3">
+          <div className="rounded-sm border border-border p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent actions</p>
             <ul className="mt-2 flex flex-col gap-2">
               {feed.map((item) => (
                 <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
                   <span>{item.label}</span>
-                  <Badge variant="outline" className="shrink-0 font-mono text-[10px]">{item.at}</Badge>
+                  <Badge variant="outline" className="shrink-0 font-mono text-[10px] tabular-nums"><time dateTime={item.at}>{new Date(item.at).toLocaleTimeString()}</time></Badge>
                 </li>
               ))}
             </ul>

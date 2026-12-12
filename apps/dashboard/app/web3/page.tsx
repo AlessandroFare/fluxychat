@@ -27,7 +27,7 @@ function getEthereum(): EthereumProvider | null {
 }
 
 export default function Web3Page() {
-  const { adminJwt } = useDashboardSession();
+  const { adminJwt, hasHydrated } = useDashboardSession();
   const token = adminJwt.trim();
   const [address, setAddress] = useState("");
   const [memberJwt, setMemberJwt] = useState("");
@@ -90,6 +90,10 @@ export default function Web3Page() {
         hint="Console uses GET/POST /admin/auth/wallet. Apps use the same verify with fc_ on GET/POST /auth/wallet."
       />
 
+      {!hasHydrated ? (
+        <Panel className="mt-6 p-4 text-sm text-muted-foreground" aria-busy="true">Loading…</Panel>
+      ) : null}
+
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Panel className="p-4">
           <h2 className="text-sm font-semibold">Connect wallet</h2>
@@ -98,13 +102,13 @@ export default function Web3Page() {
             userId is the address. Token-gated rooms: check balance on your backend before you let
             that user in.
           </p>
-          <Button className="mt-4" size="sm" disabled={busy} onClick={() => void connectAndMint()}>
+          <Button className="mt-4 [@media(pointer:coarse)]:min-h-11" size="sm" disabled={busy} onClick={() => void connectAndMint()}>
             {busy ? "Waiting for signature…" : "Sign in with Ethereum"}
           </Button>
-          {address ? <p className="mt-3 font-mono text-xs text-muted-foreground">{address}</p> : null}
-          {status ? <p className="mt-3 text-sm">{status}</p> : null}
+          {address ? <p className="mt-3 font-mono text-xs break-all text-muted-foreground">{address}</p> : null}
+          {status ? <p className="mt-3 text-sm tabular-nums">{status}</p> : null}
           {memberJwt ? (
-            <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[10px]">
+            <pre className="mt-3 overflow-x-auto rounded-sm border border-border bg-muted/40 p-3 font-mono text-[10px]">
               {memberJwt}
             </pre>
           ) : null}
@@ -115,14 +119,20 @@ export default function Web3Page() {
             Empty list: any wallet that completes SIWE gets a JWT. Non-empty: only listed addresses.
             NFT/balance checks still belong on your RPC if you need them.
           </p>
+          <label htmlFor="web3-allowlist" className="mt-3 block text-xs font-medium text-muted-foreground">Wallet address allowlist, one per line</label>
           <textarea
-            className="mt-3 min-h-28 w-full rounded-md border border-border bg-background p-2 font-mono text-xs"
+            id="web3-allowlist"
+            aria-describedby={!token && hasHydrated ? "web3-allowlist-hint" : undefined}
+            className="mt-2 min-h-28 w-full rounded-sm border border-border bg-background p-2 font-mono text-xs"
             value={allowlistText}
             onChange={(e) => setAllowlistText(e.target.value)}
             placeholder="0xabc… one address per line"
           />
+          {!token && hasHydrated ? (
+            <p id="web3-allowlist-hint" className="mt-2 text-xs text-muted-foreground">Admin JWT required to save the allowlist.</p>
+          ) : null}
           <Button
-            className="mt-3"
+            className="mt-3 [@media(pointer:coarse)]:min-h-11"
             size="sm"
             variant="outline"
             disabled={allowlistBusy || !token}
@@ -146,7 +156,7 @@ export default function Web3Page() {
         </Panel>
         <Panel className="p-4 lg:col-span-2">
           <h2 className="text-sm font-semibold">From your app</h2>
-          <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed">
+          <pre className="mt-3 overflow-x-auto rounded-sm border border-border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed">
 {`GET /auth/wallet/nonce?address=0x…
 X-Fluxy-Api-Key: fc_...
 

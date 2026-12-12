@@ -44,7 +44,7 @@ const TABS: { id: TabId; label: string; icon: typeof ArrowRightLeft }[] = [
 
 export default function CrossChannelPage() {
   const [tab, setTab] = useState<TabId>("identity");
-  const { memberJwt, adminJwt, lastRoom } = useDashboardSession();
+  const { memberJwt, adminJwt, lastRoom, hasHydrated } = useDashboardSession();
   const token = (adminJwt || memberJwt).trim();
   const [customerId, setCustomerId] = useState("cust_demo");
   const [channel, setChannel] = useState("web");
@@ -114,18 +114,29 @@ export default function CrossChannelPage() {
         <p className="text-sm text-muted-foreground">
           Rows go to D1/KV. First we upsert a CDP customer from the id you type, then we bind a channel.
         </p>
-        {!token ? (
+        {hasHydrated && !token ? (
           <p className="text-sm text-amber-800 dark:text-amber-200">You need an admin JWT for this tab.</p>
+        ) : !hasHydrated ? (
+          <p className="text-sm text-muted-foreground" aria-busy="true">Loading…</p>
         ) : (
           <>
             <div className="grid gap-2 sm:grid-cols-3">
-              <Input value={customerId} onChange={(e) => setCustomerId(e.target.value)} placeholder="Customer id" />
-              <Input value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="Channel (web, mobile, sms)" />
-              <Input value={channelUserId} onChange={(e) => setChannelUserId(e.target.value)} placeholder="Channel user id" />
+              <div>
+                <label htmlFor="cc-customer-id" className="mb-1 block text-xs font-medium text-muted-foreground">Customer id</label>
+                <Input id="cc-customer-id" value={customerId} onChange={(e) => setCustomerId(e.target.value)} placeholder="Customer id" />
+              </div>
+              <div>
+                <label htmlFor="cc-channel" className="mb-1 block text-xs font-medium text-muted-foreground">Channel (web, mobile, sms)</label>
+                <Input id="cc-channel" value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="Channel (web, mobile, sms)" />
+              </div>
+              <div>
+                <label htmlFor="cc-channel-user-id" className="mb-1 block text-xs font-medium text-muted-foreground">Channel user id</label>
+                <Input id="cc-channel-user-id" value={channelUserId} onChange={(e) => setChannelUserId(e.target.value)} placeholder="Channel user id" />
+              </div>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button
-                size="sm"
+                size="sm" className="[@media(pointer:coarse)]:min-h-11"
                 disabled={!!identityBusy}
                 onClick={() => void (async () => {
                   setIdentityBusy("load");
@@ -143,7 +154,7 @@ export default function CrossChannelPage() {
                 Load profile
               </Button>
               <Button
-                size="sm"
+                size="sm" className="[@media(pointer:coarse)]:min-h-11"
                 variant="outline"
                 disabled={!!identityBusy}
                 onClick={() => void (async () => {
@@ -167,9 +178,12 @@ export default function CrossChannelPage() {
               >
                 Bind channel
               </Button>
-              <Input className="max-w-xs" value={journeyAction} onChange={(e) => setJourneyAction(e.target.value)} placeholder="Journey step" />
+              <div>
+                <label htmlFor="cc-journey-step" className="mb-1 block text-xs font-medium text-muted-foreground">Journey step</label>
+                <Input id="cc-journey-step" className="max-w-xs" value={journeyAction} onChange={(e) => setJourneyAction(e.target.value)} placeholder="Journey step" />
+              </div>
               <Button
-                size="sm"
+                size="sm" className="[@media(pointer:coarse)]:min-h-11"
                 variant="outline"
                 disabled={!!identityBusy}
                 onClick={() => void (async () => {
@@ -196,7 +210,16 @@ export default function CrossChannelPage() {
                 Record step
               </Button>
             </div>
-            {identityError ? <p className="text-sm text-destructive">{identityError}</p> : null}
+            {identityError ? (
+              <div role="alert" className="flex flex-wrap items-center gap-2">
+                <p className="text-sm text-destructive">{identityError}</p>
+                {resolvedCustomerId ? (
+                  <Button size="sm" variant="outline" className="[@media(pointer:coarse)]:min-h-11" disabled={!!identityBusy} onClick={() => void loadIdentity(resolvedCustomerId)}>
+                    Retry
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
             {resolvedCustomerId ? (
               <p className="font-mono text-xs text-muted-foreground">CDP id {resolvedCustomerId}</p>
             ) : null}
@@ -225,8 +248,8 @@ export default function CrossChannelPage() {
                 ) : (
                   <ul className="max-h-40 space-y-1 overflow-y-auto">
                     {journey.map((step, i) => (
-                      <li key={`${step.timestamp}-${i}`} className="text-xs">
-                        {step.channel ?? "None"} · {step.type} · {new Date(step.timestamp).toLocaleTimeString()}
+                      <li key={`${step.timestamp}-${i}`} className="text-xs tabular-nums">
+                        {step.channel ?? "Not recorded"} · {step.type} · <time dateTime={step.timestamp}>{new Date(step.timestamp).toLocaleTimeString()}</time>
                       </li>
                     ))}
                   </ul>
@@ -244,11 +267,11 @@ export default function CrossChannelPage() {
           {(["web", "mobile", "voice"] as const).map((ch) => (
             <span
               key={ch}
-              className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
+              className={`rounded-sm px-3 py-1 text-xs font-medium capitalize ${
                 activeChannel === ch
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-primary font-semibold text-primary-foreground"
                   : linkedChannels.includes(ch)
-                    ? "bg-emerald-100 text-emerald-800"
+                    ? "border border-[var(--accent-text)] bg-muted text-[var(--accent-text)]"
                     : "bg-muted text-muted-foreground"
               }`}
             >
@@ -257,13 +280,13 @@ export default function CrossChannelPage() {
           ))}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => {
             const s = ccc.createSession("user-1", { channel: "web", externalId: "web-1" });
             setActiveChannel("web");
             setLinkedChannels(["web"]);
             setSessionLog((p) => [`Session ${s.id} created (web)`, ...p]);
           }}>Create web session</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const s = ccc.getSessionByUser("user-1");
             if (s) {
               ccc.linkIdentity(s.id, { channel: "mobile", externalId: "mobile-1" });
@@ -271,7 +294,7 @@ export default function CrossChannelPage() {
               setSessionLog((p) => [`Linked mobile identity to ${s.id}`, ...p]);
             }
           }}>Link mobile</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const s = ccc.getSessionByUser("user-1");
             if (!s) return;
             try {
@@ -282,7 +305,7 @@ export default function CrossChannelPage() {
               setSessionLog((p) => [e instanceof Error ? e.message : "switch failed", ...p]);
             }
           }}>Switch to mobile</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const s = ccc.getSessionByUser("user-1");
             if (s) {
               ccc.linkIdentity(s.id, { channel: "voice", externalId: "voice-1" });
@@ -290,7 +313,7 @@ export default function CrossChannelPage() {
               setSessionLog((p) => [`Linked voice identity to ${s.id}`, ...p]);
             }
           }}>Link voice</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const s = ccc.getSessionByUser("user-1");
             if (s) {
               const linked = ccc.getLinkedSessions({ channel: "web", externalId: "web-1" });
@@ -298,7 +321,7 @@ export default function CrossChannelPage() {
             }
           }}>Check linked</Button>
         </div>
-        <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
           {sessionLog.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
         </div>
       </div>
@@ -307,15 +330,15 @@ export default function CrossChannelPage() {
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Track customer steps across channels and visualize transition paths.</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => {
             jm.recordStep("user-1", { channel: "web", action: "view", timestamp: Date.now(), durationMs: 500, metadata: {} });
             setJourneyLog((p) => ["Recorded web view step", ...p]);
           }}>Record web view</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             jm.recordStep("user-1", { channel: "mobile", action: "purchase", timestamp: Date.now(), metadata: {} });
             setJourneyLog((p) => ["Recorded mobile purchase step", ...p]);
           }}>Record purchase</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const paths = jm.getPaths();
             setJourneyPaths(paths);
             setJourneyLog((p) => [`Paths: ${paths.length > 0 ? paths.map((path) => `${path.from}→${path.to}(${path.count})`).join(", ") : "none"}`, ...p]);
@@ -324,16 +347,16 @@ export default function CrossChannelPage() {
         {journeyPaths.length > 0 ? (
           <div className="grid gap-2 sm:grid-cols-2">
             {journeyPaths.map((path) => (
-              <div key={`${path.from}-${path.to}`} className="flex items-center gap-2 rounded-lg bg-card shadow-[var(--shadow-2)] p-3 text-sm">
-                <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{path.from}</span>
+              <div key={`${path.from}-${path.to}`} className="flex items-center gap-2 rounded-sm border border-border bg-card p-3 text-sm">
+                <span className="rounded-sm bg-muted px-2 py-0.5 text-xs capitalize">{path.from}</span>
                 <ArrowRightLeft className="size-3.5 text-muted-foreground" />
-                <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs capitalize text-[var(--brand-hover)]">{path.to}</span>
+                <span className="rounded-sm bg-muted px-2 py-0.5 text-xs font-medium capitalize text-foreground">{path.to}</span>
                 <span className="ml-auto text-xs tabular-nums text-muted-foreground">{path.count}×</span>
               </div>
             ))}
           </div>
         ) : null}
-        <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
           {journeyLog.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
         </div>
       </div>
@@ -342,7 +365,7 @@ export default function CrossChannelPage() {
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Create A/B tests, assign variants, track conversions.</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => {
             const t = ab.createTest({
               name: `Theme Test #${Date.now()}`,
               variants: [
@@ -354,21 +377,21 @@ export default function CrossChannelPage() {
             ab.startTest(t.id);
             setAbLog((p) => [`Test "${t.id}" created & started`, ...p]);
           }}>Create A/B test</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const tests = ab.listTests().filter((t) => t.status === "running");
             if (tests.length === 0) return;
             const v = ab.assignVariant(tests[0].id);
             ab.recordExposure(tests[0].id, v.id);
             setAbLog((p) => [`Assigned variant "${v.id}" (${v.name})`, ...p]);
           }}>Assign variant</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             const tests = ab.listTests();
             if (tests.length === 0) return;
             const results = ab.getResults(tests[tests.length - 1].id);
             setAbLog((p) => [`Results: ${results.map(r => `${r.variantName}=${(r.conversionRate * 100).toFixed(0)}%`).join(", ")}`, ...p]);
           }}>Show results</Button>
         </div>
-        <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
           {abLog.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
         </div>
       </div>
@@ -377,13 +400,13 @@ export default function CrossChannelPage() {
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Agent-to-agent protocol (Google A2A v1.0). Send tasks between agents.</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => {
             const t = a2a.createTask({ title: "Translate", input: { text: "hello" } });
             a2a.acknowledgeTask(t.id);
             a2a.completeTask(t.id, { translated: "bonjour" });
             setA2aLog((p) => [`Task "${t.id}": created → working → completed`, ...p]);
           }}>Run agent task</Button>
-          <Button size="sm" variant="outline" onClick={async () => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={async () => {
             if (!taskClient || !lastRoom?.id) {
               setA2aLog((p) => ["Sign in + pick a room to persist long-horizon tasks on Worker", ...p]);
               return;
@@ -401,13 +424,13 @@ export default function CrossChannelPage() {
               setA2aLog((p) => [err instanceof Error ? err.message : "task submit failed", ...p]);
             }
           }}>Submit Worker task</Button>
-          <Button size="sm" variant="outline" onClick={() => {
+          <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
             a2a.sendEnvelope({ source: "agent-alpha", target: "agent-beta", taskId: "demo", status: "pending", extensions: {} });
             const msgs = a2a.receiveEnvelope("agent-beta");
             setA2aLog((p) => [`Sent envelope → received by beta: ${msgs.length}`, ...p]);
           }}>Send A2A message</Button>
         </div>
-        <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
           {a2aLog.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
         </div>
       </div>
@@ -419,7 +442,7 @@ export default function CrossChannelPage() {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button
-            size="sm"
+            size="sm" className="[@media(pointer:coarse)]:min-h-11"
             disabled={!memoryClient}
             onClick={async () => {
               if (!memoryClient) return;
@@ -440,7 +463,7 @@ export default function CrossChannelPage() {
             Load memory graph
           </Button>
         </div>
-        <div className="max-h-40 space-y-1 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+        <div className="max-h-40 space-y-1 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
           {memoryLog.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
           {!memoryClient ? (
             <p className="text-xs text-muted-foreground">Sign in to query Worker-backed CDP + KG APIs.</p>
@@ -466,7 +489,7 @@ export default function CrossChannelPage() {
       <div role="tablist" className="mt-6 flex gap-1 overflow-x-auto border-b border-border">
         {TABS.map((t) => (
           <button key={t.id} role="tab" type="button" aria-selected={tab === t.id} onClick={() => setTab(t.id)}
-            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-4 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11 ${tab === t.id ? "font-semibold" : "font-medium"}`}
             style={{ borderColor: tab === t.id ? "var(--fluxy-cta-color)" : "transparent", color: tab === t.id ? "var(--foreground)" : "var(--muted-foreground)" }}>
             <t.icon className="h-4 w-4" /> {t.label}
           </button>

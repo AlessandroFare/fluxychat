@@ -11,6 +11,7 @@ import { Badge } from "~/components/ui/badge";
 import { createDigitalTwinRoom, createDigitalTwinMcpRegistry, createWorkerDigitalTwinClient } from "@fluxy-chat/sdk";
 import { createAROverlayManager } from "@fluxy-chat/sdk";
 import { useWorkerChatClient } from "@/lib/use-worker-chat-client";
+import { useDashboardSession } from "../components/dashboard-session";
 import { WorkerBackendBadge } from "@/app/components/worker-backend-badge";
 
 /* ─── Digital Twin Room ─── */
@@ -29,6 +30,7 @@ const SEED_ENTITIES = [
 ];
 
 function DigitalTwinTab() {
+  const { hasHydrated } = useDashboardSession();
   const chatClient = useWorkerChatClient("spatial-demo");
   const workerTwin = useMemo(
     () => (chatClient ? createWorkerDigitalTwinClient(chatClient) : null),
@@ -101,6 +103,12 @@ function DigitalTwinTab() {
     })));
   }
 
+  if (!hasHydrated) {
+    return (
+      <div className="h-64 animate-pulse rounded-sm bg-muted" aria-busy="true" />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +117,7 @@ function DigitalTwinTab() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => {
           void (async () => {
             if (workerTwin) {
               setWorkerBusy(true);
@@ -130,7 +138,7 @@ function DigitalTwinTab() {
             addLog(`Scene "${scene.id}" created (floor ${scenes.length + 1})`);
           })();
         }} disabled={workerBusy}><Plus className="h-3.5 w-3.5 mr-1" /> New scene{workerTwin ? " · Worker" : ""}</Button>
-        <Button size="sm" variant="outline" onClick={async () => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={async () => {
           const result = await mcp.callTool("twin.create_scene", { name: `MCP-${Date.now()}` });
           const scene = JSON.parse(String(result.content[0]?.text ?? "{}")) as { id: string };
           if (scene.id) {
@@ -139,7 +147,7 @@ function DigitalTwinTab() {
             addLog(`MCP created scene ${scene.id}`);
           }
         }}>MCP create scene</Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
           if (!selectedSceneId) { addLog("Select or create a scene first"); return; }
           void (async () => {
             const types = ["desk", "chair", "whiteboard", "plant", "display", "server_rack", "conference_table"];
@@ -163,7 +171,7 @@ function DigitalTwinTab() {
             refreshScene();
           })();
         }}><Plus className="h-3.5 w-3.5 mr-1" /> Add entity</Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
           if (!selectedSceneId) return;
           void (async () => {
             if (workerTwin && selectedSceneId.startsWith("scene_")) {
@@ -175,7 +183,7 @@ function DigitalTwinTab() {
             addLog("Granted view+interact to bot-1");
           })();
         }}><Users className="h-3.5 w-3.5 mr-1" /> Grant access</Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
           setEntities([]); setLog([]);
           addLog("State cleared");
         }}><Trash2 className="h-3.5 w-3.5 mr-1" /> Clear</Button>
@@ -185,8 +193,8 @@ function DigitalTwinTab() {
       {scenes.length > 0 && (
         <div className="flex gap-2 flex-wrap">
           {scenes.map((s) => (
-            <Badge key={s.id} variant={s.id === selectedSceneId ? "default" : "outline"}
-              className="cursor-pointer" onClick={() => { setSelectedSceneId(s.id); void refreshScene(); }}>
+            <Badge key={s.id} variant={s.id === selectedSceneId ? "default" : "outline"} aria-current={s.id === selectedSceneId || undefined}
+              className={`cursor-pointer tabular-nums ${s.id === selectedSceneId ? "font-semibold" : ""}`} onClick={() => { setSelectedSceneId(s.id); void refreshScene(); }}>
               Floor {s.floor}
             </Badge>
           ))}
@@ -203,13 +211,13 @@ function DigitalTwinTab() {
           }} />
         </div>
       ) : (
-        <div className="rounded-2xl border-2 border-dashed border-border flex items-center justify-center h-64 bg-muted/10">
+        <div className="flex h-64 items-center justify-center rounded-sm border border-dashed border-border bg-muted/10">
           <p className="text-sm text-muted-foreground">Add entities to see the room visualization</p>
         </div>
       )}
 
       {/* Log */}
-      <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+      <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
         {log.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
       </div>
     </div>
@@ -305,24 +313,24 @@ function RoomCanvas({ entities }: { entities: Array<{ id: string; type: string; 
   }, [entities]);
 
   return (
-    <div className="rounded-2xl bg-background p-2 overflow-auto shadow-[var(--shadow-2)]">
-      <canvas ref={canvasRef} width={SIZE} height={SIZE} className="max-w-full h-auto" />
+    <div className="overflow-auto rounded-sm border border-border bg-background p-2">
+      <canvas ref={canvasRef} width={SIZE} height={SIZE} className="h-auto max-w-full" />
     </div>
   );
 }
 
 function EntityList({ entities, onRemove }: { entities: Array<{ id: string; type: string; x: number; z: number; props: Record<string, unknown> }>; onRemove: (id: string) => void }) {
   return (
-    <div className="rounded-2xl bg-muted/10 p-4 max-h-[560px] overflow-y-auto">
-      <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Box className="h-4 w-4" /> Entities ({entities.length})</h4>
+    <div className="max-h-[560px] overflow-y-auto rounded-sm border border-border bg-muted/10 p-4">
+      <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold tabular-nums"><Box className="h-4 w-4" /> Entities ({entities.length})</h4>
       <div className="space-y-1.5">
         {entities.map((e) => (
-          <div key={e.id} className="flex items-center justify-between rounded-md bg-muted/20 px-3 py-2">
+          <div key={e.id} className="flex items-center justify-between rounded-sm bg-muted/20 px-3 py-2">
             <div>
               <p className="text-xs font-medium capitalize">{e.type}</p>
-              <p className="text-[10px] text-muted-foreground">({e.x}, {e.z}) · {String(e.props.color || "")}</p>
+              <p className="text-[10px] tabular-nums text-muted-foreground">({e.x}, {e.z}) · {String(e.props.color || "")}</p>
             </div>
-            <button onClick={() => onRemove(e.id)} aria-label={`Remove ${e.type} at ${e.x}, ${e.z}`} className="text-muted-foreground hover:text-red-500">
+            <button type="button" onClick={() => onRemove(e.id)} aria-label={`Remove ${e.type} at ${e.x}, ${e.z}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-muted-foreground hover:text-destructive">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -380,41 +388,41 @@ function ArOverlayTab() {
       <p className="text-sm text-muted-foreground">Spatial audio, 3D presence, and shared AR canvas.</p>
 
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" onClick={() => {
           ar.setSpatialAudio("user-1", { userId: "user-1", position: { x: Math.random() * 5, y: 1, z: Math.random() * 5 }, volume: 0.8, isSpeaking: true });
           setAudioSources((p) => [...p, { id: "user-1", position: { x: Math.round(Math.random() * 5), z: Math.round(Math.random() * 5) } }]);
           addLog("Spatial audio source placed for user-1");
         }}><Volume2 className="h-3.5 w-3.5 mr-1" /> Spatial audio</Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
           const id = `user-${Date.now()}`;
           ar.setPresence(id, { position: { x: Math.random() * 10, y: 0, z: Math.random() * 10 }, avatar: ["robot", "human", "ghost"][Math.floor(Math.random() * 3)], status: "online", lastSeen: Date.now() });
           setPresences((p) => [...p, { id, avatar: "🤖", status: "online", position: { x: Math.round(Math.random() * 9), z: Math.round(Math.random() * 9) } }]);
           addLog(`Presence added: ${id}`);
         }}><Users className="h-3.5 w-3.5 mr-1" /> Add presence</Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
           const types = ["text", "shape", "image", "drawing"] as const;
           const type = types[Math.floor(Math.random() * types.length)];
           ar.addCanvasObject({ type, position: { x: Math.random() * 10, y: 1, z: Math.random() * 10 }, data: { content: `AR ${type}`, color: "#3b82f6" }, createdBy: "user-1" });
           setCanvasObjects((p) => [...p, { type, data: { content: `AR ${type}` } }]);
           addLog(`+ ${type} canvas object`);
         }}><MapPin className="h-3.5 w-3.5 mr-1" /> Canvas object</Button>
-        <Button size="sm" variant="outline" onClick={() => {
+        <Button size="sm" className="[@media(pointer:coarse)]:min-h-11" variant="outline" onClick={() => {
           addLog(`${presences.length} presences, ${canvasObjects.length} canvas objects, ${audioSources.length} audio sources`);
         }}>Show summary</Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {/* Presences */}
-        <div className="rounded-2xl bg-muted/10 p-4">
-          <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Users className="h-4 w-4 text-blue-500" /> Presence ({presences.length})</h4>
+        <div className="rounded-sm border border-border bg-muted/10 p-4">
+          <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold tabular-nums"><Users className="h-4 w-4 text-muted-foreground" /> Presence ({presences.length})</h4>
           {presences.length === 0 ? <p className="text-xs text-muted-foreground">No presences yet</p> : (
             <div className="space-y-1.5">
               {presences.map((p, i) => (
-                <div key={p.id} className="flex items-center justify-between rounded-md border border-border bg-muted/20 px-3 py-2 transition-all duration-700">
-                  <span className="text-xs">{p.avatar} <span className="text-muted-foreground">({p.position.x.toFixed(1)},{p.position.z.toFixed(1)})</span></span>
+                <div key={p.id} className="flex items-center justify-between rounded-sm border border-border bg-muted/20 px-3 py-2 transition-all duration-700">
+                  <span className="text-xs tabular-nums">{p.avatar} <span className="text-muted-foreground">({p.position.x.toFixed(1)},{p.position.z.toFixed(1)})</span></span>
                   <div className="flex items-center gap-2">
-                    <span className="inline-block size-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                    <Badge variant="outline" className="text-[9px]">{p.status}</Badge>
+                    <span className="inline-block size-1.5 animate-pulse rounded-full bg-[var(--accent-text)]" aria-hidden />
+                    <Badge variant="outline" className="text-[11px]">{p.status}</Badge>
                   </div>
                 </div>
               ))}
@@ -423,12 +431,12 @@ function ArOverlayTab() {
         </div>
 
         {/* Canvas */}
-        <div className="rounded-2xl bg-muted/10 p-4">
-          <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><MapPin className="h-4 w-4 text-emerald-500" /> Canvas ({canvasObjects.length})</h4>
+        <div className="rounded-sm border border-border bg-muted/10 p-4">
+          <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold tabular-nums"><MapPin className="h-4 w-4 text-muted-foreground" /> Canvas ({canvasObjects.length})</h4>
           {canvasObjects.length === 0 ? <p className="text-xs text-muted-foreground">No objects yet</p> : (
             <div className="space-y-1.5">
               {canvasObjects.map((o, i) => (
-                <div key={i} className="rounded-md border border-border bg-muted/20 px-3 py-2">
+                <div key={i} className="rounded-sm border border-border bg-muted/20 px-3 py-2">
                   <p className="text-xs capitalize">{o.type}</p>
                   <p className="text-[10px] text-muted-foreground">{String(o.data.content || "")}</p>
                 </div>
@@ -438,13 +446,13 @@ function ArOverlayTab() {
         </div>
 
         {/* Audio */}
-        <div className="rounded-2xl bg-muted/10 p-4">
-          <h4 className="text-sm font-semibold mb-2 flex items-center gap-1.5"><Volume2 className="h-4 w-4 text-purple-500" /> Audio ({audioSources.length})</h4>
+        <div className="rounded-sm border border-border bg-muted/10 p-4">
+          <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold tabular-nums"><Volume2 className="h-4 w-4 text-muted-foreground" /> Audio ({audioSources.length})</h4>
           {audioSources.length === 0 ? <p className="text-xs text-muted-foreground">No sources yet</p> : (
             <div className="space-y-1.5">
               {audioSources.map((a, i) => (
-                <div key={i} className="flex items-center gap-2 rounded-md border border-border bg-muted/20 px-3 py-2 text-xs">
-                  <span className="inline-block w-2 h-2 rounded-full bg-purple-400 animate-pulse" />
+                <div key={i} className="flex items-center gap-2 rounded-sm border border-border bg-muted/20 px-3 py-2 text-xs tabular-nums">
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--brand-text)]" aria-hidden />
                   ({a.position.x},{a.position.z}) · vol 0.8
                 </div>
               ))}
@@ -454,7 +462,7 @@ function ArOverlayTab() {
       </div>
 
       {/* Log */}
-      <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-md border border-border bg-muted/30 p-3">
+      <div className="max-h-32 space-y-0.5 overflow-y-auto rounded-sm border border-border bg-muted/30 p-3">
         {log.map((e, i) => <p key={i} className="text-xs text-muted-foreground">{e}</p>)}
       </div>
     </div>
@@ -481,7 +489,7 @@ export default function SpatialPage() {
       <div role="tablist" className="mt-6 flex gap-1 border-b border-border">
         {(["digital-twin", "ar"] as const).map((t) => (
           <button key={t} role="tab" type="button" aria-selected={tab === t} onClick={() => setTab(t)}
-            className="-mb-px flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11 ${tab === t ? "font-semibold" : "font-medium"}`}
             style={{ borderColor: tab === t ? "var(--fluxy-cta-color)" : "transparent", color: tab === t ? "var(--foreground)" : "var(--muted-foreground)" }}>
             {t === "digital-twin" ? <Boxes className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             {t === "digital-twin" ? "Digital Twin Room" : "AR Overlay"}
