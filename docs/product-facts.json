@@ -15,9 +15,9 @@
   "npm": {
     "sdk": "0.8.0",
     "react": "0.1.13",
-    "ui": "0.1.12",
+    "ui": "0.1.13",
     "uiKit": "0.1.13",
-    "createFluxyChat": "0.5.29",
+    "createFluxyChat": "0.5.30",
     "agent": "0.2.3"
   },
   "bridges": "You create the Slack, Discord, Telegram, WhatsApp, or Teams app. Not a 14-channel helpdesk. We do not sell a WhatsApp channel.",
