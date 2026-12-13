@@ -50,6 +50,7 @@ import {
   scheduleDoAlarmJob,
   cancelDoAlarmJob,
   takeDueDoAlarmJobs,
+  alarmBudgetPerHour,
 } from "../lib/do-alarm-scheduler.js";
 import {
   MESSAGE_D1_WAL_ALARM_JOB,
@@ -4008,7 +4009,7 @@ export class RoomDurableObject {
     if (this.sealed) return;
     recordAlarmCost(this.costLedger);
     const step = await runDoAlarmStep(this.state, async () => {
-      await takeDueDoAlarmJobs(this.state.storage);
+      await takeDueDoAlarmJobs(this.state.storage, Date.now(), alarmBudgetPerHour(this.env));
       await this.flushMessageWalAndFanout();
       await this.expireDueMessagesInRoom();
       const projectId = this.projectId;

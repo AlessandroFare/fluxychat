@@ -172,6 +172,67 @@ describe("AG-UI conformance (@ag-ui/core)", () => {
     }
   });
 
+  it("emits a re-delivered tool_call and tool_result exactly once per run", () => {
+    const mapper = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const call = { type: "tool_call", runId: "run_1", agentId: "bot_1", toolCallId: "c9", name: "search", arguments: { q: "x" } };
+    const result = { type: "tool_result", runId: "run_1", agentId: "bot_1", toolCallId: "c9", result: { hits: 1 } };
+    const events = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1" },
+      ...mapper.map(call),
+      ...mapper.map(call),
+      ...mapper.map(result),
+      ...mapper.map(result),
+      ...mapper.map({ type: "agentRun", run: { id: "run_1", status: "completed" } }),
+    ];
+    expectConformant(events);
+    expect(events.filter((e) => e.type === "TOOL_CALL_START")).toHaveLength(1);
+    expect(events.filter((e) => e.type === "TOOL_CALL_RESULT")).toHaveLength(1);
+  });
+
+  it("reused tool-call id on a resumed run still starts before its args", () => {
+    const first = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const firstEvents = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1" },
+      ...first.map({ type: "tool_call", runId: "run_1", agentId: "bot_1", toolCallId: "c9", name: "refund", arguments: {} }),
+      ...first.map({ type: "agentRun", run: { id: "run_1", status: "interrupted" } }),
+    ];
+    expectConformant(firstEvents);
+
+    const resumed = createAgUiRoomMapper({ runId: "run_2", threadId: "room_1", agentId: "bot_1" });
+    const resumedEvents = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_2" },
+      ...resumed.map({ type: "tool_call", runId: "run_2", agentId: "bot_1", toolCallId: "c9", name: "refund", arguments: { decision: "approve" } }),
+      ...resumed.map({ type: "tool_result", runId: "run_2", agentId: "bot_1", toolCallId: "c9", result: { ok: true } }),
+      ...resumed.map({ type: "agentRun", run: { id: "run_2", status: "completed" } }),
+    ];
+    expectConformant(resumedEvents);
+    const types = resumedEvents.map((e) => e.type);
+    expect(types.indexOf("TOOL_CALL_START")).toBeLessThan(types.indexOf("TOOL_CALL_ARGS"));
+  });
+
+  it("ends a live failed run with RUN_ERROR, never a success finish", () => {
+    const mapper = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const events = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1" },
+      ...mapper.map({ type: "message", id: 7, userId: "bot_1", content: "Working", streaming: true, runId: "run_1" }),
+      ...mapper.map({ type: "agentRun", run: { id: "run_1", status: "failed", error: "model_timeout" } }),
+    ];
+    expectConformant(events);
+    expect(events.at(-1)).toMatchObject({ type: "RUN_ERROR", message: "model_timeout" });
+    expect(events.some((e) => e.type === "RUN_FINISHED")).toBe(false);
+  });
+
+  it("ignores run frames delivered after the terminal event", () => {
+    const mapper = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const events = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1" },
+      ...mapper.map({ type: "agentRun", run: { id: "run_1", status: "completed" } }),
+      ...mapper.map({ type: "tool_call", runId: "run_1", agentId: "bot_1", toolCallId: "late", name: "search", arguments: {} }),
+    ];
+    expectConformant(events);
+    expect(events.some((e) => e.toolCallId === "late")).toBe(false);
+  });
+
   it("accepts the canonical RunAgentInput shape (as sent by @ag-ui/client)", () => {
     const input = {
       threadId: "room_1",

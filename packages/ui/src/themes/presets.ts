@@ -19,7 +19,8 @@ export type FluxyThemeId = (typeof FLUXY_THEME_IDS)[number];
 export const FLUXY_THEMES: Record<FluxyThemeId, FluxyThemeTokens> = {
   default: {
     "--fluxy-bubble-sent-bg": "#FF6A1A",
-    "--fluxy-bubble-sent-text": "#FFFFFF",
+    // Dark warm text on the orange sent bubble: 6.07:1 (white was 2.87:1).
+    "--fluxy-bubble-sent-text": "#2A1503",
     "--fluxy-bubble-received-bg": "#F4F4F5",
     "--fluxy-bubble-received-border": "#E4E4E7",
     "--fluxy-bubble-received-text": "#1A1A1A",
@@ -33,7 +34,7 @@ export const FLUXY_THEMES: Record<FluxyThemeId, FluxyThemeTokens> = {
   },
   dark: {
     "--fluxy-bubble-sent-bg": "#E85F17",
-    "--fluxy-bubble-sent-text": "#FFFFFF",
+    "--fluxy-bubble-sent-text": "#2A1503",
     "--fluxy-bubble-received-bg": "#1F2937",
     "--fluxy-bubble-received-border": "#2B3648",
     "--fluxy-bubble-received-text": "#F3F4F6",
@@ -43,7 +44,7 @@ export const FLUXY_THEMES: Record<FluxyThemeId, FluxyThemeTokens> = {
     "--fluxy-header-text": "#F9FAFB",
     "--fluxy-header-subtext": "#D1D5DB",
     "--fluxy-btn-primary-bg": "#E85F17",
-    "--fluxy-btn-primary-text": "#FFFFFF",
+    "--fluxy-btn-primary-text": "#2A1503",
   },
   minimal: {
     "--fluxy-bubble-sent-bg": "#18181B",
@@ -60,7 +61,8 @@ export const FLUXY_THEMES: Record<FluxyThemeId, FluxyThemeTokens> = {
     "--fluxy-btn-primary-text": "#FAFAFA",
   },
   brand: {
-    "--fluxy-bubble-sent-bg": "#6366F1",
+    // Deepened from #6366F1 so white text reaches AA (5.74:1, was 4.47:1).
+    "--fluxy-bubble-sent-bg": "#5555D6",
     "--fluxy-bubble-sent-text": "#FFFFFF",
     "--fluxy-bubble-received-bg": "#EEF2FF",
     "--fluxy-bubble-received-border": "#C7D2FE",

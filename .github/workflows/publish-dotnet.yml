@@ -1,0 +1,54 @@
+# Publish FluxyChat .NET SDK to NuGet.
+#
+# Release: push a tag `dotnet-v<version>` (e.g. dotnet-v0.1.0). The tag version
+# must match packages/dotnet-sdk/FluxyChat.Sdk.csproj.
+# Required repository secret: NUGET_API_KEY (nuget.org account API key).
+# The publish job fails loudly without it instead of going green empty,
+# same pattern as publish-sdk-kmp.yml. See RELEASING.md.
+name: Publish .NET SDK
+
+on:
+  push:
+    tags: ["dotnet-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-dotnet@67a547820180eb3d3a9ee04eac6f5bbbed4c7 # v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Build Release
+        working-directory: packages/dotnet-sdk
+        run: dotnet build -c Release
+      - name: Pack
+        working-directory: packages/dotnet-sdk
+        run: dotnet pack -c Release -o artifacts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuget-package
+          path: packages/dotnet-sdk/artifacts
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/dotnet-v')
+    steps:
+      - uses: actions/download-artifact@fa0a91b85d4f404e178ee73c2a211a43ddb8 # v4
+        with:
+          name: nuget-package
+          path: artifacts
+      - name: Push to NuGet
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: |
+          if [[ -z "$NUGET_API_KEY" ]]; then
+            echo "::error::NUGET_API_KEY secret is not set - cannot publish to NuGet"
+            exit 1
+          fi
+          dotnet nuget push artifacts/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

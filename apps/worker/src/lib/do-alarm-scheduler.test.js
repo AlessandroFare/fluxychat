@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   ALARM_JOBS_KEY,
+  ALARM_BUDGET_WINDOW_MS,
+  alarmBudgetPerHour,
   parseAlarmJobs,
   earliestDueAt,
   splitDueAlarmJobs,
@@ -94,6 +96,38 @@ describe("do-alarm-scheduler", () => {
     await scheduleDoAlarmJob(storage, "only", 10, "only");
     await cancelDoAlarmJob(storage, "only");
     expect(storage.alarms.when).toBeNull();
+  });
+
+  it("alarmBudgetPerHour parses the env opt-in, zero otherwise", () => {
+    expect(alarmBudgetPerHour({ DO_ALARM_BUDGET_PER_HOUR: "600" })).toBe(600);
+    expect(alarmBudgetPerHour({ DO_ALARM_BUDGET_PER_HOUR: "0" })).toBe(0);
+    expect(alarmBudgetPerHour({ DO_ALARM_BUDGET_PER_HOUR: "nope" })).toBe(0);
+    expect(alarmBudgetPerHour({})).toBe(0);
+    expect(alarmBudgetPerHour(undefined)).toBe(0);
+  });
+
+  it("over-budget firings defer due jobs to the next hour window", async () => {
+    const storage = makeStorage();
+    await scheduleDoAlarmJob(storage, "a", 10, "a");
+    storage.alarms.when = null;
+    // Budget 1: first take runs the job, second firing in the same window
+    // finds a fresh due job and defers it instead of running it.
+    const now = ALARM_BUDGET_WINDOW_MS + 5_000;
+    const first = await takeDueDoAlarmJobs(storage, now, 1);
+    expect(first.map((j) => j.id)).toEqual(["a"]);
+
+    await scheduleDoAlarmJob(storage, "b", now + 1_000, "b");
+    storage.alarms.when = null;
+    const deferred = await takeDueDoAlarmJobs(storage, now + 2_000, 1);
+    expect(deferred).toEqual([]);
+    const jobs = parseAlarmJobs(await storage.get(ALARM_JOBS_KEY));
+    expect(jobs.get("b")?.dueAt).toBe(ALARM_BUDGET_WINDOW_MS * 2);
+    expect(storage.alarms.when).toBe(ALARM_BUDGET_WINDOW_MS * 2);
+
+    // Next window: the budget resets and the deferred job runs.
+    storage.alarms.when = null;
+    const nextWindow = await takeDueDoAlarmJobs(storage, ALARM_BUDGET_WINDOW_MS * 2 + 1, 1);
+    expect(nextWindow.map((j) => j.id)).toEqual(["b"]);
   });
 
   it("splitDueAlarmJobs sorts due jobs by time", () => {

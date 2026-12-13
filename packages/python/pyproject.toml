@@ -4,6 +4,22 @@ version = "0.1.0"
 description = "Join a FluxyChat room, stream tokens, tool events. Thin HTTP/WS client."
 readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "FluxyChat" }]
+keywords = ["chat", "realtime", "websocket", "cloudflare", "agents"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+
+[project.urls]
+Homepage = "https://fluxychat.com"
+Documentation = "https://docs.fluxychat.com/docs"
+Repository = "https://github.com/AlessandroFare/fluxychat"
+Issues = "https://github.com/AlessandroFare/fluxychat/issues"
 
 [project.optional-dependencies]
 ws = ["websockets>=14"]

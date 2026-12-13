@@ -23,6 +23,7 @@ import {
   cancelDoAlarmJob,
   scheduleDoAlarmJob,
   takeDueDoAlarmJobs,
+  alarmBudgetPerHour,
 } from "../lib/do-alarm-scheduler.js";
 import { backoffMsForFailure, classifyDoFailure, runDoAlarmStep } from "../lib/do-retry-taxonomy.js";
 import {
@@ -487,7 +488,7 @@ export class AgentDurableObject {
 
   async alarm() {
     const step = await runDoAlarmStep(this.state, async () => {
-      await takeDueDoAlarmJobs(this.state.storage);
+      await takeDueDoAlarmJobs(this.state.storage, Date.now(), alarmBudgetPerHour(this.env));
       await this.processDueSchedules();
     }, { reason: "agent-do-alarm" });
     if (!step.ok && step.retry && this.state?.storage?.setAlarm) {

@@ -371,6 +371,9 @@ export function roomFrameToAgUiEvents(frame, ctx = {}) {
   if (ctx.agentId && frame.agentId && String(frame.agentId) !== String(ctx.agentId)) {
     return [];
   }
+  // Terminal means terminal: a replayed or late frame after RUN_FINISHED /
+  // RUN_ERROR must not append events behind the terminal event.
+  if (state.done) return [];
 
   if (type === "agent_plan") return agentPlanToAgUiEvents(frame, ctx);
 
@@ -416,6 +419,12 @@ export function roomFrameToAgUiEvents(frame, ctx = {}) {
   if (type === "tool_call") {
     const toolCallId = String(frame.toolCallId || "");
     if (!toolCallId) return events;
+    // Reconnect replay can re-deliver the same room frame inside one run.
+    // A second TOOL_CALL_START for the same id breaks the AG-UI sequence
+    // (and resets client tallies), so emit the call exactly once per mapper.
+    state.toolStarted = state.toolStarted || new Set();
+    if (state.toolStarted.has(toolCallId)) return events;
+    state.toolStarted.add(toolCallId);
     events.push(
       { type: "TOOL_CALL_START", toolCallId, toolCallName: String(frame.name || "tool") },
       { type: "TOOL_CALL_ARGS", toolCallId, delta: JSON.stringify(frame.arguments ?? {}) },
@@ -427,6 +436,9 @@ export function roomFrameToAgUiEvents(frame, ctx = {}) {
   if (type === "tool_result" || type === "tool_error") {
     const toolCallId = String(frame.toolCallId || "");
     if (!toolCallId) return events;
+    state.toolResults = state.toolResults || new Set();
+    if (state.toolResults.has(toolCallId)) return events;
+    state.toolResults.add(toolCallId);
     const failed = type === "tool_error" || frame.error != null;
     events.push({
       type: "TOOL_CALL_RESULT",
@@ -480,6 +492,8 @@ export function createAgUiRoomMapper({
   const state = {
     text: null,
     done: false,
+    toolStarted: new Set(),
+    toolResults: new Set(),
     roomState: null,
     stateSnapshotAt: 0,
     deltasSinceSnapshot: 0,

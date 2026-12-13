@@ -19,6 +19,7 @@ export const PUBLIC_SITE_PATH_PREFIXES = [
   "/subprocessors",
   "/dpa",
   "/ai-data-use",
+  "/accessibility",
   "/terms",
   "/privacy-policy",
   "/for-teams",

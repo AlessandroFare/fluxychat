@@ -29,6 +29,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${marketing}/subprocessors`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
     { url: `${marketing}/dpa`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${marketing}/ai-data-use`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    { url: `${marketing}/accessibility`, lastModified: now, changeFrequency: "monthly", priority: 0.3 },
     { url: `${marketing}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${marketing}/privacy-policy`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${marketing}/for-teams`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },

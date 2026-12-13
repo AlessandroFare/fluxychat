@@ -8,6 +8,21 @@
  */
 
 export const ALARM_JOBS_KEY = "do:alarm-jobs:v1";
+export const ALARM_BUDGET_KEY = "do:alarm-budget:v1";
+export const ALARM_BUDGET_WINDOW_MS = 3_600_000;
+
+/**
+ * Opt-in per-object alarm firing budget (env DO_ALARM_BUDGET_PER_HOUR).
+ * Unset, invalid, or zero means no budget, matching the hourly invoke
+ * kill-switch semantics: existing deployments do not change behavior.
+ *
+ * @param {{ DO_ALARM_BUDGET_PER_HOUR?: unknown } | null | undefined} env
+ * @returns {number} firings allowed per rolling clock hour, 0 = uncapped
+ */
+export function alarmBudgetPerHour(env) {
+  const n = Number(env?.DO_ALARM_BUDGET_PER_HOUR);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
 
 /** @typedef {{ dueAt: number, kind: string }} AlarmJob */
 
@@ -98,14 +113,36 @@ export async function cancelDoAlarmJob(storage, jobId) {
 /**
  * Pop every job whose dueAt has arrived. Remaining jobs re-arm the slot.
  *
+ * With budgetPerHour > 0, each take counts one firing in the current clock
+ * hour. Once the count passes the budget, due jobs are deferred to the end
+ * of the window instead of running: an alarm loop then costs at most the
+ * budget plus one deferred wake per hour, while legit jobs still run at the
+ * top of the next hour. The counter is a storage write per firing, only on
+ * deployments that opt in.
+ *
  * @param {{ get: Function, put: Function, setAlarm?: Function, deleteAlarm?: Function }} storage
  * @param {number} [now]
+ * @param {number} [budgetPerHour]
  * @returns {Promise<Array<{ id: string } & AlarmJob>>}
  */
-export async function takeDueDoAlarmJobs(storage, now = Date.now()) {
+export async function takeDueDoAlarmJobs(storage, now = Date.now(), budgetPerHour = 0) {
   if (!storage) return [];
   const jobs = parseAlarmJobs(await storage.get(ALARM_JOBS_KEY));
   const { due, remaining } = splitDueAlarmJobs(jobs, now);
+  const budget = Number.isFinite(budgetPerHour) && budgetPerHour > 0 ? Math.floor(budgetPerHour) : 0;
+  if (budget > 0) {
+    const windowStart = Math.floor(now / ALARM_BUDGET_WINDOW_MS) * ALARM_BUDGET_WINDOW_MS;
+    const raw = await storage.get(ALARM_BUDGET_KEY);
+    const sameWindow = raw && Number(raw.windowStart) === windowStart;
+    const count = (sameWindow ? Number(raw.count) || 0 : 0) + 1;
+    await storage.put(ALARM_BUDGET_KEY, { windowStart, count });
+    if (count > budget && due.length > 0) {
+      const deferredAt = windowStart + ALARM_BUDGET_WINDOW_MS;
+      for (const job of due) remaining.set(job.id, { dueAt: deferredAt, kind: job.kind });
+      await persistAndArm(storage, remaining);
+      return [];
+    }
+  }
   await persistAndArm(storage, remaining);
   return due;
 }

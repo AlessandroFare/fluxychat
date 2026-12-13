@@ -7,8 +7,17 @@
     <RootNamespace>FluxyChat</RootNamespace>
     <AssemblyName>FluxyChat.Sdk</AssemblyName>
     <Version>0.1.0</Version>
-    <Description>FluxyChat .NET SDK skeleton — REST client for rooms, messages, inbox, push.</Description>
+    <Description>FluxyChat .NET SDK skeleton: REST client for rooms, messages, inbox, push.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://fluxychat.com</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/AlessandroFare/fluxychat</RepositoryUrl>
+    <PackageTags>chat;realtime;websocket;cloudflare;agents</PackageTags>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
 </Project>

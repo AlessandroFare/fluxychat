@@ -29,6 +29,11 @@ const LEGAL_LINKS = [
     note: "No training on your content for public models. Providers see a turn only when you configure them.",
   },
   {
+    label: "Accessibility statement",
+    href: "/accessibility",
+    note: "Axe in CI on public pages. WCAG 2.2 AA conformance not claimed until a manual audit lands.",
+  },
+  {
     label: "Privacy policy and terms",
     href: HOSTED_PATHS.privacyPolicy,
     note: "What we collect, why, and the contract for the hosted service.",
