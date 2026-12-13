@@ -282,11 +282,15 @@ export function MessageItem({
   });
   const hasReactions = Boolean(reactions && Object.keys(reactions).length > 0);
   const isDeleted = Boolean(m.deletedAt);
-  const iaLabel = m.metadata?.aiDisclosure
-    ? "IA"
-    : agentLabel === "agent"
-      ? "IA"
-      : agentLabel;
+  // Art. 50: the badge text itself must say AI out loud. A two-letter code
+  // is not clear identification at first interaction, so show the
+  // disclosure string from the Worker when present, else plain "AI agent".
+  const iaLabel =
+    typeof m.metadata?.aiDisclosure === "string" && m.metadata.aiDisclosure.trim()
+      ? m.metadata.aiDisclosure
+      : agentLabel !== "agent"
+        ? agentLabel
+        : "AI agent";
 
   return (
     <Message align={align} className={cn("gap-1", className)} data-testid={testId} data-streaming={dataStreaming} data-message-id={dataMessageId}>

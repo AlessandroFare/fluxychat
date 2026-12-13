@@ -7,6 +7,18 @@ description: "How FluxyChat maps to Regulation (EU) 2024/1689: risk classificati
 
 FluxyChat ships technical controls aligned with the [EU Artificial Intelligence Act](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32024R1689) (Regulation 2024/1689). This is not legal advice. Pair with your counsel for formal conformity assessment.
 
+## Timeline and roles (read this first)
+
+Dates below follow the consolidated text after the Digital Omnibus on AI (Regulation (EU) 2026/1744, in force 27 July 2026). Art. 50 transparency applies from 2 August 2026, and its marking transition for systems already on the market ended on 2 December 2026. High-risk rules apply from 2 December 2027 for Annex III systems and from 2 August 2028 for Annex I regulated products. Older summaries that still cite 2 August 2026 for high-risk duties predate the Omnibus.
+
+Three roles carry different duties, and only one of them is yours as our customer in most deployments:
+
+- **Provider of the model (GPAI).** Whoever puts a general-purpose model on the market. FluxyChat calls external LLM providers you configure today, so this role is not FluxyChat unless we ship our own model under our name.
+- **Provider of the AI system.** Whoever puts the system on the market under their own name with an intended purpose (Art. 25 chain rules apply).
+- **Deployer.** Whoever uses agents in their own rooms for their own purpose. The deployer keeps logs under its control for at least six months where Art. 26(6) applies, assigns competent human oversight, and informs the provider and authorities of serious incidents. FluxyChat's job is to make that role possible: instructions, exportable logs, and human oversight mechanics (HITL). "AI Act compliant" as a label for a use case stays with the deployer and counsel.
+
+One hard boundary for the roadmap on both sides: emotion recognition at work or in education is a prohibited practice (Art. 5), not a high-risk feature to gate. Do not sell worker sentiment scoring in rooms in the EU.
+
 ## Console: compliance hub
 
 Open [EU AI Act](/ai-governance/eu-ai-act) in the dashboard (also under Trust → EU AI Act):
@@ -81,7 +93,7 @@ Document each agent's intended purpose before production. Most team-chat agents 
 - Conformity assessed checkbox on high-risk agent profiles (blocks run until set)
 - Provider legal name and contact in project settings
 - GPAI: register foundation models in AI Governance; use provider DPAs
-- **Art. 50 product surface:** `participantType`, IA badge, first-contact notice, HMAC marks, export. See the [Art. 50 checklist](/docs/features/art-50-checklist). Tools are not a legal guarantee.
+- **Art. 50 product surface:** `participantType`, AI badge, first-contact notice, HMAC marks, export. See the [Art. 50 checklist](/docs/features/art-50-checklist). Tools are not a legal guarantee.
 
 ## API reference
 

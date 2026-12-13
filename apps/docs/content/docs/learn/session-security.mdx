@@ -36,6 +36,16 @@ The SDK's FluxyRealtimeProvider handles refresh transparently. Configure refresh
 >
 ```
 
+## Live session checklist
+
+Long-lived connections and long agent runs cross token expiry in ways short requests do not. Cover these cases explicitly in your integration:
+
+- **Refresh before expiry, not after failure.** Configure the provider refresh buffer (for example 60 seconds) so a WebSocket reconnect or a new run never starts with a token that dies mid-run. A run that fails with Worker auth errors at the expiry minute is the signature of a missing buffer.
+- **Server-side runs need a minting path.** If your backend (or an embedded agent host such as the CopilotKit example) holds the credential, mint a fresh token from your secret API key and cache it only until shortly before its `expiresIn`. Do not park a static JWT in env and discover expiry from failed runs. The CopilotKit example in `examples/copilotkit-fluxychat` does exactly this when `FLUXY_API_KEY` is set.
+- **Anonymous to authenticated upgrade.** When a guest session becomes a signed-in session, re-mint identity-bound tokens and rebind the live connection to the new user id; do not let the old anonymous client id keep writing under the new identity.
+- **Sign-out and revocation.** On sign-out, close or rebind live sockets for that user instead of letting an open socket keep sending under the pre-sign-out identity until it drops.
+- **Cross-origin credentials.** If tokens ride cookies cross-origin, the token endpoint must answer with credentialed CORS (`Access-Control-Allow-Credentials` plus an explicit origin, never `*` with credentials). A missing header fails silently in browsers and looks like a server outage at the first refresh.
+
 ## Preventing session fixation
 
 FluxyChat rotates the refresh token on every use (refresh token rotation). If a stolen refresh token is used, the legitimate user's next refresh will fail, forcing re-authentication.

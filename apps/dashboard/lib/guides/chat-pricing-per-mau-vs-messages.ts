@@ -20,8 +20,8 @@ export const CHAT_PRICING_GUIDE: GuideContent = {
         "Scenario: 200 messages sent per MAU per month; Pusher counted at fan-out ×4 (1 publish + 3 average deliveries); Liveblocks at 60 collaboration minutes per MAU per month. Full model with 1K/10K/50K rows: /compare#parity-costs.",
       ],
       bullets: [
-        "10K MAU: FluxyChat Pro $50 · Pusher Startup $49 (at this fan-out) · Ably Pro from $290 · Stream Start $399 · Liveblocks ≈$1,200 in minutes.",
-        "50K MAU: FluxyChat Team $99 · Pusher Pro $99 · Ably Pro from $1,450 · Stream Start ≈$3,999 with overages · Liveblocks ≈$6,000 in minutes.",
+        "10K MAU: FluxyChat Pro $50 · Pusher Startup $49 (at this fan-out) · Ably Pro $29/mo billed annually at 1K MAU (10K MAU sits behind its calculator; $290 would be a linear $29/1K illustration, not a fetched quote) · Stream Start $399 billed annually · Liveblocks ≈$1,200 in minutes.",
+        "50K MAU: FluxyChat Team $99 · Pusher Pro $99 · Ably Pro calculator-priced (linear illustration $1,450, not a fetched quote) · Stream Start ≈$3,999 with overages · Liveblocks ≈$6,000 in minutes.",
         "Change the assumptions and the winner changes: at very high fan-out Pusher climbs tiers fast; at very low message volume per MAU, per-MAU pricing can win. Run your real numbers, not a blog's.",
       ],
     },

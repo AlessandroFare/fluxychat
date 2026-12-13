@@ -17,7 +17,8 @@ Browser (CopilotChat)
   -> CopilotRuntime calls the "fluxy" agent
   -> FluxyAgent (HttpAgent subclass, server side)
   -> POST {FLUXY_WORKER_URL}/ag-ui/run            (FluxyChat Worker, SSE)
-       Authorization: Bearer {FLUXY_DEMO_JWT}     (server env only)
+       Authorization: Bearer {room JWT}           (server env only; minted per room
+                                             when FLUXY_API_KEY is set)
        forwardedProps: { agentId, roomId }
        threadId: { roomId }
   -> AG-UI events stream back to the chat
@@ -28,8 +29,11 @@ Facts that matter:
 - The Worker reads `forwardedProps.agentId` (required) and
   `forwardedProps.roomId` (falls back to `threadId`). The subclass above
   injects both on every run and forces one AG-UI thread per Fluxy room.
-- The browser never sees the Fluxy JWT. It is read from `FLUXY_DEMO_JWT` in
-  `app/api/copilotkit/route.ts`, which runs only on the server.
+- The browser never sees the Fluxy credential. It stays in
+  `app/api/copilotkit/route.ts`, which runs only on the server: with
+  `FLUXY_API_KEY` set the route mints a room-scoped JWT per room and caches
+  it until shortly before expiry; without it, it attaches the static
+  `FLUXY_DEMO_JWT`.
 - `roomId` and `agentId` come from `FLUXY_ROOM_ID` / `FLUXY_AGENT_ID` by
   default. Appending `?roomId=...&agentId=...` to the runtime endpoint
   overrides them for that request (useful for manual checks with curl).
@@ -84,12 +88,14 @@ Copy `.env.example` to `.env.local` in this folder and fill it in:
 | Variable | Meaning |
 | --- | --- |
 | `FLUXY_WORKER_URL` | Worker base URL, e.g. `http://127.0.0.1:8787` |
-| `FLUXY_DEMO_JWT` | Member JWT for the room. Server side only, never `NEXT_PUBLIC_` |
+| `FLUXY_API_KEY` | Preferred. Secret `fc_` key: the host mints fresh room JWTs and caches each until shortly before expiry. Server side only |
+| `FLUXY_USER_ID` | Identity for minted tokens, default `demo-user` |
+| `FLUXY_DEMO_JWT` | Fallback static member JWT when `FLUXY_API_KEY` is empty. Dies at its own expiry. Server side only, never `NEXT_PUBLIC_` |
 | `FLUXY_AGENT_ID` | Existing room agent id (`forwardedProps.agentId`) |
 | `FLUXY_ROOM_ID` | Existing room id (`forwardedProps.roomId`), default `dev-local-general` |
 
-If `FLUXY_DEMO_JWT` is missing, `/api/copilotkit` answers 500 with a short
-explanation instead of calling the Worker.
+If neither `FLUXY_API_KEY` nor `FLUXY_DEMO_JWT` is set, `/api/copilotkit`
+answers 500 with a short explanation instead of calling the Worker.
 
 ## Run it
 
@@ -128,8 +134,11 @@ Production build: `npm run build && npm run start`.
   JWT, and the runtime is configured with open thread access so the demo
   works without per-user identity. Do not expose this host publicly as is:
   anyone who can reach it can spend runs against that room and agent.
-- No token refresh. When the JWT expires, runs start failing with Worker
-  auth errors. Mint a new token and restart (or reload the env).
+- Token refresh depends on how you configure the host. With `FLUXY_API_KEY`
+  set, the route mints a fresh room JWT when the cached one approaches expiry
+  (60 seconds or 20% of TTL before `expiresIn`), so runs do not die at the
+  hour boundary. With only the static `FLUXY_DEMO_JWT`, there is no refresh:
+  when it expires, runs fail with Worker auth errors until you mint a new one.
 - The CopilotKit runtime prints a telemetry notice at startup. Set
   `COPILOTKIT_TELEMETRY_DISABLED=true` in `.env.local` to opt out.
 

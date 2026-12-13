@@ -56,3 +56,15 @@ Built-in FluxyChat MCP tools are logged automatically when invoked through the w
 - Treat `instructions` as security policy: they are shown to agents and stored per tenant.
 - Audit entries retain server/tool names and outcome hashes, not full argument payloads (PII minimization).
 - Pair with [AI Governance](/docs/guides/enterprise/ai-governance) for risk-tier evaluations on tools and models.
+
+## Authentication checklist (verify before you expose MCP)
+
+Public reporting in December 2026 described MCP servers that accepted connections without validating the caller, letting one user's agent reach another user's data. FluxyChat's MCP endpoints require a valid project JWT, and a token carrying a `roomId` claim can only reach that one room through MCP tools. There is no OAuth server and no separate read-only/write scope today. Before you expose MCP beyond your own backend, verify against your deployment:
+
+- An unauthenticated request to your MCP endpoint is rejected (no tool list, no data).
+- A token minted for room A cannot read or write room B through MCP tools, including project-level tools.
+- Tokens are minted server-side with the secret API key, held by your backend only, with short TTLs and per-agent identities instead of one shared user.
+- Revocation works by `jti` where your deployment supports it, and a revoked token fails on the next MCP call, not only at WebSocket connect.
+- Tool descriptions state required scope and side effects, so an agent cannot mistake a write tool for a read.
+
+If any check fails in your deployment, treat MCP as backend-only until it passes.

@@ -24,6 +24,11 @@ const LEGAL_LINKS = [
     note: "Cloudflare, Vercel, Clerk, Stripe, plus any LLM vendor you turn on.",
   },
   {
+    label: "AI data use",
+    href: HOSTED_PATHS.aiDataUse,
+    note: "No training on your content for public models. Providers see a turn only when you configure them.",
+  },
+  {
     label: "Privacy policy and terms",
     href: HOSTED_PATHS.privacyPolicy,
     note: "What we collect, why, and the contract for the hosted service.",
@@ -146,7 +151,10 @@ export default function TrustPage() {
           <ul className={styles.trustClaimList}>
             <li>Not a helpdesk, CRM, or social graph.</li>
             <li>Not end-to-end encrypted. Room envelopes are optional and operator-readable.</li>
-            <li>Not a HIPAA service. Health demos are not HIPAA.</li>
+            <li>
+              Not a HIPAA service. No BAA is offered: do not put PHI in hosted FluxyChat. Health
+              demos are not HIPAA.
+            </li>
             <li>Not a multi-region SLO. Cloudflare PoP and RTT numbers are Cloudflare&apos;s.</li>
             <li>Not a finished omnichannel suite. Bridges require your vendor apps.</li>
           </ul>

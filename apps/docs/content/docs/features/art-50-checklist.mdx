@@ -5,7 +5,7 @@ description: What FluxyChat ships for EU AI Act Art. 50 vs what remains your leg
 
 # Art. 50 transparency checklist
 
-This is a **product mapping**, not a legal opinion. Regulation (EU) 2024/1689 Art. 50 interaction transparency applies from **2 August 2026** (no grace period). Art. 50(2) marking for systems already on the market has a grace window to **2 December 2026**. Confirm dates and scope with counsel.
+This is a **product mapping**, not a legal opinion. Regulation (EU) 2024/1689 Art. 50 interaction transparency applies from **2 August 2026** (no grace period). The Art. 50(2) marking transition for systems already on the market ended on **2 December 2026**. Confirm dates and scope with counsel.
 
 Hosted FluxyChat is beta. Self-host the MIT Cloudflare room layer if you need the code under your own account.
 
@@ -14,7 +14,7 @@ Hosted FluxyChat is beta. Self-host the MIT Cloudflare room layer if you need th
 | Control | Where |
 | --- | --- |
 | `participantType: human \| ai` on protocol messages | Worker persist + WebSocket announce |
-| Visible **IA** badge on agent bubbles | `@fluxy-chat/ui` `MessageItem` |
+| Visible AI badge (disclosure text, or "AI agent") on agent bubbles | `@fluxy-chat/ui` `MessageItem` |
 | First-contact notice (per project, default on) | Room banner + `metadata.firstContactInRoom` |
 | HMAC-signed machine-readable mark | `messages.metadata_json` |
 | Marks export | `GET /admin/eu-ai-act/art-50-marks` and console **Art. 50 marks** |

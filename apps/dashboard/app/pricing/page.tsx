@@ -79,7 +79,7 @@ const COMPARISON_ROWS: { feature: string; values: Record<string, string> }[] = [
   },
   {
     feature: "SSO / SAML",
-    values: { free: "Unavailable on hosted", starter: "Unavailable on hosted", pro: "Unavailable on hosted" },
+    values: { free: "Off on free hosted", starter: "On by default (paid)", pro: "On by default (paid)" },
   },
   { feature: "Audit logs", values: { free: "No", starter: "No", pro: "Contact us" } },
 ];
@@ -180,7 +180,8 @@ export default function PricingPage() {
           </div>
           <p className={styles.planNote}>
             <strong>What the same chat costs elsewhere:</strong> at 10K MAU, Stream Start lists
-            $399/mo and Ably Pro from $290/mo; FluxyChat Pro is $50/mo at that message volume.{" "}
+            $399/mo billed annually; Ably Pro lists $29/mo billed annually at 1K MAU (its 10K MAU
+            price sits behind a calculator). FluxyChat Pro is $50/mo at that message volume.{" "}
             <Link href="/compare#parity-costs">
               Full parity table with 1K/10K/50K scenarios
             </Link>
@@ -193,9 +194,9 @@ export default function PricingPage() {
           </div>
           <p className={styles.sectionLead}>
             Higher limits: email{" "}
-            <a href="mailto:founder@fluxychat.com">founder@fluxychat.com</a>. Hosted login does not
-            include SAML. Self-host keeps the same SDK and moves the Worker to your Cloudflare
-            account.
+            <a href="mailto:founder@fluxychat.com">founder@fluxychat.com</a>. Hosted SAML SSO is on
+            by default for paid plans; free hosted projects stay off. Self-host keeps the same SDK
+            and moves the Worker to your Cloudflare account.
           </p>
         </div>
       </section>

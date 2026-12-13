@@ -154,7 +154,7 @@ export function LandingPricingSection() {
           <a className="text-slate-300 underline underline-offset-2" href="mailto:support@fluxychat.com">
             support@fluxychat.com
           </a>
-          . Hosted login does not include SAML.
+          . Hosted SAML SSO is on by default for paid plans; free hosted projects stay off.
         </p>
 
         <div className="mx-auto mt-12 max-w-2xl space-y-3">

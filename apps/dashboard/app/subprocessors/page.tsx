@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { MarketingShell } from "../components/marketing-shell";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
-import { SUB_PROCESSORS } from "@/lib/privacy-legal-copy";
+import { DEMO_SUB_PROCESSORS, SUB_PROCESSORS, SUB_PROCESSORS_UPDATED } from "@/lib/privacy-legal-copy";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import styles from "../landing/landing-c.module.css";
 
@@ -37,10 +37,29 @@ export default function SubprocessorsPage() {
                 <td data-label="Role">{row.role}</td>
               </tr>
             ))}
+          </tbody>
+        </table>
+        <p className={styles.legalBody}>
+          Last updated: {SUB_PROCESSORS_UPDATED}. When a production subprocessor changes, this
+          page is updated before the change where practical. Customers under a signed MSA can
+          object to a new subprocessor through their MSA contact; self-hosting on your own
+          Cloudflare account removes the hosted rows above.
+        </p>
+        <h2 className={styles.pageH2}>Demo only, not production</h2>
+        <table className={styles.legalTable}>
+          <thead>
             <tr>
-              <td data-label="Name">Vercel</td>
-              <td data-label="Role">Hosts the marketing site and console (Next.js).</td>
+              <th scope="col">Name</th>
+              <th scope="col">Role</th>
             </tr>
+          </thead>
+          <tbody>
+            {DEMO_SUB_PROCESSORS.map((row) => (
+              <tr key={row.name}>
+                <td data-label="Name">{row.name}</td>
+                <td data-label="Role">{row.role}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
         <p className={styles.legalClosing}>

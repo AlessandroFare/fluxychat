@@ -128,7 +128,7 @@ const GROUPS: FeatureGroup[] = [
     items: [
       {
         title: "SSO / SAML & SCIM",
-        description: "SAML and SCIM settings for self-hosted projects. Hosted SAML stays off.",
+        description: "SAML SSO for self-hosted projects, and on by default for paid hosted plans. SCIM tokens for provisioning.",
         href: "/settings/identity",
         hrefLabel: "Identity settings",
       },

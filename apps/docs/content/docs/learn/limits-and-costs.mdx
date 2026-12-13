@@ -85,6 +85,15 @@ Hourly kill-switch semantics, stated plainly:
 - A failed usage lookup fails open, matching the monthly usage lookup.
 - Nested `run_agent` tool calls are not invokes and are not counted. Scheduled agent fires, ambient agents, and `POST /ag-ui/run` do not pass through this hourly counter today.
 
+## What the budgets above do not cover
+
+The four ceilings above bound agent invokes and tokens. Two cost traps sit outside them, and a bill can grow through either while every agent budget stays green:
+
+- **Alarm loops.** A Durable Object alarm bills one request plus handler duration per firing. If a job reschedules itself on a short fixed interval, or retries without growing backoff, the object can spend while no user and no agent is active. The scheduler in this codebase arms the single alarm slot only when it is empty or a new deadline is earlier (`getAlarm()` guard, see the Alarms row in What drives cost), and failed work retries with exponential backoff capped at 30 minutes. New code that calls `setAlarm` directly must keep the same guard: check `getAlarm()` before scheduling, and never loop on a fixed sub-second interval.
+- **D1 rows read.** History, replay, and search bill rows read, not rows returned. A room-scoped query without an indexed prefix reads the table on every call, including replay on reconnect (capped at 500 rows per connect in the table above). Keep hot queries on indexed prefixes such as `(project_id, room_id, created_at)`; the room cost ledger counts per-room frames and alarms, so run a staging hour and read it before production traffic.
+
+The belt outside both traps is the Cloudflare account spend limit: it caps Workers and Durable Objects spend separately and can alert before the cap. Set it in every production account, hosted or self-hosted, sized to the bill you chose.
+
 ## Anti-runaway checklist
 
 - **Keep hibernation on.** Room sockets use `acceptWebSocket`, never a long-lived `accept()` pin. Idle connected time should not hold the object in memory: see the [hibernation cost page](/docs/learn/durable-objects-hibernation-cost).

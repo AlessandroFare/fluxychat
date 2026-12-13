@@ -76,13 +76,13 @@ Limits to state plainly:
 
 ## Who can read what
 
-| Actor | Normal room | Room with agents | Envelope room |
-| --- | --- | --- | --- |
-| Room member | Reads the timeline subject to membership and visibility rules | Also sees approval cards and tool records for turns they run or approve | Fetches the unwrapped room key from `GET /rooms/:id/e2e-key` and decrypts in the client |
-| Operator with Worker secrets | Can read stored plaintext in D1 and Durable Object state | Sets the model provider and the keys it runs with | Can unwrap the room key with `WEBHOOK_SECRET_ENCRYPTION_KEY` and decrypt stored envelopes |
-| Configured LLM provider | Receives nothing until a turn runs | Receives prompt, allowed room context, and tool results in plaintext to the model | Same as the agent column for turns that run in that room |
-| Holder of a valid MCP token | Reads and writes within JWT and membership rules through room MCP tools | Same token rules when a tool call triggers or reads agent output | Reads stored content as returned by the API; envelope rows stay ciphertext unless the reader also holds the room key |
-| Access to D1 or backups | Reads message history directly | Same, plus any run or audit records stored there | Reads ciphertext rows. Without the wrapping secret, the rows alone do not give readable text |
+| Actor | Normal room | Room with agents | Envelope room | Confidential room (experimental) |
+| --- | --- | --- | --- | --- |
+| Room member | Reads the timeline subject to membership and visibility rules | Also sees approval cards and tool records for turns they run or approve | Fetches the unwrapped room key from `GET /rooms/:id/e2e-key` and decrypts in the client | Reads only epochs wrapped for a device whose seed they hold; new devices need pairing from an existing member |
+| Operator with Worker secrets | Can read stored plaintext in D1 and Durable Object state | Sets the model provider and the keys it runs with | Can unwrap the room key with `WEBHOOK_SECRET_ENCRYPTION_KEY` and decrypt stored envelopes | Stores opaque wraps and ciphertext only; holds no seed and no confidential room secret to unwrap |
+| Configured LLM provider | Receives nothing until a turn runs | Receives prompt, allowed room context, and tool results in plaintext to the model | Same as the agent column for turns that run in that room | Receives nothing: agent turns are refused in confidential rooms |
+| Holder of a valid MCP token | Reads and writes within JWT and membership rules through room MCP tools | Same token rules when a tool call triggers or reads agent output | Reads stored content as returned by the API; envelope rows stay ciphertext unless the reader also holds the room key | MCP access is refused by design; no readable timeline is served through MCP tools |
+| Access to D1 or backups | Reads message history directly | Same, plus any run or audit records stored there | Reads ciphertext rows. Without the wrapping secret, the rows alone do not give readable text | Reads ciphertext rows and opaque wraps. Without a member seed, they do not yield readable text |
 
 On backups and PITR, keep the two stores separate:
 
@@ -98,7 +98,7 @@ Accept operator readability and design for it. Keep the room as the record: appr
 
 ### Confidential documents
 
-Do not use agent rooms for confidential documents, and do not treat the envelope as a client-side confidential room. Client-side confidential rooms are not available today. Keep the documents in a system built for that job and link or export summaries into the room instead of pasting the source text. If you self-host, the operator reader is you, which changes the decision but not the mechanics.
+Do not use agent rooms for confidential documents, and do not treat the envelope as a client-side confidential room. The client-side confidential flow described above is experimental: it exists in the SDK and Worker, but it is not a claimed E2EE product, has no MLS and no per-device revocation (one seed derives one identity on every device), and fails closed where wraps or WebCrypto are unavailable. Keep regulated documents in a system built for that job and link or export summaries into the room instead of pasting the source text. If you self-host, the operator reader is you, which changes the decision but not the mechanics.
 
 ### Regulated work
 
@@ -106,14 +106,15 @@ Work from the written processor terms, not from this page. The hosted DPA is pub
 
 ## Roadmap declared
 
-True client-side E2EE is not shipped. Shipping it would be a key management product, not a flag:
+True client-side E2EE as a claimed product is not shipped. Shipping it would be a key management product, not a flag. Already present in the experimental flow above: keys derived from a device-held seed with no server copy of the seed, pairing wraps for new devices, and a minimum-epoch rejection when a member is removed (online confidential clients rotate when the server announces the removal; a presence leave alone does not rotate). Still missing before any claim:
 
-- Keys generated and held on member devices only, with no server copy to unwrap.
-- A join and leave story: how a new member receives the room key, and how the key rotates when a member leaves. In the confidential room code, removing a member raises a minimum epoch that rejects sends under the old epoch until a remaining member holding the current secret publishes the next epoch. Online confidential clients rotate when the server announces the removal; a presence leave alone does not rotate.
-- A recovery story for lost devices, because a server-side key fetch is exactly what this model removes.
+- External cryptographic review of the flow, signed by a reviewer.
+- MLS-grade forward secrecy and per-device revocation, instead of one seed identity shared across a user's devices.
+- A transparent key directory, instead of out-of-band fingerprint checks as the only substitution defense.
+- A recovery story beyond backup code and pairing, because a server-side key fetch is exactly what this model removes.
 - A decision on search, presence, and replay for content the server cannot read.
 
-Agents would be excluded from confidential rooms by explicit design if this ever ships, because a server-side agent turn needs readable content. There is no date or promise attached to this section. Roadmap notes about Double Ratchet or MLS elsewhere in the docs are not a shipped feature.
+Agents and MCP are excluded from confidential rooms by explicit design and by test (403 `confidential_room`), because a server-side agent turn needs readable content. There is no date or promise attached to this section. Roadmap notes about Double Ratchet or MLS elsewhere in the docs are not a shipped feature.
 
 ## Related
 

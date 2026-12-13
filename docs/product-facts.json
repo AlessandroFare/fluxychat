@@ -21,6 +21,6 @@
     "agent": "0.2.3"
   },
   "bridges": "You create the Slack, Discord, Telegram, WhatsApp, or Teams app. Not a 14-channel helpdesk. We do not sell a WhatsApp channel.",
-  "hostedSaml": false,
+  "hostedSaml": true,
   "verticalsOnHome": true
 }

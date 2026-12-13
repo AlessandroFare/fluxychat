@@ -17,7 +17,8 @@ FluxyChat does not silently pick a model for your hosted project.
 
 - **Hosted tenants bring their own keys.** Worker-level LLM keys may only be used by the platform operator project (or when an operator explicitly allows a fallback). Tenant projects configure per-project LLM credentials. If no provider is configured, in-room agents do not call one.
 - **Self-host operators set the keys.** The Worker reads the standard env vars in `apps/worker/.dev.vars.example` (for example `AI_BASE_URL` and `AI_API_KEY`, or per-provider keys) and can route through a gateway you control: set `AI_GATEWAY_URL`, or `AI_GATEWAY_ACCOUNT_ID` plus `AI_GATEWAY_ID`, to send traffic via Cloudflare AI Gateway instead of a direct provider call.
-- **Only named routes appear on this page.** The LLM routes already named in our public lists are OpenAI and Anthropic (or your gateway), plus OpenCode Zen as an optional demo model. Naming a route here or in `.dev.vars.example` does not mean hosted FluxyChat sends your project data there. A provider only receives your data when you configure it.
+- **Only named routes appear on this page.** The LLM routes already named in our public lists are OpenAI and Anthropic (or your gateway), plus OpenCode Zen as a demo curl example only, not a production route. Naming a route here or in `.dev.vars.example` does not mean hosted FluxyChat sends your project data there. A provider only receives your data when you configure it.
+- **Chat without any LLM exists and is a supported mode.** With no provider configured, rooms, presence, history, webhooks, and manual HITL approvals work without any model call. Configure a provider only for the rooms that need agent turns.
 
 Bring your own gateway if your policy requires one. In that case the gateway operator, not FluxyChat, is the party that sees the prompts on that leg.
 
@@ -26,6 +27,8 @@ Bring your own gateway if your policy requires one. In that case the gateway ope
 The DPA Instructions clause says hosted FluxyChat processes your data to provide the Worker APIs, dashboard, and related support, does not sell it, and does not use it to train public models. That commitment covers FluxyChat's own use of your data.
 
 It does not override the terms of the model provider you configure. If that provider trains on API inputs under its plan, or retains prompts for abuse monitoring, that is between you and the provider. Check their data terms before you put regulated or sensitive text in an agent room.
+
+Run and audit rows are used to operate the service (support, billing reconciliation, debugging, and your own agent eval datasets when you supply them). They are not sold, and they are not used to train public models. Content arriving from external integrations follows the same rule: the `no_train` handling applied to integration payloads in the war-room kit is a product rule, not a certification.
 
 ## What a run stores
 
@@ -53,7 +56,7 @@ The seeded default retention policies in the Worker schema are:
 | Usage records | 730 days |
 | Webhook deliveries | 30 days |
 
-A nightly scheduled purge deletes rows past the cutoff for policies with auto-purge on. A project carrying its own policy rows is governed by those rows. The DPA Retention clause points at the privacy policy for the same defaults, and lets you shorten retention in project settings where the Worker supports it.
+A nightly scheduled purge deletes rows past the cutoff for policies with auto-purge on. A project carrying its own policy rows is governed by those rows. The DPA Retention clause points at the privacy policy for the same defaults, and lets you shorten retention in project settings where the Worker supports it. Deployers who must keep logs for at least six months (EU AI Act Art. 26(6) cases) can set longer retention in the EU AI Act project settings, whose default is 365 days: see [EU AI Act readiness](/docs/features/eu-ai-act).
 
 Deletion through the GDPR routes removes agent run rows for the deleted rooms as part of erasure. Legal hold policies, where enabled, keep rows past the default cutoff until the hold is released.
 

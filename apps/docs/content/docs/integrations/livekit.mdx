@@ -60,6 +60,19 @@ function VoiceRoom({ roomId, adminJwt }: { roomId: string; adminJwt: string }) {
 
 For AI voice agents, use [LiveKit Agents](https://docs.livekit.io/agents/) as a separate process. FluxyChat agent runtime can hand off to an agent worker via webhook when a voice session starts.
 
+## Voice agents and the room boundary (Pipecat, LiveKit Agents, OpenAI Realtime)
+
+Voice agents live outside the Worker, in the framework you choose. The boundary is written down here so nobody has to guess where FluxyChat stops:
+
+- **Media stays in your framework.** Live audio runs on LiveKit, Pipecat Cloud, or your chosen realtime provider. FluxyChat never terminates media and never records it.
+- **The room gets events, not audio.** `POST /rooms/:id/voice-bridge` accepts transcripts, tool calls, and approval requests from the bridge and lands them on the room timeline like other room events. Treat a transcript as an elaboration of the conversation, not as a verbatim legal record, unless your bridge guarantees word-for-word output.
+- **Room controls still apply.** Agent budgets, the per-agent kill-switch, and HITL approvals for tool calls are FluxyChat-side controls: a bridged voice agent that wants to act in the room goes through them. Wire the bridge through the room agent path instead of giving the voice process direct Worker access around those gates.
+- **Keep voice agents out of confidential rooms.** Agent access is excluded from confidential rooms by design because a server-side turn needs readable content. A voice agent is still a server-side agent.
+- **Recording and retention are your deployment decision.** FluxyChat stores the transcript events your bridge sends under normal room retention. Whether the media provider records audio, how long it keeps it, and how you announce recording to participants follow your jurisdiction and your provider configuration, not this page.
+- **Fail closed.** Without `LIVEKIT_*` secrets (or your provider's bridge configuration), token and bridge routes answer 503. There is no stub audio path pretending to work.
+
+For huddles (human voice stages with LiveKit media and room signaling), see [Voice huddles](/docs/core/voice-huddles). The bridge path above is the lab surface documented in [Labs](/docs/labs): proven enough to build a pilot on, not an SLA.
+
 ## References
 
 - [LiveKit overview](https://docs.livekit.io/intro/overview/)

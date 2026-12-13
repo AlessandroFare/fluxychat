@@ -20,7 +20,18 @@ Every deployment, hosted or self-hosted, runs on Cloudflare primitives declared 
 
 D1 and R2 locations are choices you make in your own Cloudflare account at creation time (self-host): the Worker code does not pin them. For hosted deployments, region selection follows the hosted account configuration; ask for your project region in writing before you promise residency to a customer.
 
-EU Durable Object jurisdiction is a self-host option: set `jurisdiction: "eu"` in `fluxy.config.js`, then run `node scripts/apply-do-jurisdiction.mjs --write` to apply it to the DO bindings. That sets DO jurisdiction only; it does not move D1 or R2.
+EU Durable Object jurisdiction is a self-host option: set `jurisdiction: "eu"` in `fluxy.config.js`, then run `node scripts/apply-do-jurisdiction.mjs --write` to apply it to the DO bindings. That sets DO jurisdiction only; it does not move D1 or R2. D1 jurisdiction (eu, fedramp, us) can only be chosen when the database is created and cannot be added later, so an EU-only hosted deployment has to be provisioned that way from the first migration, not switched afterwards.
+
+Hosted residency, per component, stated plainly:
+
+| Component | Region position |
+| --- | --- |
+| Durable Objects (hosted) | Cloudflare account region choices of the hosted deployment; EU jurisdiction is a self-host option today, not an EU-only hosted promise |
+| D1 and R2 (hosted) | Set at provisioning in the hosted Cloudflare account; no per-project EU pin is published today |
+| Dashboard and marketing site (Vercel) | May process outside the EEA under Vercel's terms, as the DPA states |
+| Sign-in (Clerk), billing (Stripe), LLM providers you enable | Each may process outside the EEA. The transfer mechanism per vendor (Data Privacy Framework where the vendor is certified for the relevant categories, otherwise SCCs) is verified at MSA signing, not assumed from a vendor name |
+
+So "EU jurisdiction on Durable Objects in self-host" is a true, narrow claim. It is not EEA residency for a whole hosted deployment until D1, R2, dashboard, auth, billing, and any LLM provider are mapped per component like the table above.
 
 ## Configured-by-you providers (only if enabled)
 

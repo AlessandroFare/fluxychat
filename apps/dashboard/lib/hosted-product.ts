@@ -84,6 +84,7 @@ export const HOSTED_PATHS = {
   status: "/status",
   subprocessors: "/subprocessors",
   dpa: "/dpa",
+  aiDataUse: "/ai-data-use",
   terms: "/terms",
   privacyPolicy: "/privacy-policy",
   forTeams: "/for-teams",

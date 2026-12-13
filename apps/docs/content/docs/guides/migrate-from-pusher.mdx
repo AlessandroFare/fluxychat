@@ -287,6 +287,18 @@ Rollback during the window is a flag flip back to Pusher rendering. It works onl
 
 Webhooks during cutover: register the FluxyChat equivalents (`message.created`, `room.occupied`, `room.vacated`, `member_joined`, `client_event`) pointing at the same handler, and make the handler idempotent by event id. For one window both vendors will call it.
 
+## Exit: leaving FluxyChat later
+
+The exit story is part of the migration decision, so it is written down with the same honesty as the entry story. Symmetrically to step 9:
+
+- **Room history exports.** `GET /export/rooms/{roomId}.markdown` (or `.pdf`) with a Bearer JWT that has room access, capped at 5,000 messages per export with optional `from`/`to` bounds. The SDK wraps it as `exportRoomMarkdown(roomId)` and `exportRoomPdf(roomId)`. Page through exports before you schedule offboarding; do not discover the cap on the last day. See [Room export](/docs/reference/room-export).
+- **Your own copy is the reliable copy.** Messages you webhooked or dual-wrote during cutover exist in your store too. Ephemeral traffic was never history on either vendor: presence, typing, and cursors do not export because they were never persisted, and ephemeral `client_event` frames exist only where you received and stored them.
+- **Agent records.** Run rows and audit records live in the project database, exportable through the GDPR and admin surfaces of your deployment. Export them while the project is live; retention purges apply on schedule (see [Limits and costs](/docs/learn/limits-and-costs)).
+- **Attachments and Yjs documents.** Files in R2 and collaborative document state in room storage are deployment data, not export files. List and download attachments, and export Yjs documents from your clients, while membership and rooms are still active.
+- **Self-host changes the exit physics.** On your own Cloudflare account the data is in stores you control (D1, R2, Durable Objects), and leaving is an infrastructure project, not a vendor negotiation. On hosted, export first, then let retention and offboarding run their documented course.
+
+What does not port anywhere: another vendor's ids, presence semantics, and ephemeral frames. Plan the exit the same way as the entry: inventory, export, verify a sample room end to end, then cut over.
+
 ## Costs to compare, qualitatively
 
 Do not compare a Pusher bill line against a FluxyChat feature list. Compare the metered unit:

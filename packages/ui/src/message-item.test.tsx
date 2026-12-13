@@ -82,7 +82,7 @@ describe("MessageItem bubble variant mapping", () => {
     expect(getByTestId("message-deleted-placeholder")).toHaveTextContent("This message was deleted");
   });
 
-  it("shows IA badge when participantType is ai", () => {
+  it("shows the AI disclosure as badge text when participantType is ai", () => {
     const { container } = render(
       <MessageItem
         message={makeMessage({
@@ -94,6 +94,6 @@ describe("MessageItem bubble variant mapping", () => {
       />,
     );
     const badge = container.querySelector('[data-testid="art50-ia-badge"]');
-    expect(badge).toHaveTextContent("IA");
+    expect(badge).toHaveTextContent("Support (AI)");
   });
 });

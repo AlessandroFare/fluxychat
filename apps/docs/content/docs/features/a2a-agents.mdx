@@ -7,6 +7,8 @@ description: Discover external agents via Agent Card and delegate tasks over HTT
 
 FluxyChat implements an A2A adapter: fetch external Agent Cards, validate HTTPS endpoints, and delegate tasks to remote agents while keeping room context on your Worker.
 
+Status, stated plainly: this is an experimental adapter, present in the Worker and the console, not a certified A2A conformance claim. The Agent Card handling follows the Linux Foundation A2A specification as implemented here, but there is no external conformance test result published for this surface, and task semantics (streaming, push notifications, cancellation depth) follow this implementation, not a compatibility matrix. Treat it as a thin adapter you verify against your remote agent, not as a platform guarantee. Presence, audit export, and HITL remain the supported agent story in rooms today.
+
 ## Console
 
 **Agents → A2A** (`/agents/a2a`)
