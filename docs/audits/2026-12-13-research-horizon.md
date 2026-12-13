@@ -561,6 +561,14 @@ tre piste research3 nella cartella di campagna):
   402/429, fetch X vuoti e login wall anche nel browser in-app. Le due vie di sblocco
   sono registrate in roadmap: `APIFY_TOKEN` impostata dall'utente piu conferma di spesa,
   oppure login X manuale nel browser in-app e rilancio in sola lettura.
+  Aggiornamento post-run (token fornito dall'utente, tetto 5 dollari): due run Xquik
+  ($0.00015/post, 1.707 + 636 record, circa 0,36 dollari) hanno prodotto segnali veri con
+  URL, sintetizzati in roadmap sezione giro 4. I due fatti che cambiano il testo pubblico
+  sono la serie di bill shock da Durable Objects in loop (con aggiustamento Cloudflare in un
+  caso) e Spend Management in open beta da novembre 2026, ora citati in limits-and-costs;
+  i rapporti sul cluster workerd restano claim competitor etichettati come tali. Sul tema
+  migrazioni da Pusher/Socket.IO, X non ha prodotto segnale utilizzabile superiore a
+  HN/GitHub.
 - **Demo:** otto nuove scene registrate (CLI scaffold, embed widget, ricerca conversazioni,
   automation engine, chatbot builder, export transcript, slash commands, custom domain),
   totale 30 video e 16 nella griglia `/features`, tutti poster-first con mounting in

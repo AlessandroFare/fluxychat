@@ -47,6 +47,8 @@ What was verified locally on 2026-12-10, with `workerd` 1.20261209.1 (the binary
 
 What was **not** verified: a real multi-machine cluster. The cluster store must be an `s3://`, `gs://`, or `az://` bucket with conditional writes plus credentials (`AWS_*` for S3/R2); a local directory is rejected by `workerd` itself ("expected s3://bucket[/prefix], gs://bucket[/prefix] or az://container[/prefix]"). This machine had no S3 endpoint or bucket credentials and no local S3 server, so cluster boot stops at loading deployments from the bucket. Leader movement, cross-instance forwarding, and behaviour during an instance failure are therefore unverified here. Do not read the local smoke result as "works in a cluster". Pass `--cluster-bucket s3://bucket/prefix` with real `AWS_*` credentials to attempt a cluster boot with the same script (exit code 3, with the exact `workerd` error, when the bucket cannot be loaded).
 
+Third-party reports in December 2026 describe workerd clusters breaking at around 10k Durable Objects with far worse storage and write costs than production Durable Objects. Treat those as competitor claims, not measurements of your setup, but they reinforce the rule above: do not promise clustered workerd until your bucket-backed load test proves it.
+
 Vendor caveats that apply regardless of this test:
 
 - A cluster runs a single application whose code you trust. `workerd` is not a hardened sandbox (vendor security docs).
@@ -102,7 +104,7 @@ The belt outside both traps is the Cloudflare account spend limit: it caps Worke
 - **Set the hourly kill-switch in production.** `AGENT_INVOKE_BUDGET_PER_ROOM_PER_HOUR` in `[vars]` or as a secret, sized to your busiest legitimate hour. Add a monthly token budget row for every room with agents.
 - **Set the alarm budget in production.** `DO_ALARM_BUDGET_PER_HOUR` caps alarm firings per object per clock hour; past the budget, due jobs defer to the next hour. It bounds the damage of a reschedule loop that the naming and backoff rules missed.
 - **Turn on Cloudflare billing notifications and usage alerts** in the dashboard, and run a staging hour with many idle sockets before production traffic. Read the Durable Object duration metric to confirm hibernation, per the [hibernation cost page](/docs/learn/durable-objects-hibernation-cost).
-- **Set a spend limit.** Cloudflare spending limits cap Workers and Durable Objects spend separately and can alert before you reach the cap (for example at half and near the limit). Set one sized to your expected bill before production traffic, so a runaway loop stops at a number you chose instead of on an invoice.
+- **Set a spend limit.** Cloudflare spending limits cap Workers and Durable Objects spend separately and can alert before you reach the cap (for example at half and near the limit). Set one sized to your expected bill before production traffic, so a runaway loop stops at a number you chose instead of on an invoice. Cloudflare Spend Management entered open beta in November 2026 for Workers and Durable Objects, with spending thresholds that can pause activity when reached: use it as the platform belt on pay-as-you-go accounts, next to `DO_ALARM_BUDGET_PER_HOUR` above.
 - **Do not retry-loop on WebSocket close.** Client retries after close code 1008 multiply connect cost. Back off in the client.
 - **Delete or archive dead rooms** if a deployment creates thousands of idle objects. Storage is billed per object regardless of traffic.
 
