@@ -18,6 +18,7 @@ import {
 import { cMono, cSans } from "../../landing/c-fonts";
 import { LandingFooter, LandingHeader } from "../../landing/landing-chrome";
 import { LandingMotion } from "../../landing/landing-motion";
+import { DemoVideo } from "../../components/demo-video";
 import { RoomPlate } from "../../landing/room-plate";
 import styles from "../../landing/landing-c.module.css";
 
@@ -101,6 +102,19 @@ export default async function RoomPage({ params }: PageProps) {
             <div className={styles.detailHeroPlate}>
               <RoomPlate room={room} variant="detail" />
             </div>
+          </section>
+
+          <section aria-label={`${room.name} demo`}>
+            <h2 className={styles.detailH2}>Watch it run</h2>
+            <DemoVideo
+              slug={room.slug}
+              title={`${room.name} demo`}
+              caption={
+                isLab
+                  ? `${room.name} is a lab surface. This recording is from a scripted lab room; treat the API as movable.`
+                  : `${room.name}, recorded from a scripted demo room on the same socket as chat.`
+              }
+            />
           </section>
 
           <section className={styles.detailGrid}>

@@ -10,6 +10,7 @@ import {
   isClerkClientConfigured,
 } from "@/lib/hosted-product";
 import { formatNumber } from "@/lib/format-number";
+import { DemoVideo } from "../components/demo-video";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
 
@@ -198,6 +199,11 @@ export default function PricingPage() {
             by default for paid plans; free hosted projects stay off. Self-host keeps the same SDK
             and moves the Worker to your Cloudflare account.
           </p>
+          <DemoVideo
+            slug="spend-cap"
+            title="Spend cap demo"
+            caption="Usage against a monthly cap, recorded from a scripted billing room. Agent work pauses at the cap; chat does not."
+          />
         </div>
       </section>
 

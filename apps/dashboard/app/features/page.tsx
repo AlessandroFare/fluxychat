@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
+import { DemoVideo } from "../components/demo-video";
 import { MarketingShell } from "../components/marketing-shell";
 import { SimulatedPreviewBanner } from "../components/simulated-preview-banner";
 import styles from "../landing/landing-c.module.css";
@@ -444,6 +445,17 @@ const FEATURE_STATUS_LEGEND: Array<[FeatureStatus, string]> = [
   ["api", "shipped API/SDK, no console page"],
 ];
 
+const FEATURE_DEMOS: Array<{ slug: string; title: string; caption: string }> = [
+  { slug: "agent-hitl", title: "Agent approval demo", caption: "The agent proposes, a person approves, the decision is logged." },
+  { slug: "mcp-tools", title: "MCP tools demo", caption: "Agents read the room through scoped MCP tools, not raw database access." },
+  { slug: "agui-stream", title: "AG-UI streaming demo", caption: "Text, tool calls, and run state stream over one event feed." },
+  { slug: "reconnect-replay", title: "Reconnect and replay demo", caption: "A dropped connection resumes from a cursor. Nothing is silently lost." },
+  { slug: "unified-inbox", title: "Unified inbox demo", caption: "Web, email, WhatsApp, and Slack land in one queue with one history." },
+  { slug: "moderation-queue", title: "Moderation queue demo", caption: "Flagged messages wait for a human decision, with appeal recorded." },
+  { slug: "audit-export", title: "Audit export demo", caption: "Approval decisions export as evidence, verifiable offline." },
+  { slug: "webhooks-inspect", title: "Webhook deliveries demo", caption: "Signed deliveries you can inspect and resend by hand." },
+];
+
 const FEATURE_ITEMS = GROUPS.flatMap((group) => group.items);
 const UNLABELED_FEATURES = FEATURE_ITEMS.filter((item) => !FEATURE_STATUS[item.title]);
 if (UNLABELED_FEATURES.length > 0) {
@@ -492,6 +504,31 @@ export default function FeaturesPage() {
         A hand-written capability list. Readiness labels say what is production, beta, preview,
         labs, demo, API, or checklist.
       </SimulatedPreviewBanner>
+
+      <section className={styles.pageSection} aria-label="Feature demos">
+        <div className={styles.pageSectionHead}>
+          <span className={styles.pageEyebrow}>Demo</span>
+          <h2 className={styles.pageH2}>Watch the core flows run.</h2>
+        </div>
+        <div className={styles.pageBody}>
+          <p>
+            Short recordings from a scripted demo room per flow. The room pages carry their own
+            demos the same way.
+          </p>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+              gap: 22,
+              marginTop: 18,
+            }}
+          >
+            {FEATURE_DEMOS.map((demo) => (
+              <DemoVideo key={demo.slug} slug={demo.slug} title={demo.title} caption={demo.caption} />
+            ))}
+          </div>
+        </div>
+      </section>
 
       <div className={styles.statusLegend}>
         {FEATURE_STATUS_LEGEND.map(([status, text]) => (

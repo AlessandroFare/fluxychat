@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { buildPageMetadata } from "@/lib/site-metadata";
+import { DemoVideo } from "../components/demo-video";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
 
@@ -144,6 +145,11 @@ export default function TrustPage() {
               <dd>This is not customer KMS and not Proton-style zero-access.</dd>
             </div>
           </dl>
+          <DemoVideo
+            slug="confidential-room"
+            title="Confidential room demo"
+            caption="Experimental confidential flow, recorded from a scripted room. Sealed content is an experiment, not an E2EE claim."
+          />
         </div>
       </section>
 
