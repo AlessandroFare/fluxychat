@@ -7,6 +7,8 @@ People and agents in the same room: chat, shared docs, tool calls. MIT Worker on
 [![stars](https://img.shields.io/github/stars/AlessandroFare/fluxychat)](https://github.com/AlessandroFare/fluxychat/stargazers)
 [![license](https://img.shields.io/github/license/AlessandroFare/fluxychat)](LICENSE)
 
+[![FluxyChat demo room](apps/dashboard/public/demos/chat-core.jpg)](https://fluxychat.com/demo)
+
 ▶ [Watch the rooms in action](videos/fluxychat-redesign/fluxychat-redesign.mp4) — 30s product film (vertical). Live demo room: [fluxychat.com/demo](https://fluxychat.com/demo).
 
 > **Open beta.** Self-host is MIT. [Try hosted](https://fluxychat.com) · [Guides](https://fluxychat.com/guides) · [Compare](https://fluxychat.com/compare) · [Public docs](https://docs.fluxychat.com) · [npm SDK](https://www.npmjs.com/package/@fluxy-chat/sdk) · **Support:** support@fluxychat.com · **Founder:** founder@fluxychat.com
@@ -32,7 +34,7 @@ People and agents in the same room: chat, shared docs, tool calls. MIT Worker on
 - **Realtime:** rooms, presence, Yjs (second binary socket), SSE/polling as `degraded-http`, inbox
 - **AI:** `invokeAgent` writes the room timeline. Copilot UI is a side panel you wire to your model.
 - **Ingest:** HTTP IoT/fleet fan-out (`iot.reading`, `fleet.gps_update`). Not MQTT.
-- **Enterprise:** SSO/SCIM and audit exist on **self-host**. Hosted login does **not** include SAML. SOC 2/HIPAA checklists in-repo are not attestations.
+- **Enterprise:** SSO/SCIM and audit exist on **self-host**. Hosted SAML SSO is on by default for paid plans and off for free hosted projects (`SAML_SSO_ENABLED=false` kills it everywhere). SOC 2/HIPAA checklists in-repo are not attestations.
 - **Bridges:** you create the Slack, Discord, Telegram, WhatsApp, or Teams app. This is not a 14-channel helpdesk. We do not sell a WhatsApp channel. Widget: `@fluxy-chat/ui-kit`. MCP is in the repo.
 
 **Stack:** Cloudflare Workers + Durable Objects (WebSocket, presence) · D1 SQLite at the edge (messages, metadata) · Next.js dashboard · `@fluxy-chat/sdk` + `@fluxy-chat/react`.
@@ -73,6 +75,8 @@ no per-message markup. Agent runs persist streamed partials to D1 with per-itera
 
 ## Get started
 
+**Prerequisites:** Node 22 or newer and pnpm 10 (or corepack pnpm). A Cloudflare account is only needed to deploy the Worker yourself. An LLM API key is only needed for self-hosted agents. The contributor script below (`pnpm run first-message`) writes local secrets to `apps/worker/.dev.vars` and masks them in logs.
+
 ### Fastest path: public room with pk_
 
 ```tsx
@@ -110,7 +114,7 @@ function Chat() {
 }
 ```
 
-`fc_` stays on the server. `pk_` mints an anonymous JWT (`POST /tokens/anonymous`). Pin `@fluxy-chat/sdk@0.7.0` and `@fluxy-chat/react@0.1.12`.
+`fc_` stays on the server. `pk_` mints an anonymous JWT (`POST /tokens/anonymous`). Pin `@fluxy-chat/sdk@0.8.0` and `@fluxy-chat/react@0.1.13` (current pins are enforced by `scripts/check-product-facts.mjs`).
 
 ### Deploy the Worker to your Cloudflare account
 
@@ -138,10 +142,10 @@ No JWT mint. The room must be public. Two browser tabs to see presence.
 
 ```bash
 npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y
-cd my-app && pnpm install && pnpm setup:hosted && pnpm dev
+cd my-app && pnpm setup:hosted && pnpm dev
 ```
 
-Uses the public demo on [api.fluxychat.com](https://api.fluxychat.com). Chat plus FluxyBot in about a minute.
+The CLI already installed dependencies. Setup writes a `pk_` when demo credentials are active on the Worker; otherwise sign in when the tour asks. On [api.fluxychat.com](https://api.fluxychat.com), chat plus FluxyBot is about a minute with demo credentials, plus account creation without them.
 
 ### Full stack, local worker
 

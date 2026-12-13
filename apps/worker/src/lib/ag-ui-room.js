@@ -4,6 +4,11 @@
  * primary. Helpers are pure so replay and live mapping agree.
  */
 
+/** AG-UI 1.0: producers MUST declare their own protocolVersion on RUN_STARTED (never echo the client's). */
+export const AG_UI_PROTOCOL_VERSION = "1.0";
+
+const CANCELLED_RUN_STATUSES = new Set(["cancelled", "canceled", "stopped"]);
+
 const TERMINAL_RUN_STATUSES = new Set([
   "completed",
   "failed",
@@ -241,11 +246,21 @@ export function toolCallToAgUiEvents(toolCall, { runId = "", index = 0 } = {}) {
 function terminalRunState(run) {
   const base = runStateDocument(run);
   if (!TERMINAL_RUN_STATUSES.has(base.status)) return null;
-  return {
-    ...base,
-    latencyMs: run?.latencyMs ?? run?.latency_ms ?? null,
-    estimatedCost: run?.estimatedCost ?? run?.estimated_cost ?? null,
-  };
+  // AG-UI 1.0: optional protocol fields are absent, never null. Nulls inside
+  // application state documents stay untouched; only these protocol fields
+  // are omitted when the run row carries no value.
+  const out = { ...base };
+  const latencyMs = run?.latencyMs ?? run?.latency_ms;
+  if (latencyMs != null) out.latencyMs = latencyMs;
+  const estimatedCost = run?.estimatedCost ?? run?.estimated_cost;
+  if (estimatedCost != null) out.estimatedCost = estimatedCost;
+  return out;
+}
+
+function cancelledOutcome(run) {
+  return CANCELLED_RUN_STATUSES.has(String(run?.status || "").toLowerCase())
+    ? { type: "cancelled" }
+    : null;
 }
 
 function interruptsFromRun(run) {
@@ -260,9 +275,17 @@ export function terminalRunEvents(run) {
   if (!base) return [];
   const snapshot = { run: base };
   if (base.status === "failed") {
+    const failedRun = run?.error != null ? { ...base, error: run.error } : base;
     return [
-      { type: "STATE_SNAPSHOT", snapshot: { run: { ...base, error: run?.error ?? null } } },
+      { type: "STATE_SNAPSHOT", snapshot: { run: failedRun } },
       { type: "RUN_ERROR", message: String(run?.error || "run_failed") },
+    ];
+  }
+  const cancelled = cancelledOutcome(run);
+  if (cancelled) {
+    return [
+      { type: "STATE_SNAPSHOT", snapshot },
+      { type: "RUN_FINISHED", threadId: base.threadId, runId: base.runId, outcome: cancelled },
     ];
   }
   const interrupts = interruptsFromRun(run);
@@ -290,16 +313,21 @@ export function terminalRunEvents(run) {
 export function terminalRunDeltaEvents(run) {
   const base = terminalRunState(run);
   if (!base) return [];
-  const delta = [
-    { op: "add", path: "/run/status", value: base.status },
-    { op: "add", path: "/run/latencyMs", value: base.latencyMs },
-    { op: "add", path: "/run/estimatedCost", value: base.estimatedCost },
-  ];
+  const delta = [{ op: "add", path: "/run/status", value: base.status }];
+  if (base.latencyMs != null) delta.push({ op: "add", path: "/run/latencyMs", value: base.latencyMs });
+  if (base.estimatedCost != null) delta.push({ op: "add", path: "/run/estimatedCost", value: base.estimatedCost });
   if (base.status === "failed") {
-    delta.push({ op: "add", path: "/run/error", value: run?.error ?? null });
+    if (run?.error != null) delta.push({ op: "add", path: "/run/error", value: run.error });
     return [
       { type: "STATE_DELTA", delta },
       { type: "RUN_ERROR", message: String(run?.error || "run_failed") },
+    ];
+  }
+  const cancelled = cancelledOutcome(run);
+  if (cancelled) {
+    return [
+      { type: "STATE_DELTA", delta },
+      { type: "RUN_FINISHED", threadId: base.threadId, runId: base.runId, outcome: cancelled },
     ];
   }
   const interrupts = interruptsFromRun(run);
@@ -325,7 +353,7 @@ export function agentRunToAgUiEvents(run, { interrupts = [] } = {}) {
   const runId = String(run?.id || run?.runId || "");
   const threadId = threadIdFor(run);
   const events = [
-    { type: "RUN_STARTED", threadId, runId },
+    { type: "RUN_STARTED", threadId, runId, protocolVersion: AG_UI_PROTOCOL_VERSION },
     roomStateSnapshotEvent(runStateDocument(run)),
   ];
   // Durable partial (0263): replay the text generated so far as one assistant
@@ -343,7 +371,27 @@ export function agentRunToAgUiEvents(run, { interrupts = [] } = {}) {
   calls.forEach((toolCall, index) =>
     events.push(...toolCallToAgUiEvents(toolCall, { runId, index })),
   );
-  events.push(...terminalRunEvents({ ...run, interrupts }));
+  const terminal = terminalRunEvents({ ...run, interrupts });
+  // AG-UI 1.0: a run paused on a frontend tool finishes as success with
+  // pendingToolCallIds, never as an interrupt. In replay that is a recorded
+  // call with no result, output, or error yet.
+  const pendingToolCallIds = calls.flatMap((call, index) => {
+    if (call && call.result === undefined && call.output === undefined && call.error == null) {
+      const rawId = call?.id ?? call?.toolCallId;
+      return [rawId != null && String(rawId).trim() ? String(rawId) : `${runId}:tool:${index}`];
+    }
+    return [];
+  });
+  const last = terminal.at(-1);
+  if (
+    last?.type === "RUN_FINISHED" &&
+    !last.outcome &&
+    pendingToolCallIds.length > 0 &&
+    (run?.status === "completed" || run?.status === "interrupted")
+  ) {
+    terminal[terminal.length - 1] = { ...last, outcome: { type: "success", pendingToolCallIds } };
+  }
+  events.push(...terminal);
   return events;
 }
 
@@ -471,7 +519,15 @@ export function roomFrameToAgUiEvents(frame, ctx = {}) {
       state.text = null;
     }
     const run = frame.run || {};
-    events.push(...terminalRunDeltaEvents({ ...run, threadId: ctx.threadId }));
+    const terminalEvents = terminalRunDeltaEvents({ ...run, threadId: ctx.threadId });
+    const lastEvent = terminalEvents.at(-1);
+    if (lastEvent?.type === "RUN_FINISHED" && !lastEvent.outcome && state.toolStarted && state.toolResults) {
+      const pendingToolCallIds = [...state.toolStarted].filter((id) => !state.toolResults.has(id));
+      if (pendingToolCallIds.length > 0 && (run.status === "completed" || run.status === "interrupted")) {
+        terminalEvents[terminalEvents.length - 1] = { ...lastEvent, outcome: { type: "success", pendingToolCallIds } };
+      }
+    }
+    events.push(...terminalEvents);
     if (isAgUiTerminalRun(run)) {
       state.done = true;
       // Keep the mapper's run document current so a later room-state snapshot

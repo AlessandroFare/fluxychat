@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Pin `@fluxy-chat/sdk@0.7.0` and `@fluxy-chat/react@0.1.12`.
+Pin `@fluxy-chat/sdk@0.8.0` and `@fluxy-chat/react@0.1.13`.
 
 Open two tabs. Add `?room=lobby` to pin the room. Add `?debug=1` to print the last room frames.
 

@@ -42,6 +42,7 @@ const PUBLIC_PAGES = [
   { name: "guide-jwt-auth", path: "/guides/jwt-auth" },
   { name: "incident", path: "/incident" },
   { name: "report", path: "/report" },
+  { name: "solutions-chat-core", path: "/solutions/chat-core" },
 ];
 
 // Onboarding steps: covered by e2e/onboarding.smoke.spec.ts. `?step=N` is not

@@ -15,6 +15,7 @@ import {
   validatePayloadAgainstSchema,
 } from "../lib/ag-ui-interrupts.js";
 import {
+  AG_UI_PROTOCOL_VERSION,
   MAX_AG_UI_STATE_BYTES,
   agentRunToAgUiEvents,
   createAgUiRoomMapper,
@@ -836,7 +837,7 @@ export async function dispatchAgUiRoutes(request, url, h) {
     }
 
     const writer = createSseWriter();
-    await writer.send({ type: "RUN_STARTED", threadId: input.threadId, runId: input.runId });
+    await writer.send({ type: "RUN_STARTED", threadId: input.threadId, runId: input.runId, protocolVersion: AG_UI_PROTOCOL_VERSION });
     await writer.send(
       roomStateSnapshotEvent(
         runStateDocument({
@@ -954,7 +955,7 @@ export async function dispatchAgUiRoutes(request, url, h) {
       });
     }
     const writer = createSseWriter();
-    await writer.send({ type: "RUN_STARTED", threadId: latest.roomId, runId });
+    await writer.send({ type: "RUN_STARTED", threadId: latest.roomId, runId, protocolVersion: AG_UI_PROTOCOL_VERSION });
     await writer.send(
       roomStateSnapshotEvent(
         runStateDocument({

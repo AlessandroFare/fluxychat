@@ -313,7 +313,7 @@ describe("ag-ui dispatch", () => {
     const body = await res.json();
     expect(body.run.partialContent).toBe("Hello there");
     expect(body.run.updatedAt).toBe("2026-12-06T10:00:00.000Z");
-    expect(body.events[0]).toEqual({ type: "RUN_STARTED", threadId: "room_1", runId: "run_1" });
+    expect(body.events[0]).toEqual({ type: "RUN_STARTED", threadId: "room_1", runId: "run_1", protocolVersion: "1.0" });
     expect(body.events.some((e) => e.type === "TEXT_MESSAGE_CONTENT" && e.delta === "Hello there")).toBe(true);
     expect(body.events.at(-1)).toEqual({ type: "RUN_FINISHED", threadId: "room_1", runId: "run_1" });
   });

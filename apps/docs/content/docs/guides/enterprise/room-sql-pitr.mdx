@@ -42,6 +42,16 @@ curl -X POST "$WORKER_URL/rooms/$ROOM_ID/pitr" \
 
 D1 remains the tenant system of record for durable chat history. PITR is the **room kernel** (hot state). Use both in an incident: restore the room object, then decide whether D1 rows need a separate export replay.
 
+## Export the raw .sqlite file (incident runbook)
+
+If the Worker or console is unavailable, Cloudflare can export a Durable Object's SQLite database as a `.sqlite` file via the `cf` CLI without waking the object. Keep this in the incident pack next to the snapshot labels:
+
+1. Identify the object: namespace binding name, object name/ID (room id), and jurisdiction if the deployment pins one.
+2. Export the database file with the Cloudflare CLI for that namespace and object, and store it encrypted with the incident evidence (it contains room kernel state, including schedules and cost ledger).
+3. Treat the file as production data: it is not a backup to share, and D1 history is still separate (see the table above).
+
+PITR is not supported in local development (`wrangler dev` / workerd smoke): the durable log is not retained there, so local restore tests must not be read as production evidence.
+
 ## Tests
 
 Hibernation + alarm queue + schedule claim run in workerd via `pnpm --filter @fluxy-chat/worker test:pool` (`@cloudflare/vitest-plugin`).

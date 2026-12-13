@@ -23,7 +23,7 @@ const RUN = {
 describe("ag-ui-room replay", () => {
   it("maps a run to spec-shaped AG-UI events", () => {
     const events = agentRunToAgUiEvents(RUN);
-    expect(events[0]).toEqual({ type: "RUN_STARTED", threadId: "room_1", runId: "run_1" });
+    expect(events[0]).toEqual({ type: "RUN_STARTED", threadId: "room_1", runId: "run_1", protocolVersion: "1.0" });
     expect(events[1]).toEqual({
       type: "STATE_SNAPSHOT",
       snapshot: {

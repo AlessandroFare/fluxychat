@@ -143,7 +143,7 @@ export default async function RoomPage({ params }: PageProps) {
               </p>
             </div>
 
-            <aside className={styles.detailSide}>
+            <div className={styles.detailSide}>
               <dl className={styles.detailFacts}>
                 <div className={styles.detailFact}>
                   <dt>Status</dt>
@@ -179,7 +179,7 @@ export default async function RoomPage({ params }: PageProps) {
                   </Link>
                 ))}
               </div>
-            </aside>
+            </div>
           </section>
         </div>
       </div>

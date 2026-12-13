@@ -21,7 +21,7 @@ import { FluxyRealtimeProvider, useChat } from "@fluxy-chat/react";
 export function App() {
   return (
     <FluxyRealtimeProvider
-      workerUrl="https://api.example.com"
+      workerUrl="https://api.fluxychat.com"
       publishableKey="pk_..."
     >
       <Room />
@@ -58,7 +58,7 @@ pnpm add @fluxy-chat/ui-kit
 ```tsx
 import { FluxyChatWidget } from "@fluxy-chat/ui-kit";
 
-const workerUrl = "https://api.example.com";
+const workerUrl = "https://api.fluxychat.com";
 
 export function Widget() {
   return (
@@ -77,12 +77,11 @@ export function Widget() {
 ```bash
 npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y
 cd my-app
-pnpm install
 pnpm setup:hosted
 pnpm dev
 ```
 
-Open http://localhost:5173, finish the tour, sign in. Mention `@assistant` in the room.
+The CLI already installed dependencies, so there is no install step. Two honest branches for `setup:hosted`: when the Worker serves demo credentials it writes a `pk_` and the tour starts immediately (about a minute end to end); when it does not, you sign in with Clerk during the tour or copy a publishable key from the console. Open http://localhost:5173, finish the tour, mention `@assistant` in the room.
 
 Self-host instead? [Choose your path](/docs/getting-started/choose-your-path).
 

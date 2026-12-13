@@ -233,6 +233,60 @@ describe("AG-UI conformance (@ag-ui/core)", () => {
     expect(events.some((e) => e.toolCallId === "late")).toBe(false);
   });
 
+  it("declares protocolVersion 1.0 on RUN_STARTED (AG-UI 1.0 producer rule)", () => {
+    const events = agentRunToAgUiEvents({ id: "run_1", roomId: "room_1", status: "completed" });
+    expect(events[0]).toMatchObject({ type: "RUN_STARTED", protocolVersion: "1.0" });
+    expectConformant(events);
+  });
+
+  it("omits null protocol fields instead of emitting them (AG-UI 1.0)", () => {
+    const events = agentRunToAgUiEvents({ id: "run_2", roomId: "room_1", status: "failed" });
+    const snapshot = events.find((e) => e.type === "STATE_SNAPSHOT");
+    expect(snapshot.snapshot.run).not.toHaveProperty("latencyMs");
+    expect(snapshot.snapshot.run).not.toHaveProperty("estimatedCost");
+    expect(snapshot.snapshot.run).not.toHaveProperty("error");
+    expect(events.at(-1)?.type).toBe("RUN_ERROR");
+
+    const mapper = createAgUiRoomMapper({ runId: "run_3", threadId: "room_1", agentId: "bot_1" });
+    const live = mapper.map({ type: "agentRun", run: { id: "run_3", status: "failed" } });
+    const delta = live.find((e) => e.type === "STATE_DELTA");
+    expect(delta.delta.map((op) => op.path)).toEqual(["/run/status"]);
+  });
+
+  it("ends cancelled runs with an explicit cancelled outcome", () => {
+    const events = expectConformant(
+      agentRunToAgUiEvents({ id: "run_4", roomId: "room_1", status: "cancelled" }),
+    );
+    expect(events.at(-1)).toMatchObject({ type: "RUN_FINISHED", outcome: { type: "cancelled" } });
+
+    const mapper = createAgUiRoomMapper({ runId: "run_5", threadId: "room_1", agentId: "bot_1" });
+    const live = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_5", protocolVersion: "1.0" },
+      ...mapper.map({ type: "agentRun", run: { id: "run_5", status: "stopped" } }),
+    ];
+    expectConformant(live);
+    expect(live.at(-1)).toMatchObject({ type: "RUN_FINISHED", outcome: { type: "cancelled" } });
+  });
+
+  it("finishes as success with pendingToolCallIds when a frontend tool is unanswered", () => {
+    const events = expectConformant(
+      agentRunToAgUiEvents({
+        id: "run_6",
+        roomId: "room_1",
+        status: "completed",
+        toolCalls: [
+          { id: "c1", name: "search", arguments: { q: "x" }, result: { hits: 1 } },
+          { id: "c2", name: "ask_user", arguments: { prompt: "Pick one" } },
+        ],
+      }),
+    );
+    expect(events.at(-1)).toMatchObject({
+      type: "RUN_FINISHED",
+      outcome: { type: "success", pendingToolCallIds: ["c2"] },
+    });
+    expect(events.some((e) => e.type === "TOOL_CALL_RESULT" && e.toolCallId === "c2")).toBe(false);
+  });
+
   it("accepts the canonical RunAgentInput shape (as sent by @ag-ui/client)", () => {
     const input = {
       threadId: "room_1",

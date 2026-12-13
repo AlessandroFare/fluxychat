@@ -22,10 +22,11 @@ Ten-minute guest room (chat + agent on one DO): [Shared AI room](/docs/guides/sh
 ```bash
 npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y
 cd my-app
-pnpm install
 pnpm setup:hosted
 pnpm dev
 ```
+
+The CLI already installed the scaffold dependencies.
 
 Localhost: 3-step tour, then Clerk, then chat. Second tab = realtime. Dashboard is a button, not the first screen.
 
@@ -47,10 +48,11 @@ In another terminal:
 ```bash
 npx @fluxy-chat/create-fluxy-chat@latest my-app --full --mode self-host
 cd my-app
-pnpm install
 pnpm setup:local
 pnpm dev
 ```
+
+Again, the CLI already installed the scaffold dependencies.
 
 `pnpm setup:local` talks to `POST /dev/provision` on your Worker (`ALLOW_DEV_PROVISION=true` in `.dev.vars`). If the Worker is down, the script asks for the URL instead of dying silently.
 

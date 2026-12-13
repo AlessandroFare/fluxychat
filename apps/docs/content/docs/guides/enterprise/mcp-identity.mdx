@@ -68,3 +68,7 @@ Public reporting in December 2026 described MCP servers that accepted connection
 - Tool descriptions state required scope and side effects, so an agent cannot mistake a write tool for a read.
 
 If any check fails in your deployment, treat MCP as backend-only until it passes.
+
+## Elicitation in MCP 2026-07-28 (MRTR)
+
+The 2026-07-28 revision carries elicitation as a Multi-Round-Trip Request (MRTR): the server answers `input_required` with input requests, and the client retries the original request with `inputResponses`. FluxyChat's `send_message` without content uses exactly that shape and rejects clients that do not declare the elicitation capability. Two 2025-11-25 behaviours are gone in 2026 and are not implemented here: the `notifications/elicitation/complete` notification and the URL-mode `elicitationId` correlation (correlation now rides `requestState`). Sampling and Roots are deprecated in 2026-07-28 with removal no earlier than the first revision on or after 2027-07-28; FluxyChat never announces them, and server-side text generation belongs in your own model call, not in an MCP sampling round-trip.

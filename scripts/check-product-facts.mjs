@@ -94,6 +94,40 @@ for (const [key, rel] of Object.entries(npmPinPackages)) {
   }
 }
 
+// Version pins quoted on public onboarding surfaces must match the packages
+// they name, in both `@fluxy-chat/sdk@0.8.0` and "`@fluxy-chat/sdk` 0.8.0" forms.
+const pinVersions = {};
+for (const rel of [...Object.values(npmPinPackages), "packages/protocol", "packages/core", "packages/ui-kit"]) {
+  const pkg = JSON.parse(read(`${rel}/package.json`));
+  pinVersions[pkg.name] = pkg.version;
+}
+const pinSurfaces = [
+  "README.md",
+  "SKILL.md",
+  "skills/fluxychat/SKILL.md",
+  "apps/dashboard/public/SKILL.md",
+  "packages/create-fluxy-chat/templates/react/README.md",
+];
+const pinPatterns = [/@fluxy-chat\/([a-z-]+)@(\d+\.\d+\.\d+)/g, /`@fluxy-chat\/([a-z-]+)`\s+(\d+\.\d+\.\d+)/g];
+for (const rel of pinSurfaces) {
+  const text = read(rel);
+  for (const pattern of pinPatterns) {
+    for (const match of text.matchAll(pattern)) {
+      const name = `@fluxy-chat/${match[1]}`;
+      const want = pinVersions[name];
+      if (want && want !== match[2]) {
+        errors.push(`${rel} pins ${name}@${match[2]}, ${name}/package.json is ${want}`);
+      }
+    }
+  }
+}
+
+// The three SKILL.md copies are one document: edit once, copy to both others.
+const skillCopies = ["SKILL.md", "skills/fluxychat/SKILL.md", "apps/dashboard/public/SKILL.md"].map((rel) => read(rel));
+if (!skillCopies.every((copy) => copy === skillCopies[0])) {
+  errors.push("SKILL.md copies diverged: root, skills/fluxychat and dashboard public must be identical");
+}
+
 if (errors.length) {
   console.error(errors.map((e) => `- ${e}`).join("\n"));
   process.exit(1);

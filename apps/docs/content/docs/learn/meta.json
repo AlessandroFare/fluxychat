@@ -16,6 +16,7 @@
     "oauth-encryption",
     "offline-notify-in-app-plus-sms",
     "reconnect-durable-objects-hibernation",
+    "reconnect-replay-slo",
     "session-security",
     "webhook-signing"
   ]

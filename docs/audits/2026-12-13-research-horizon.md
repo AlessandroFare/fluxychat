@@ -478,3 +478,45 @@ e mostrati nelle pagine prodotto. La specifica operativa (mappa di 22 scene: 12 
 `prefers-reduced-motion`, rigenerazione con un comando unico) e registrata in
 `docs/audits/2026-12-08-roadmap.md` sezione "Video demo per feature". L'implementazione
 procede nello stesso giro, dopo i blocchi settimane e mesi implementabili.
+
+## 10. Addendum giro 3 (2026-12-13): protocolli, DX, qualita frontend
+
+Terzo giro di ricerca su richiesta utente prima del push. Esiti sintetici (dettaglio nelle
+tre piste research3 nella cartella di campagna):
+
+- **MCP 2026-07-28 e gia supportata nel server** (`mcp-protocol.js`); il gap vero e
+  l'auth lato server: il PRM dichiara `resource` e scope ma nessun
+  `authorization_servers`, e il JWT progetto non porta un claim `aud`. Un authorization
+  server vero con Workers OAuth Provider e Client ID Metadata Documents e lavoro da mesi
+  condizionato a un cliente OAuth; il resource indicator RFC 8707 lo inviano client e AS,
+  non e una scorciatoia lato server. `subscriptions/listen` e la Tasks extension restano
+  mesi/anni a segnale cliente. Sampling e Roots sono deprecati in 2026 con rimozione non
+  prima del 2027-07-28: FluxyChat non li annuncia mai.
+- **AG-UI 1.0 e normativa**: il mapper e stato corretto su `protocolVersion` obbligatorio
+  su RUN_STARTED (costante propria 1.0, mai eco del client), omissioni dei null di
+  protocollo (latencyMs, estimatedCost, error snapshot), outcome `cancelled` esplicito e
+  `pendingToolCallIds` con outcome success quando un run si ferma su un frontend tool.
+  CopilotKit 1.92.1 (release del 13 dicembre 2026) aggiunge resume `/connect` con
+  `lastSeenEventId`: l'esempio e aggiornato ai pin 1.92.1; `connect()` resta mesi con
+  crash test nominato prima di dichiararlo.
+- **Cloudflare**: PITR SQLite e gia prodotto nostro (`room-pitr.js`), con runbook export
+  `.sqlite` aggiunto; location hints sono best-effort e mai residenza (URL corretto da
+  indice docs); il binding Workflows resta spento, rilevante solo per pipeline durevoli con
+  approvazioni lunghe.
+- **Ably AI Transport 1.3.0 (`AblyAgent`)** convalida il pattern resume AG-UI su canale:
+  rafforza conformance e `connect()` nostri, non giustifica adottare Ably. LiveKit e
+  Pipecat aggiungono telephony e turn prediction nei framework: confine invariato, con
+  esclusione esplicita dei decision model audio su frustrazione/tono dalla guida voce per
+  il divieto UE gia stabilito.
+- **DX 67/100**: i cinque fix principali sono implementati (quickstart homepage, pin
+  versione con check esteso, SAML nel README, rami setup hosted nel quickstart, install
+  ridondante), piu prerequisiti in README, prova visiva in testa al README, pagina SLO
+  reconnect/replay, `CODE_OF_CONDUCT.md` ed env di esempio per `examples/agent-bot`. Resta
+  mesi il fix strutturale self-host (`setup:local` che rileva il monorepo adiacente).
+- **Frontend misurato**: su `/features` gli 8 video partivano tutti fuori viewport
+  (848 KB) anche con reduced motion, perche la prima render montava autoplay prima
+  dell'effetto. `DemoVideo` ora rende il poster lato server, monta il video solo in
+  viewport con un solo pulsante play/pause e cornice theme-aware; axe ha trovato un
+  landmark complementary annidato in solutions (corretto aside-to-div, route aggiunta
+  all harness); responsive a 390px senza overflow su 7 route misurate. Bundle JS: nessuna
+  regressione da DemoVideo (delta 0,12 per cento).

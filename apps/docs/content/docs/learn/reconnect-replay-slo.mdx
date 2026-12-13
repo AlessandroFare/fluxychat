@@ -1,0 +1,48 @@
+---
+title: Reconnect, replay, and ordering
+description: The semantics FluxyChat guarantees on reconnect and replay: sequence cursors, replay caps, hibernation wakes, and what each vertical should measure in staging before relying on it.
+---
+
+This page states the reconnect and ordering semantics that exist in the Worker today, per vertical. Numbers below are the limits implemented in code and published in [Limits and costs](/docs/learn/limits-and-costs); there is no published latency SLO in milliseconds, and presence is always ephemeral. Where a vertical needs a stronger promise, the right move is a signed MSA with measured terms, not a bigger claim here.
+
+## Semantics that hold in every room
+
+- **One ordered timeline per room.** Messages carry a server sequence. History lives in D1; the room object is the live authority, hibernation included: a woken object replays from the cursor instead of starting empty.
+- **Replay on reconnect is capped.** WebSocket connect replays history with a default limit of 50 messages and a hard maximum of 500 (`replayLimit` cannot exceed 500, `room-do.js`). A client returning after a longer absence must page history explicitly; the cap is a cost guardrail, not lost data.
+- **Agent partials are durable.** A run's partial output survives disconnect and hibernation in D1 and can be rejoined run-addressed (see the AG-UI conformance tests in the Worker). Token-exact replay is not promised: replay is snapshot-based, and clients must tolerate re-delivery of the last delta.
+- **Ephemeral means ephemeral.** Typing, presence, and cursors are never persisted and never replayed. If a vertical needs them recorded, webhook or persist them client-side at send time.
+- **Alarms are budgeted optionally.** With `DO_ALARM_BUDGET_PER_HOUR` set, firings past the budget defer due jobs to the next clock hour. Expiry and cleanup jobs therefore have a documented worst-case delay of one hour on deployments that opt in; leave it unset where that delay is unacceptable.
+
+## Support and operations rooms
+
+What to rely on: no message loss across reconnect within the replay cap, approvals and audit rows persisted in D1 with export, and kill-switches per agent.
+
+What to verify in staging before launch:
+
+1. Kill the client mid agent-run, reconnect, and confirm the run rejoins without duplicated tool calls (the AG-UI conformance suite names this case).
+2. Go offline longer than the replay cap (500 messages) and confirm your history paging path fills the gap.
+3. Run one approval end to end and export the audit row; check approver, policy version, and timestamps are present.
+
+Budget note: replay reads bill D1 rows read. Long absences on busy rooms are the expensive path; the indexed `(project_id, room_id, created_at)` queries keep them bounded per room.
+
+## Live events and games
+
+What to rely on: chat, polls, and reactions share the room timeline with the event; matchmaking and leaderboard writes persist in D1; ticks are server-authoritative inputs, not a game-netcode guarantee.
+
+What this is not: a frame-rate or RTT SLO. FluxyGame ticks run on the room object, so tick cadence follows room load and hibernation policy, not a published millisecond budget. Measure tick latency and fan-out cost in staging with your real room sizes (see [Limits and costs](/docs/learn/limits-and-costs), fan-out row) before promising anything to players.
+
+## Voice huddles
+
+Signaling and transcripts ride the room; media rides your SFU. A dropped socket loses presence, not the transcript record. The voice path publishes a unit-bench load report, not a production latency SLO: treat P95 targets there as bench numbers until your own stats say otherwise (see [Voice huddles](/docs/core/voice-huddles)).
+
+## Confidential rooms (experimental)
+
+Reconnect semantics are stricter, not looser: a device only sees epochs wrapped for a seed it holds, pairing wraps the current epoch only, and joining fails closed until a member wraps for the new device. Offline gaps therefore resolve by pairing or epoch rotation, never by server-side replay of readable content. See the [threat model](/docs/guides/security/threat-model) for the full boundary.
+
+## Staging checklist (all verticals)
+
+- [ ] Kill client mid-stream (desktop tab close, mobile background > 5 minutes, network drop).
+- [ ] Reconnect and verify ordering, gaps filled up to the replay cap, and history paging beyond it.
+- [ ] Confirm agent run rejoin: no duplicated tool calls, terminal event exactly once.
+- [ ] Read the room cost ledger after the test (requests, frames out, alarms) and size budgets from it.
+- [ ] Decide the alarm budget (`DO_ALARM_BUDGET_PER_HOUR`) and invoke budget for anything that runs unattended.

@@ -21,6 +21,7 @@ import { CopyButton } from "./landing-copy";
 import { LandingFooter, LandingHeader } from "./landing-chrome";
 import { LandingIntro } from "./landing-intro";
 import { LandingLiveRoom } from "./landing-live-room";
+import { DemoVideo } from "../components/demo-video";
 import { LandingMotion } from "./landing-motion";
 import { LandingRoomAtlas } from "./landing-room-atlas";
 import { LandingStructuredData } from "./landing-structured-data";
@@ -110,8 +111,8 @@ export default function LandingHomePage() {
             <p className={styles.lead}>
               Presence, history and streaming agent replies on one WebSocket. Reconnects replay
               from D1. Agent writes wait for a named person&apos;s approval. Pay per persisted
-              message, not per seat: hosted from $20/mo, or self-host the MIT Worker on your
-              Cloudflare account.
+              message, not per seat: free to start, paid plans from $20/mo, or self-host the MIT
+              Worker on your Cloudflare account.
             </p>
             <div className={styles.actions}>
               <Link href="/demo" className={`${styles.btn} ${styles.btnPrimary}`}>
@@ -191,7 +192,7 @@ export default function LandingHomePage() {
                 <span className={styles.label}>Kernel</span>
                 <h2 className={styles.h2}>Every room is one Durable Object.</h2>
                 <p className={styles.sectionLead}>
-                  Chat, presence, agent streams and tool calls land in the same room object.
+                  Chat, presence, agent streams and tool calls land in the same room object. Write tools wait for a named approver by default.
                   Quiet rooms hibernate. The next message wakes them with state intact. After a
                   disconnect, the SDK resumes from a D1 cursor instead of an empty screen.
                 </p>
@@ -235,25 +236,26 @@ export default function LandingHomePage() {
 
         <section className={`${styles.section} ${styles.wrap}`} id="quickstart" data-fx>
           <div className={styles.sectionHeadSplit} data-fx-rise>
-            <h2 className={styles.h2}>Chat in two commands.</h2>
+            <h2 className={styles.h2}>Hosted chat, four commands.</h2>
             <p className={styles.sectionLead}>
-              Scaffold a public room, or install the SDK into the app you already have. Expected:
-              your first message live in the room. Public rooms take a publishableKey (
-              <code>pk_</code>); private rooms take a member JWT minted on your server.
+              Scaffold the hosted app, run setup, and open the dev server. The CLI installs
+              dependencies for you. Setup writes a publishable key (<code>pk_</code>) when demo
+              credentials are active on the Worker; otherwise it walks you through sign-in.
+              Expected: your first message live in the room.
             </p>
           </div>
           <p className={styles.install}>
             <span className={styles.prompt}>$</span>
-            <code>npx @fluxy-chat/create-fluxy-chat@latest my-room --example shared-ai-room</code>
+            <code>npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y</code>
             <CopyButton
-              text="npx @fluxy-chat/create-fluxy-chat@latest my-room --example shared-ai-room"
+              text="npx @fluxy-chat/create-fluxy-chat@latest my-app --mode hosted -y"
               label="Copy scaffold command"
             />
           </p>
           <p className={styles.install}>
             <span className={styles.prompt}>$</span>
-            <code>pnpm add @fluxy-chat/react</code>
-            <CopyButton text="pnpm add @fluxy-chat/react" label="Copy install command" />
+            <code>cd my-app &amp;&amp; pnpm setup:hosted &amp;&amp; pnpm dev</code>
+            <CopyButton text="cd my-app && pnpm setup:hosted && pnpm dev" label="Copy setup command" />
           </p>
           <p className={styles.install}>
             <span className={styles.prompt}>$</span>
@@ -295,7 +297,7 @@ export default function LandingHomePage() {
         <section className={`${styles.section} ${styles.wrap}`} id="operations" data-fx>
           <div className={styles.sectionHead} data-fx-rise>
             <span className={styles.label}>HITL: human in the loop</span>
-            <h2 className={styles.h2}>Agents draft. Humans approve every write.</h2>
+            <h2 className={styles.h2}>Agents draft. People approve writes.</h2>
             <p className={styles.sectionLead}>
               Agent steps read only the tools you declare, and search hits must cite their source
               or the step fails. Anything that writes (a refund, a message, a deploy) stops in
@@ -385,6 +387,13 @@ export default function LandingHomePage() {
                 same room bus.
               </p>
             </article>
+          </div>
+          <div data-fx-rise style={{ marginTop: 28 }}>
+            <DemoVideo
+              slug="agent-hitl"
+              title="Agent approval demo"
+              caption="An agent proposes a refund; a named person approves; the decision lands on the record. Recorded from a scripted demo room."
+            />
           </div>
         </section>
 
