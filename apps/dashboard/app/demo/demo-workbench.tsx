@@ -141,7 +141,7 @@ function Chat() {
           id="demo-inspector-panel"
           className="order-3 scroll-mt-28 self-start space-y-3 rounded-xl border border-border p-3"
         >
-          <div className="flex gap-1 text-xs" role="tablist" aria-label="Playground panels">
+          <div className="flex gap-1 text-xs" aria-label="Playground panels">
             {(
               [
                 ["doc", "Yjs doc"],
@@ -152,9 +152,8 @@ function Chat() {
               <button
                 key={id}
                 type="button"
-                role="tab"
-                aria-selected={tab === id}
-                className={`min-h-11 rounded-md px-3 py-1 lg:min-h-0 ${tab === id ? "bg-muted font-medium" : "text-muted-foreground"}`}
+                aria-pressed={tab === id}
+                className={`chrome-focus min-h-11 rounded-md px-3 py-1 lg:min-h-0 ${tab === id ? "bg-muted font-medium" : "text-muted-foreground"}`}
                 onClick={() => setTab(id)}
               >
                 {label}
@@ -192,9 +191,10 @@ function Chat() {
               <pre className="max-h-48 overflow-auto rounded-md bg-[#0d1117] p-2 font-mono text-[10px] text-[#e6edf3]">
                 {snippet}
               </pre>
+              <span role="status" className="sr-only">{copied ? "Snippet copied to clipboard" : ""}</span>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 text-xs"
+                className="chrome-focus inline-flex min-h-6 items-center gap-1 text-xs"
                 onClick={copySnippet}
               >
                 {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
@@ -246,9 +246,10 @@ function Chat() {
       </nav>
 
       <div className="flex flex-wrap gap-2 text-sm">
+        <span role="status" className="sr-only">{copiedNpx ? "npx command copied to clipboard" : ""}</span>
         <button
           type="button"
-          className="min-h-11 rounded-lg border border-border px-3 py-2 lg:min-h-0"
+          className="chrome-focus min-h-11 rounded-lg border border-border px-3 py-2 lg:min-h-0"
           onClick={copyNpx}
         >
           {copiedNpx ? "Copied" : "Copy npx"}

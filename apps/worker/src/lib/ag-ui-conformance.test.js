@@ -287,6 +287,69 @@ describe("AG-UI conformance (@ag-ui/core)", () => {
     expect(events.some((e) => e.type === "TOOL_CALL_RESULT" && e.toolCallId === "c2")).toBe(false);
   });
 
+  it("closes an open text message before a tool call starts", () => {
+    const mapper = createAgUiRoomMapper({ runId: "run_1", threadId: "room_1", agentId: "bot_1" });
+    const events = [
+      { type: "RUN_STARTED", threadId: "room_1", runId: "run_1", protocolVersion: "1.0" },
+      ...mapper.map({ type: "message", id: 7, userId: "bot_1", content: "", streaming: true, runId: "run_1" }),
+      ...mapper.map({ type: "message", id: 7, userId: "bot_1", content: "Checking", streaming: true, runId: "run_1" }),
+      ...mapper.map({ type: "tool_call", runId: "run_1", agentId: "bot_1", toolCallId: "c9", name: "search", arguments: { q: "x" } }),
+      ...mapper.map({ type: "tool_result", runId: "run_1", agentId: "bot_1", toolCallId: "c9", result: { hits: 1 } }),
+      ...mapper.map({ type: "agentRun", run: { id: "run_1", status: "completed" } }),
+    ];
+    expectConformant(events);
+    const types = events.map((e) => e.type);
+    expect(types.lastIndexOf("TEXT_MESSAGE_END")).toBeLessThan(types.indexOf("TOOL_CALL_START"));
+  });
+
+  it("keeps a denied tool result on approval-resume replay (not dropped)", () => {
+    const events = expectConformant(
+      agentRunToAgUiEvents({
+        id: "run_7",
+        roomId: "room_1",
+        status: "completed",
+        toolCalls: [{ id: "c1", name: "refund", arguments: {}, error: "tool-output-denied" }],
+      }),
+    );
+    const result = events.find((e) => e.type === "TOOL_CALL_RESULT");
+    expect(result).toMatchObject({ toolCallId: "c1", content: "tool-output-denied" });
+  });
+
+  it("lists every unanswered sibling in pendingToolCallIds, answered ones excluded", () => {
+    const events = agentRunToAgUiEvents({
+      id: "run_8",
+      roomId: "room_1",
+      status: "completed",
+      toolCalls: [
+        { id: "c1", name: "search", arguments: {}, result: { ok: true } },
+        { id: "c2", name: "ask_user", arguments: {} },
+        { id: "c3", name: "ask_user", arguments: {} },
+      ],
+    });
+    expect(events.at(-1)).toMatchObject({
+      type: "RUN_FINISHED",
+      outcome: { type: "success", pendingToolCallIds: ["c2", "c3"] },
+    });
+  });
+
+  it("preserves interrupt metadata verbatim in the outcome (ResumeEntry round-trip)", () => {
+    const interrupts = [
+      {
+        id: "int_9",
+        reason: "tool_call",
+        message: "Tool requires approval",
+        toolCallId: "c1",
+        responseSchema: { type: "object", properties: { decision: { type: "string" } } },
+        metadata: { kind: "approval", runId: "run_9", custom: "keep-me" },
+      },
+    ];
+    const events = agentRunToAgUiEvents({ id: "run_9", roomId: "room_1", status: "interrupted" }, { interrupts });
+    expect(events.at(-1)).toMatchObject({
+      type: "RUN_FINISHED",
+      outcome: { type: "interrupt", interrupts },
+    });
+  });
+
   it("accepts the canonical RunAgentInput shape (as sent by @ag-ui/client)", () => {
     const input = {
       threadId: "room_1",

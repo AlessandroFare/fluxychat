@@ -1,7 +1,17 @@
 import Link from "next/link";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { Button } from "~/components/ui/button";
+import { DemoVideo } from "../../app/components/demo-video";
 import { MarketingShell } from "../../app/components/marketing-shell";
+
+const DEMO_BY_PATH: Record<string, string> = {
+  "/compare/ably": "agui-stream",
+  "/compare/centrifugo": "chat-core",
+  "/compare/liveblocks": "fluxy-collab",
+  "/compare/partykit": "chat-core",
+  "/compare/pusher": "chat-core",
+  "/compare/stream": "fluxy-stream",
+};
 import styles from "../../app/landing/landing-c.module.css";
 
 export interface VendorCompareContent {
@@ -35,6 +45,16 @@ export function VendorComparePage({ content }: { content: VendorCompareContent }
         </a>{" "}
         as of {content.asOf}. They change. Open that page before you sign anything.
       </p>
+
+      {DEMO_BY_PATH[content.path] ? (
+        <div className="mt-6">
+          <DemoVideo
+            slug={DEMO_BY_PATH[content.path]}
+            title={`FluxyChat demo next to ${content.vendorName} pricing`}
+            caption="The FluxyChat side, recorded from a scripted demo room."
+          />
+        </div>
+      ) : null}
 
       <h2 className="mt-10">Public list price</h2>
       <ul className={styles.compareSubPriceList}>

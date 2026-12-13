@@ -20,6 +20,7 @@ import {
 import { MARKETING_GUIDE_PATHS } from "@/lib/marketing-links";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import { Button } from "~/components/ui/button";
+import { DemoVideo } from "../components/demo-video";
 import { FaqStructuredData } from "../components/faq-structured-data";
 import { MarketingShell } from "../components/marketing-shell";
 import { CloudflareCostTable } from "~/components/marketing/cloudflare-cost-table";
@@ -120,6 +121,14 @@ export default function ComparePage() {
           <span><strong>Hosted</strong> beta</span>
         </div>
       </header>
+
+      <div className="mt-8">
+        <DemoVideo
+          slug="chat-core"
+          title="FluxyChat room demo"
+          caption="One room: humans, presence, history, and an agent on the same timeline."
+        />
+      </div>
 
       <h2 id="parity-costs" className="mt-10 font-heading text-xl font-semibold tracking-tight">
         What the same in-app chat costs, per month

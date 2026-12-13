@@ -343,7 +343,7 @@ function DemoRoomPageContent() {
                   <Loader2 className="size-7 animate-spin text-primary-foreground" />
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">Connecting to playground…</p>
+              <p role="status" className="text-sm text-muted-foreground">Connecting to playground…</p>
             </div>
           )}
 

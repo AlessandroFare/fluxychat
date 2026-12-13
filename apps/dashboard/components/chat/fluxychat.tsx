@@ -3980,7 +3980,7 @@ export function FluxyChat({
           if (!canSend) return;
           void requestSend();
         }}
-        className={cn("relative", composerDragOver && "ring-2 ring-primary/40")}
+        className={cn("relative", !composerDragOver && "focus-within:ring-2 focus-within:ring-[var(--brand-text)]", composerDragOver && "ring-2 ring-primary/40")}
         onDragOver={(e) => {
           if (!e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
@@ -4053,6 +4053,7 @@ export function FluxyChat({
           ) : null}
 
           <ComposerTextarea
+          aria-label="Message"
           ref={textareaRef}
           value={draft}
           onChange={(e) => {

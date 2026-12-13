@@ -19,6 +19,7 @@
     "publishable-keys",
     "guest-to-account",
     "migrate-from-pusher",
+    "portability",
     "migrate-from-twilio",
     "room-tickets",
     "integration-kit",

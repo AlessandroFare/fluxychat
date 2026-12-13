@@ -28,7 +28,7 @@ export function ScenarioRail({ scenarioId, onSelect }: ScenarioRailProps) {
             type="button"
             aria-pressed={scenarioId === item.id}
             onClick={() => onSelect(item.id)}
-            className={`min-h-11 shrink-0 rounded-full border px-3 py-2 text-xs whitespace-nowrap ${
+            className={`chrome-focus min-h-11 shrink-0 rounded-full border px-3 py-2 text-xs whitespace-nowrap ${
               scenarioId === item.id
                 ? "border-[var(--ring)] bg-muted font-medium text-foreground"
                 : "border-border text-muted-foreground hover:text-foreground"

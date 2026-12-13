@@ -105,6 +105,10 @@ fluxy.threadId = "deal-1"; // one AG-UI thread per Fluxy room
 
 `selfManagedAgents` is CopilotKit's production option for agents you host and secure yourself; `agents__unsafe_dev_only` is the local-development equivalent. With a CopilotKit runtime instead, register the same agent in its `agents` map (`new CopilotRuntime({ agents: { fluxy } })`) and let the runtime forward `authorization` to the Worker. Fluxy's JWT still authorizes the run: CopilotKit does not replace room access.
 
+## Switching agents mid-session
+
+Frontend tools belong to the agent that registered them. When your UI switches the active agent (per-user agent picker, fallback routing, CopilotKit `agent` prop change), unregister the previous agent's frontend tools and stop its handlers before registering the new agent's: a leftover frontend tool from the previous agent shows up as a phantom call on the new one (reported against CopilotKit in December 2026). The Worker side has no residue to clean: each run is addressed by its own runId and room, and a resumed run replays through `GET /ag-ui/runs/:runId/events`. Two related client rules from the same reports: register a specific tool renderer before any wildcard renderer, because first-match wins; and treat a denied approval on resume as a real tool result (`tool-output-denied`), never as a dropped call.
+
 ## Shared state and generative UI
 
 `POST /ag-ui/run` projects the room's shared state as AG-UI state events, so a generative-UI client can render from one document:

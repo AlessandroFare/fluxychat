@@ -3,6 +3,7 @@ import { SENDBIRD_CHAT_PRICES } from "@/lib/compare-vendor-prices";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import { Button } from "~/components/ui/button";
+import { DemoVideo } from "../../components/demo-video";
 import { MarketingShell } from "../../components/marketing-shell";
 import styles from "../../landing/landing-c.module.css";
 
@@ -35,6 +36,14 @@ export default function CompareSendbirdPage() {
         </a>{" "}
         as of {prices.asOf}. They change. Open that page before you sign anything.
       </p>
+
+      <div className="mt-6">
+        <DemoVideo
+          slug="embed-widget"
+          title="FluxyChat guest widget demo"
+          caption="Guest mode on a public room, the same pk_ path Sendbird buyers usually start from."
+        />
+      </div>
 
       <h2 className="mt-10">Public Chat list price</h2>
       <ul className={styles.compareSubPriceList}>

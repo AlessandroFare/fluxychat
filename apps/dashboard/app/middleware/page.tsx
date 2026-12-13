@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import { ConsoleShell } from "../components/console-shell";
+import { SimulatedPreviewBanner } from "../components/simulated-preview-banner";
 import { ConsolePageHeader } from "../components/console-page-header";
 import { Panel } from "~/components/ui/Panel";
 import { Button } from "~/components/ui/button";
@@ -331,6 +332,11 @@ export default function MiddlewarePage() {
           </Button>
         }
       />
+
+      <SimulatedPreviewBanner label="Preview - local playground.">
+        Stage toggles and the test runner run in this browser only. Nothing is saved or applied to
+        live LLM calls from here; the pipeline hooks ship in the SDK.
+      </SimulatedPreviewBanner>
 
       <div className="mb-4 flex items-center gap-2 text-sm text-muted-foreground">
         <Sparkles className="h-4 w-4" aria-hidden />

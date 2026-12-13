@@ -37,7 +37,7 @@ const GROUPS: FeatureGroup[] = [
       },
       {
         title: "LLM middleware pipeline",
-        description: "Pluggable hooks: guardrails, caching, RAG injection, PII redaction, logging via wrapGenerate, wrapStream, and transformParams.",
+        description: "Console playground for the pluggable hooks (guardrails, caching, RAG injection, PII redaction, logging). The pipeline itself ships in the SDK as wrapGenerate, wrapStream, and transformParams.",
         href: "/middleware",
         hrefLabel: "Middleware",
       },
@@ -111,7 +111,7 @@ const GROUPS: FeatureGroup[] = [
       },
       {
         title: "SMS & WhatsApp",
-        description: "Inbound/outbound via Sent.dm; external messages land in rooms.",
+        description: "Manual telephony handoff trigger (admin JWT plus room) with a provider snippet to paste into your stack. WhatsApp is a channel value for the trigger; FluxyChat does not sell a WhatsApp channel.",
         href: "/settings/telephony",
         hrefLabel: "Telephony",
       },
@@ -287,7 +287,7 @@ const GROUPS: FeatureGroup[] = [
       },
       {
         title: "Web3 / Decentralized Chat",
-        description: "Wallet-based auth, token-gated rooms, on-chain message commitments.",
+        description: "Wallet sign-in (SIWE) mints a member JWT. FluxyChat does not run a chain: message commitments and token gating are enforced in your backend.",
         href: "/web3",
         hrefLabel: "Web3 demo",
       },
@@ -353,9 +353,9 @@ const GROUPS: FeatureGroup[] = [
       },
       {
         title: "Ephemeral messages",
-        description: "Post ephemeral messages visible only to specific users with automatic DM fallback when native ephemeral is unsupported.",
+        description: "Per-room retention: standard history, ephemeral TTL expiry, or custom seconds, saved from settings. Messages meant for specific people belong in a private room.",
         href: "/settings/ephemeral",
-        hrefLabel: "Ephemeral settings",
+        hrefLabel: "Retention settings",
       },
     ],
   },
@@ -371,7 +371,7 @@ type FeatureStatus = "production" | "beta" | "preview" | "labs" | "demo" | "chec
 const FEATURE_STATUS: Record<string, FeatureStatus> = {
   "In-room AI agents": "production",
   "MCP client": "beta",
-  "LLM middleware pipeline": "production",
+  "LLM middleware pipeline": "preview",
   WorkflowAgent: "preview",
   "Streaming markdown": "production",
   "Reconnect and history": "production",
@@ -406,7 +406,7 @@ const FEATURE_STATUS: Record<string, FeatureStatus> = {
   "Regex message routing": "api",
   "App & Agent Marketplace": "production",
   "Chatbot Builder": "production",
-  "Cross-Channel Continuity": "labs",
+  "Cross-Channel Continuity": "preview",
   "A/B Testing": "labs",
   "A2A Protocol": "preview",
   "Spatial & Digital Twin Rooms": "labs",
@@ -462,6 +462,13 @@ const FEATURE_DEMOS: Array<{ slug: string; title: string; caption: string }> = [
   { slug: "transcripts-export", title: "Transcripts export demo", caption: "Markdown or PDF exports with agent turns still labelled." },
   { slug: "slash-commands", title: "Slash commands demo", caption: "Positional args, flags, and aliases, parsed in the composer." },
   { slug: "custom-domain", title: "Custom domain demo", caption: "Chat on your domain with auto TLS, same rooms and history." },
+  { slug: "agent-queue", title: "Agent queue demo", caption: "Rooms wait in one queue; claiming assigns the room with its SLA timer." },
+  { slug: "devtools-inspect", title: "DevTools inspector demo", caption: "Responses, tool calls, and token usage in one inspector." },
+  { slug: "marketplace-private", title: "Private marketplace demo", caption: "A per-project catalog with scoped grants. Not a public app store." },
+  { slug: "middleware-pipeline", title: "LLM middleware pipeline demo", caption: "Console playground preview: stages run locally in the scene, nothing is applied live." },
+  { slug: "agent-tool-presets", title: "AI tool presets demo", caption: "Policy per tool: reads run free, writes wait for approval." },
+  { slug: "knowledge-graph", title: "Room knowledge demo", caption: "Answers cite the room-linked sources they actually used." },
+  { slug: "card-builder", title: "Card builder demo", caption: "Agents post structured cards with buttons, not walls of text." },
 ];
 
 const FEATURE_ITEMS = GROUPS.flatMap((group) => group.items);

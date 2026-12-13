@@ -467,6 +467,13 @@ export function roomFrameToAgUiEvents(frame, ctx = {}) {
   if (type === "tool_call") {
     const toolCallId = String(frame.toolCallId || "");
     if (!toolCallId) return events;
+    // A tool call must not nest inside an open text message: clients that
+    // key rendering off the open assistant message mis-attribute the call
+    // (upstream ag-ui#3635 pattern). Close the text block first.
+    if (state.text) {
+      events.push({ type: "TEXT_MESSAGE_END", messageId: state.text.messageId });
+      state.text = null;
+    }
     // Reconnect replay can re-deliver the same room frame inside one run.
     // A second TOOL_CALL_START for the same id breaks the AG-UI sequence
     // (and resets client tallies), so emit the call exactly once per mapper.

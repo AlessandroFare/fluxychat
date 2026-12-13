@@ -3,6 +3,7 @@ import { COMETCHAT_PRICES } from "@/lib/compare-vendor-prices";
 import { HOSTED_PATHS } from "@/lib/hosted-product";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import { Button } from "~/components/ui/button";
+import { DemoVideo } from "../../components/demo-video";
 import { MarketingShell } from "../../components/marketing-shell";
 import styles from "../../landing/landing-c.module.css";
 
@@ -34,6 +35,14 @@ export default function CompareCometChatPage() {
         </a>
         . Their file says last verified {prices.chatVerifiedOnPage}. We opened it again on {prices.asOf}.
       </p>
+
+      <div className="mt-6">
+        <DemoVideo
+          slug="agent-hitl"
+          title="FluxyChat agent approval demo"
+          caption="Agents on the same timeline as humans, with approvals before writes."
+        />
+      </div>
 
       <h2 className="mt-10">Chat (yearly, monthly equivalent)</h2>
       <p className={`${styles.compareSubPara} mt-2`}>{prices.chatNote}</p>

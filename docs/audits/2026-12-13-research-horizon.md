@@ -569,6 +569,32 @@ tre piste research3 nella cartella di campagna):
   i rapporti sul cluster workerd restano claim competitor etichettati come tali. Sul tema
   migrazioni da Pusher/Socket.IO, X non ha prodotto segnale utilizzabile superiore a
   HN/GitHub.
+
+## 12. Addendum giro 5 (2026-12-13): X profili, demand fresco, completezza
+
+- **X via Apify (timeline competitor + ricerche mirate, 1.565 post):** celld e entrato in
+  workerd come primo cluster sperimentale di Durable Objects self-hosted (annuncio ufficiale
+  del 3 dicembre 2026), con Rivet Actors in contrapposizione commerciale sui costi: la
+  nostra posizione documentata non cambia (cluster mai promesso GA, verifica solo con
+  bucket vero e load test propri). CopilotKit 2.0 RC dichiara AG-UI come base unica:
+  l'esempio resta su 1.92.x finche la 2.0 non e stabile, e `connect()` resta il lavoro mesi
+  prioritario lato interoperability. Ably descrive conversazioni ad albero con fork dei turni
+  falliti per gli eval: direzione registrata come mesi condizionata, perche la nostra
+  timeline resta lineare e autoritativa per disegno. Liveblocks ha lanciato Sync/LiveText e
+  il server open source: categoria documenti confermata fuori perimetro.
+- **Demand fresco (GitHub/HN):** nessuna categoria nuova. Cinque casi AG-UI/CopilotKit del
+  10-13 dicembre su correlazione tool call in resume/approvazione e switch agente sono un
+  segnale di pattern a reazioni zero: implementati come test nominati e fix del mapper
+  (chiusura testo aperto prima dei tool call), piu nota documentata sullo switch agente.
+  HN riporta il clustering workerd e il lancio Rivet gia assorbiti nelle note di portabilita.
+- **Completezza:** claim features corretti dove la superficie linkata era piu debole della
+  card (middleware da production a preview con banner playground in pagina, ephemeral
+  ricondotta a retention per stanza, Web3 senza promesse on-chain proprie, telephony come
+  trigger manuale, cross-channel allineata a preview). Sette nuove scene demo production
+  portano il totale a 37 video; le pagine compare ora mostrano la demo del lato FluxyChat
+  accanto ai listini. Accessibilita `/demo`: live region sul loading, composer etichettato
+  con ring focus-within, toggle onesti al posto di tab incompleti, focus brand su rail e
+  pulsanti copia.
 - **Demo:** otto nuove scene registrate (CLI scaffold, embed widget, ricerca conversazioni,
   automation engine, chatbot builder, export transcript, slash commands, custom domain),
   totale 30 video e 16 nella griglia `/features`, tutti poster-first con mounting in

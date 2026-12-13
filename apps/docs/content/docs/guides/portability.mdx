@@ -1,0 +1,35 @@
+---
+title: Portability and exit
+description: What runs where in a FluxyChat deployment, how to export each store, and what does not port. No compatibility is claimed with other Durable Object runtimes.
+---
+
+FluxyChat runs on Cloudflare primitives. This page states, per store, how data comes out and what stays behind, so an exit is an engineering task you can schedule instead of a negotiation you discover.
+
+## Where each piece of state lives
+
+| Store | Holds | Comes out as |
+| --- | --- | --- |
+| Durable Object SQLite (per room) | Room kernel state, schedules, cost ledger, alarm jobs | Point-in-time `.sqlite` export via the Cloudflare CLI whose details sit in the [Room SQL PITR](/docs/guides/enterprise/room-sql-pitr) runbook, plus named snapshots in the console |
+| D1 | Messages, memberships, project config, audit and compliance rows | Room exports (`GET /export/rooms/{roomId}.markdown` or `.pdf`, paged at 5,000 messages), GDPR export routes, and admin audit export for run and approval records |
+| R2 | Attachments, voice clips, generated media | Object listing/download from your own bucket while membership is active |
+| KV | Rate-limit counters and short-lived coordination | Nothing to export: ephemeral by design, recreated on a fresh deployment |
+| Live sockets and hibernation | Presence, typing, cursors, in-flight frames | Nothing to export: ephemeral traffic was never history on any vendor |
+
+## What does not port
+
+- **Live connection state.** A restored room object reloads from its SQLite bookmark on next wake; sockets reconnect and replay from D1 cursors. There is no socket migration between runtimes.
+- **Alarm timing.** Job deadlines stored on the object survive an export/restore on the same platform. On a different runtime you re-arm schedules from the exported rows yourself.
+- **Yjs document state beyond the export.** Export collaborative documents from your clients while rooms are live (see the exit section of [Migrate from Pusher](/docs/guides/migrate-from-pusher)); the DO storage layout is not a portable file format.
+- **Ephemeral frames.** Presence, typing, cursors, and non-persisted client events exist only where you received and stored them.
+
+## Self-hosted Durable Object alternatives: no compatibility claim
+
+Since late 2026, experimental bucket-backed Durable Object clustering exists in workerd (the celld work merged into workerd, first cluster release December 2026), and third-party runtimes such as Rivet Actors offer Durable-Object-like actors on S3/Postgres. FluxyChat does not claim compatibility with any of them: room classes use Cloudflare-specific bindings (SQLite storage API, WebSocket hibernation, D1, R2, KV), and clustered workerd remains experimental with its own limits (see [Limits and costs](/docs/learn/limits-and-costs)). If you evaluate an alternative runtime, the honest test is the same one this page implies: run the Worker there, replay a room end to end, and measure before anyone writes "works anywhere" in a deck.
+
+## Exit checklist
+
+1. Export rooms (markdown/pdf, paged), audit and approval records, and GDPR-scope data while access and memberships are live.
+2. List and download R2 attachments; export Yjs documents from clients.
+3. Snapshot then export each room's `.sqlite` if kernel state must survive (schedules, cost ledger).
+4. Verify a sample room end to end in the target: history order, agent runs, approvals, attachments.
+5. Only then let retention, offboarding, and purge schedules run their documented course.
