@@ -561,6 +561,14 @@ tre piste research3 nella cartella di campagna):
   402/429, fetch X vuoti e login wall anche nel browser in-app. Le due vie di sblocco
   sono registrate in roadmap: `APIFY_TOKEN` impostata dall'utente piu conferma di spesa,
   oppure login X manuale nel browser in-app e rilancio in sola lettura.
+  Aggiornamento giro 6 (token fornito dall'utente, run su timeline rough__sea/NathanFlurry
+  e ricerche workerd cluster/AG-UI connect/italiano): celld e entrato in workerd come primo
+  cluster sperimentale (annuncio CloudflareDev del 3 dicembre 2026), con OpenOrange di Rivet
+  in contrapposizione commerciale sui costi: le nostre note restano empiriche (cluster mai
+  promesso GA, verifica solo con bucket vero). CopilotKit 2.0 RC conferma AG-UI come base;
+  la nostra conformance e il percorso connect restano la priorita interoperability, sempre
+  a segnale. La ricerca italiana realtime non ha prodotto segnale superiore alle fonti
+  inglesi gia acquisite.
   Aggiornamento post-run (token fornito dall'utente, tetto 5 dollari): due run Xquik
   ($0.00015/post, 1.707 + 636 record, circa 0,36 dollari) hanno prodotto segnali veri con
   URL, sintetizzati in roadmap sezione giro 4. I due fatti che cambiano il testo pubblico

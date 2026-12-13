@@ -116,6 +116,7 @@ export function DemoVideo({
         <img
           src={`/demos/${slug}.jpg`}
           alt=""
+          loading="lazy"
           aria-hidden={mounted && !failed}
           style={{
             width: "100%",

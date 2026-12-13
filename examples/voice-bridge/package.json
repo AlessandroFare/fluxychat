@@ -1,0 +1,11 @@
+{
+  "name": "fluxychat-voice-bridge-example",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Minimal bridge that publishes voice-agent events (transcripts, tool calls, approvals, handoff) into a FluxyChat room. No media, no SFU.",
+  "type": "module",
+  "scripts": {
+    "start": "node bridge.mjs",
+    "demo": "node bridge.mjs --demo"
+  }
+}
