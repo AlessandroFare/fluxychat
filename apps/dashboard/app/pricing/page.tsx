@@ -11,6 +11,7 @@ import {
 } from "@/lib/hosted-product";
 import { formatNumber } from "@/lib/format-number";
 import { DemoVideo } from "../components/demo-video";
+import { FaqStructuredData } from "../components/faq-structured-data";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
 
@@ -135,6 +136,7 @@ function PlanCard({ planKey, plan }: { planKey: string; plan: PublicPlanRow }) {
 export default function PricingPage() {
   return (
     <MarketingShell className={`${styles.pageWide} ${styles.pricingPage}`}>
+      <FaqStructuredData faqs={PRICING_FAQ} />
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Pricing / open beta</span>

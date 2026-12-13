@@ -38,7 +38,7 @@ export function HeaderAuth() {
       <button
         type="button"
         onClick={clearSession}
-        className="hidden text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:inline"
+        className="chrome-focus hidden min-h-6 items-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:inline-flex"
       >
         Clear session
       </button>
@@ -89,7 +89,7 @@ function ClerkHeaderAuth({
             <button
               type="button"
               onClick={clearSession}
-              className="hidden text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:inline"
+              className="chrome-focus hidden min-h-6 items-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:inline-flex"
               title="Clear operator JWTs in this tab (Clerk account stays signed in)"
             >
               Clear JWTs

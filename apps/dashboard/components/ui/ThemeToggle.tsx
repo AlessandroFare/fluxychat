@@ -16,7 +16,7 @@ export function ThemeToggle({ className }: { className?: string }) {
   if (!mounted) {
     return (
       <button
-        className={className}
+        className={className ? `${className} chrome-focus` : "chrome-focus"}
         aria-label="Toggle theme"
         style={{
           width: 32,
@@ -37,7 +37,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} mode`}
-      className={className}
+      className={className ? `${className} chrome-focus` : "chrome-focus"}
       style={{
         width: 32,
         height: 32,

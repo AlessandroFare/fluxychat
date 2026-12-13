@@ -70,6 +70,7 @@ export const PAGE_METADATA = {
     title: "Sign up",
     description: "Create a Fluxychat account. We provision a project and API credentials on hosted cloud.",
     path: "/sign-up",
+    index: false,
   }),
 } satisfies Record<string, Metadata>;
 

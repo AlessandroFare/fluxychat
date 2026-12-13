@@ -54,7 +54,7 @@ pnpm dev
 
 Again, the CLI already installed the scaffold dependencies.
 
-`pnpm setup:local` talks to `POST /dev/provision` on your Worker (`ALLOW_DEV_PROVISION=true` in `.dev.vars`). If the Worker is down, the script asks for the URL instead of dying silently.
+`pnpm setup:local` talks to `POST /dev/provision` on your Worker (`ALLOW_DEV_PROVISION=true` in `.dev.vars`). If the Worker is down, the script asks for the URL instead of dying silently. When the FluxyChat monorepo sits next to this project (sibling folder `fluxychat`, or set `FLUXY_MONOREPO_DIR`), setup detects it, ensures `ALLOW_DEV_PROVISION=true` in its `apps/worker/.dev.vars` (printing what it changed), and prints the exact commands to start the Worker: no manual secret merge.
 
 ## SDK only
 

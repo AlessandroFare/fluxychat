@@ -4,6 +4,7 @@ import { HOSTED_COPY, HOSTED_PATHS, docsSiteHref } from "@/lib/hosted-product";
 import { PAGE_METADATA } from "@/lib/marketing-copy";
 import { DEVTO_SOCKET_FLEET_ARTICLE } from "@/lib/marketing-links";
 import { WHY_CTA, WHY_FAQ, WHY_SECTIONS, WHY_THESIS } from "@/lib/why-copy";
+import { FaqStructuredData } from "../components/faq-structured-data";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = PAGE_METADATA.why;
 export default function WhyPage() {
   return (
     <MarketingShell className={`${styles.pageWide} ${styles.whyPage}`}>
+      <FaqStructuredData faqs={WHY_FAQ} />
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Why FluxyChat</span>

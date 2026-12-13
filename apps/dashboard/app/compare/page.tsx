@@ -20,6 +20,7 @@ import {
 import { MARKETING_GUIDE_PATHS } from "@/lib/marketing-links";
 import { buildPageMetadata } from "@/lib/site-metadata";
 import { Button } from "~/components/ui/button";
+import { FaqStructuredData } from "../components/faq-structured-data";
 import { MarketingShell } from "../components/marketing-shell";
 import { CloudflareCostTable } from "~/components/marketing/cloudflare-cost-table";
 import {
@@ -92,6 +93,7 @@ function CompareTable({
 export default function ComparePage() {
   return (
     <MarketingShell className={`${styles.pageWide} ${styles.comparePage}`}>
+      <FaqStructuredData faqs={BUYING_FAQ} />
       <header className={styles.pageHero}>
         <div className={styles.pageHeroCopy}>
           <span className={styles.pageEyebrow}>Compare / build vs buy</span>

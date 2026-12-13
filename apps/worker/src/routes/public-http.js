@@ -293,9 +293,21 @@ export async function dispatchPublicRoutes(request, url, h) {
   }
 
   if (url.pathname === "/public/demo-credentials" && request.method === "GET") {
+    const limited = await checkAndConsumeIpRateLimit(env, {
+      request,
+      scope: "public-demo-credentials",
+      limit: 60,
+      windowSeconds: 60,
+    }).catch(() => ({ allowed: true }));
+    if (limited && limited.allowed === false) {
+      return json(
+        { configured: false, error: "rate_limited" },
+        { status: 429, headers: { ...corsHeaders, "Cache-Control": "no-store", "Retry-After": String(limited.retryAfterSeconds || 60) } },
+      );
+    }
     const publishableKey = String(env.PUBLIC_DEMO_PUBLISHABLE_KEY || "").trim();
     if (!publishableKey.startsWith("pk_")) {
-      return json({ configured: false }, { status: 404, headers: corsHeaders });
+      return json({ configured: false }, { status: 404, headers: { ...corsHeaders, "Cache-Control": "no-store" } });
     }
     return json(
       {
@@ -303,7 +315,7 @@ export async function dispatchPublicRoutes(request, url, h) {
         publishableKey,
         roomId: String(env.PUBLIC_DEMO_ROOM_ID || "").trim() || "general",
       },
-      { headers: corsHeaders },
+      { headers: { ...corsHeaders, "Cache-Control": "no-store" } },
     );
   }
 
@@ -962,12 +974,24 @@ export async function dispatchPublicRoutes(request, url, h) {
   }
 
   if (url.pathname === "/tokens/anonymous" && request.method === "POST") {
+    const tokenRate = await checkAndConsumeIpRateLimit(env, {
+      request,
+      scope: "anonymous-token",
+      limit: Number(env.RATE_LIMIT_ANONYMOUS_TOKEN_PER_MINUTE || 30),
+      windowSeconds: 60,
+    }).catch(() => ({ allowed: true }));
+    if (tokenRate && tokenRate.allowed === false) {
+      return json(
+        { error: "rate_limited", retryAfterSeconds: tokenRate.retryAfterSeconds },
+        { status: 429, headers: { ...corsHeaders, "Cache-Control": "no-store", "Retry-After": String(tokenRate.retryAfterSeconds || 60) } },
+      );
+    }
     const body = await request.json().catch(() => ({}));
     const result = await issueAnonymousToken(env, { signJwtHs256, isValidId, resolveProjectId }, request, body);
     if (!result.ok) {
-      return json(result.body, { status: result.status, headers: corsHeaders });
+      return json(result.body, { status: result.status, headers: { ...corsHeaders, "Cache-Control": "no-store" } });
     }
-    return json(result.body, { headers: corsHeaders });
+    return json(result.body, { headers: { ...corsHeaders, "Cache-Control": "no-store" } });
   }
 
   if (url.pathname === "/tokens/link-guest" && request.method === "POST") {

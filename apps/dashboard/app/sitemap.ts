@@ -1,5 +1,17 @@
 import type { MetadataRoute } from "next";
 import { ROOM_CATALOG, roomPageHref } from "@/lib/room-catalog";
+import { MARKETING_GUIDE_PATHS } from "@/lib/marketing-links";
+
+const COMPARE_PATHS = [
+  "/compare/ably",
+  "/compare/centrifugo",
+  "/compare/liveblocks",
+  "/compare/partykit",
+  "/compare/pusher",
+  "/compare/stream",
+] as const;
+
+const EXTRA_PUBLIC_PATHS = ["/labs", "/pilot", "/incident", "/support", "/pr-review", "/report"] as const;
 
 /**
  * Sitemap for Fluxychat. The marketing site + the console are served
@@ -35,6 +47,24 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${marketing}/for-teams`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${marketing}/trust`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${marketing}/migrate-chatgpt`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
+    ...COMPARE_PATHS.map((path) => ({
+      url: `${marketing}${path}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.5,
+    })),
+    ...EXTRA_PUBLIC_PATHS.map((path) => ({
+      url: `${marketing}${path}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.4,
+    })),
+    ...Object.values(MARKETING_GUIDE_PATHS).map((path) => ({
+      url: `${marketing}${path}`,
+      lastModified: now,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
+    })),
     ...ROOM_CATALOG.map((room) => ({
       url: `${marketing}${roomPageHref(room)}`,
       lastModified: now,

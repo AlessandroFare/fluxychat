@@ -22,7 +22,7 @@ export function RootSkipLink() {
   return (
     <a
       href={href}
-      className="root-skip-link sr-only z-[100] rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      className="root-skip-link sr-only z-[100] inline-flex min-h-6 items-center rounded-sm bg-foreground px-3 py-2 text-sm font-medium text-background focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
     >
       Skip to content
     </a>

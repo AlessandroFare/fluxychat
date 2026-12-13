@@ -97,6 +97,11 @@ export function DemoVideo({
     <figure style={{ margin: 0 }}>
       <div
         ref={wrapRef}
+        tabIndex={mounted || failed ? undefined : 0}
+        role="group"
+        aria-label={title}
+        className="chrome-focus"
+        onFocus={() => setInView(true)}
         style={{
           position: "relative",
           borderRadius: 16,

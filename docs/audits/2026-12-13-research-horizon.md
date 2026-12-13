@@ -520,3 +520,48 @@ tre piste research3 nella cartella di campagna):
   landmark complementary annidato in solutions (corretto aside-to-div, route aggiunta
   all harness); responsive a 390px senza overflow su 7 route misurate. Bundle JS: nessuna
   regressione da DemoVideo (delta 0,12 per cento).
+
+## 11. Addendum giro 4 (2026-12-13): sicurezza, SEO, tastiera, X bloccata
+
+- **Sicurezza endpoint pubblici (finding alto corretto):** `POST /tokens/anonymous`
+  non aveva gate ne rate limit e accettava TTL client fino a 86400 secondi. Ora il mint
+  richiede `PUBLIC_GUEST_ENABLED` (stessa semantica del guest session pubblico, 404
+  `public_guest_disabled`), il TTL e cappato a 3600 secondi, la route consuma un rate
+  limit IP (30/min, configurabile) e le risposte token portano `Cache-Control: no-store`.
+  `GET /public/demo-credentials` ha rate limit 60/min e no-store. Header: HSTS e
+  Permissions-Policy aggiunti al worker (API origin, microfono negato) e Permissions-Policy
+  in dashboard con microfono self-only per le note vocali in console. Il JWT demo resta
+  member scrivibile per disegno (playground guidato, identita per-device, guard origine e
+  rate limit su /demo/session, TTL massimo 1h): la scelta operativa e documentata in
+  wrangler.toml, con `DEMO_READ_ONLY=true` consigliato per demo pubbliche che non servono
+  scritture guidate. Configurazione live (env in produzione) non verificabile dal repo.
+  `pnpm audit` e audit dev: zero advisory al momento della misura.
+- **SEO/GEO:** sitemap dashboard completata dalle sorgenti di verita
+  (`MARKETING_GUIDE_PATHS`, route compare statiche, pagine pubbliche mancanti): prima
+  ometteva 40 URL indicizzabili. Le sei guide security (jwt-auth, webhook-signing,
+  api-key-management, session-security, oauth-encryption, gdpr-compliance) entrano in
+  `ALL_GUIDES`. JSON-LD FAQPage aggiunto a pricing, why e compare riusando le FAQ gia
+  renderizzate (mai copy diversa da quella visibile). `/sign-up` allineato a `/sign-in` con
+  noindex. `docs/llms.txt` e `docs/llms-full.txt` statici ridotti a puntatori canonici:
+  la fonte unica resta la costante generata in `apps/docs/lib/llms-txt.ts`, con le due
+  skill (`fluxychat` generale, `fluxy-chat-room` gold-room) disambiguate in entrambe le
+  copie.
+- **Tastiera console:** le voci locked ora sono focalizzabili (tabIndex 0, motivo in
+  sr-only, tooltip visibile solo su focus con la palette ambra del banner esistente, classe
+  `chrome-focus` gia definita). La mobile nav ha `aria-expanded`/`aria-controls`
+  sincronizzati via onToggle, chiusura su cambio route, trap Tab minima nel pannello
+  incluso il summary e ritorno di focus su Escape (gia presente). Focus brand applicato a
+  ThemeToggle e Clear session fuori da `.fc-console`; target minimi 24px su skip link e
+  clear session. Il wrapper `DemoVideo` e focalizzabile finche il video non monta, cosi un
+  utente da tastiera raggiunge e attiva le demo anche senza scroll manuale. Escape sulla
+  mobile nav e sequenze Tab sono stati misurati dal vivo nella pista (locked a runtime non
+  provabile senza Clerk: la prova e statica piu unit test esistenti verdi).
+- **X (Twitter): nessun segnale verificabile in questo giro.** Token Apify assente, run a
+  pagamento senza conferma esplicita non eseguito, websearch `site:x.com` in errore
+  402/429, fetch X vuoti e login wall anche nel browser in-app. Le due vie di sblocco
+  sono registrate in roadmap: `APIFY_TOKEN` impostata dall'utente piu conferma di spesa,
+  oppure login X manuale nel browser in-app e rilancio in sola lettura.
+- **Demo:** otto nuove scene registrate (CLI scaffold, embed widget, ricerca conversazioni,
+  automation engine, chatbot builder, export transcript, slash commands, custom domain),
+  totale 30 video e 16 nella griglia `/features`, tutti poster-first con mounting in
+  viewport.

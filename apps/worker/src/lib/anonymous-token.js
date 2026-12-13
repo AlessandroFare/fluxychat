@@ -1,7 +1,11 @@
 /**
  * Mint anonymous JWT for SDK demo / browse mode (Portal-style POST /tokens/anonymous).
  * Authenticated by project API key only — no bearer token required.
+ * Gated by PUBLIC_GUEST_ENABLED like the public-room guest session path:
+ * a publishable pk_ is public by design, so minting must be opt-in per
+ * deployment, rate-limited at the route, and short-lived (TTL capped below).
  */
+import { isPublicGuestEnabled } from "./guest-auth.js";
 
 /**
  * @param {*} env
@@ -15,6 +19,10 @@
  */
 export async function issueAnonymousToken(env, deps, request, body = {}) {
   const { signJwtHs256, isValidId, resolveProjectId } = deps;
+
+  if (!isPublicGuestEnabled(env)) {
+    return { ok: false, status: 404, body: { enabled: false, error: "public_guest_disabled" } };
+  }
 
   const apiKey =
     request.headers.get("X-Fluxy-Api-Key") || new URL(request.url).searchParams.get("apiKey");
@@ -47,9 +55,12 @@ export async function issueAnonymousToken(env, deps, request, body = {}) {
     };
   }
 
+  // Hard cap 1h: anonymous guest tokens are browse credentials, not sessions.
+  // Clients re-mint through this route; a day-long guest TTL only widened the
+  // window for a leaked publishable key.
   const ttlSeconds = Math.max(
     300,
-    Math.min(Number(body.ttlSeconds || env.ANONYMOUS_TOKEN_TTL_SECONDS || 3600), 86_400),
+    Math.min(Number(body.ttlSeconds || env.ANONYMOUS_TOKEN_TTL_SECONDS || 3600), 3600),
   );
   const nowSec = Math.floor(Date.now() / 1000);
 

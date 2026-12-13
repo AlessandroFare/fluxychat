@@ -454,6 +454,14 @@ const FEATURE_DEMOS: Array<{ slug: string; title: string; caption: string }> = [
   { slug: "moderation-queue", title: "Moderation queue demo", caption: "Flagged messages wait for a human decision, with appeal recorded." },
   { slug: "audit-export", title: "Audit export demo", caption: "Approval decisions export as evidence, verifiable offline." },
   { slug: "webhooks-inspect", title: "Webhook deliveries demo", caption: "Signed deliveries you can inspect and resend by hand." },
+  { slug: "cli-scaffold", title: "create-fluxy-chat CLI demo", caption: "Scaffold, setup, dev server. The CLI installs dependencies for you." },
+  { slug: "embed-widget", title: "Embed widget demo", caption: "A guest widget with a publishable key, no backend of your own." },
+  { slug: "conversation-search", title: "Conversation search demo", caption: "Full-text hits with room, author, and time, straight from history." },
+  { slug: "automations", title: "Automation engine demo", caption: "Trigger-action rules fire in the room, with cooldowns." },
+  { slug: "chatbot-builder", title: "Chatbot builder demo", caption: "Visual trigger flows that humans can take over mid-flow." },
+  { slug: "transcripts-export", title: "Transcripts export demo", caption: "Markdown or PDF exports with agent turns still labelled." },
+  { slug: "slash-commands", title: "Slash commands demo", caption: "Positional args, flags, and aliases, parsed in the composer." },
+  { slug: "custom-domain", title: "Custom domain demo", caption: "Chat on your domain with auto TLS, same rooms and history." },
 ];
 
 const FEATURE_ITEMS = GROUPS.flatMap((group) => group.items);

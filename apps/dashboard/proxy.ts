@@ -125,6 +125,11 @@ function applyDashboardSecurityHeaders(request: NextRequest): NextResponse {
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   response.headers.set("X-Frame-Options", "DENY");
+  // Microphone stays self-only: voice clips in the console record audio.
+  response.headers.set(
+    "Permissions-Policy",
+    "camera=(), microphone=(self), geolocation=(), payment=(), interest-cohort=()",
+  );
   // HSTS: 2 years, include subdomains, eligible for the browser preload
   // list. We set this in middleware (not next.config.mjs) so it applies
   // to every response including the per-request CSP'd ones.

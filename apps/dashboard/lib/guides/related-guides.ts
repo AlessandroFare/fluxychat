@@ -90,6 +90,30 @@ export const ALL_GUIDES: readonly RelatedGuide[] = [
     href: MARKETING_GUIDE_PATHS.agentSafeDo,
     label: "Agent-written Durable Objects, safely",
   },
+  {
+    href: MARKETING_GUIDE_PATHS.jwtAuth,
+    label: "JWT auth for FluxyChat rooms",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.webhookSigning,
+    label: "Webhook signing and retries",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.apiKeyManagement,
+    label: "API key management: pk_ vs fc_",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.sessionSecurity,
+    label: "Session security and token lifecycle",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.oauthEncryption,
+    label: "OAuth and encryption notes",
+  },
+  {
+    href: MARKETING_GUIDE_PATHS.gdprCompliance,
+    label: "GDPR compliance for FluxyChat rooms",
+  },
 ] as const;
 
 export function relatedGuidesExcept(currentPath: string): readonly RelatedGuide[] {

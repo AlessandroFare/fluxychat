@@ -33,13 +33,20 @@ function NavLink({
   if (locked) {
     return (
       <span
-        className="flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-sm border-l-[3px] border-l-transparent px-2.5 py-2 text-sm font-normal text-muted-foreground opacity-50"
-        title="Complete onboarding first"
+        tabIndex={0}
+        className="chrome-focus group relative flex min-h-9 cursor-not-allowed items-center gap-2.5 rounded-sm border-l-[3px] border-l-transparent px-2.5 py-2 text-sm font-normal text-muted-foreground opacity-50"
         aria-disabled="true"
       >
         <Icon className="h-4 w-4 shrink-0 opacity-40" aria-hidden />
         {label}
         <Lock className="ml-auto h-3 w-3 opacity-60" aria-hidden />
+        <span className="sr-only">Locked. Complete Quickstart first.</span>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0 top-full z-30 mt-1 hidden whitespace-nowrap rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-900 opacity-0 group-focus-visible:block group-focus-visible:opacity-100 dark:border-amber-900/60 dark:bg-amber-950 dark:text-amber-100"
+        >
+          Complete Quickstart first
+        </span>
       </span>
     );
   }

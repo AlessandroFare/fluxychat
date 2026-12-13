@@ -272,6 +272,28 @@ async function setupHosted() {
   }
 }
 
+function findAdjacentMonorepo() {
+  const candidates = [];
+  if (process.env.FLUXY_MONOREPO_DIR) candidates.push(resolve(process.env.FLUXY_MONOREPO_DIR));
+  candidates.push(join(root, "..", "fluxychat"), join(root, "..", ".."), join(root, ".."));
+  const seen = new Set();
+  for (const dir of candidates) {
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (existsSync(join(dir, "apps", "worker", ".dev.vars.example"))) return dir;
+  }
+  return null;
+}
+
+function ensureDevProvisionFlag(monorepoDir) {
+  const devVarsPath = join(monorepoDir, "apps", "worker", ".dev.vars");
+  if (!existsSync(devVarsPath)) return { path: devVarsPath, added: false, exists: false };
+  const text = readFileSync(devVarsPath, "utf8");
+  if (/^ALLOW_DEV_PROVISION\s*=\s*true\s*$/m.test(text)) return { path: devVarsPath, added: false, exists: true };
+  writeFileSync(devVarsPath, text.endsWith("\n") ? `${text}ALLOW_DEV_PROVISION=true\n` : `${text}\nALLOW_DEV_PROVISION=true\n`);
+  return { path: devVarsPath, added: true, exists: true };
+}
+
 async function setupLocal() {
   const answers = readAnswers();
   let workerUrl =
@@ -285,15 +307,39 @@ async function setupLocal() {
   console.log(dim(`  mode: local · worker: ${workerUrl}`));
 
   if (!(await isWorkerUp(workerUrl))) {
-    console.log(
-      dim(
-        `\n  Worker not reachable at ${workerUrl}.\n` +
-          "  Clone FluxyChat, then:\n" +
-          "    pnpm install && pnpm run self-host\n" +
-          "    pnpm --filter @fluxy-chat/worker dev\n" +
-          "  Merge this project's .fluxy/worker.dev.vars into apps/worker/.dev.vars\n",
-      ),
-    );
+    const monorepoDir = findAdjacentMonorepo();
+    if (monorepoDir) {
+      console.log(dim(`\n  Detected a FluxyChat monorepo at ${monorepoDir}.`));
+      const flag = ensureDevProvisionFlag(monorepoDir);
+      if (flag.added) ok(`added ALLOW_DEV_PROVISION=true to ${flag.path}`);
+      else if (flag.exists) ok(`ALLOW_DEV_PROVISION=true already set in ${flag.path}`);
+      else {
+        console.log(
+          dim(
+            `  No apps/worker/.dev.vars yet at ${flag.path}.\n` +
+              "  Create it from .dev.vars.example, then add ALLOW_DEV_PROVISION=true\n",
+          ),
+        );
+      }
+      console.log(
+        dim(
+          `  From ${monorepoDir}:\n` +
+            "    pnpm install && pnpm run self-host\n" +
+            "    pnpm --filter @fluxy-chat/worker dev\n" +
+            "  Then re-run pnpm setup:local here. No manual secret merge needed.\n",
+        ),
+      );
+    } else {
+      console.log(
+        dim(
+          `\n  Worker not reachable at ${workerUrl}.\n` +
+            "  Clone FluxyChat, then:\n" +
+            "    pnpm install && pnpm run self-host\n" +
+            "    pnpm --filter @fluxy-chat/worker dev\n" +
+            "  Tip: clone it next to this project (sibling folder fluxychat) and setup:local detects it, ensures ALLOW_DEV_PROVISION=true, and prints the exact commands.\n",
+        ),
+      );
+    }
     if (process.stdin.isTTY) {
       for (let i = 0; i < 3; i += 1) {
         workerUrl = await promptLine("Worker URL", workerUrl);
