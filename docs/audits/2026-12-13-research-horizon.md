@@ -569,6 +569,39 @@ tre piste research3 nella cartella di campagna):
   la nostra conformance e il percorso connect restano la priorita interoperability, sempre
   a segnale. La ricerca italiana realtime non ha prodotto segnale superiore alle fonti
   inglesi gia acquisite.
+
+## 13. Addendum giro 7 (2026-12-13): connect Phase 1, bug room-info, demo pubbliche
+
+- **connect() Phase 1 implementata nell'esempio CopilotKit.** Evidenza dai tipi locali
+  1.92.1: nel path SSE locale `lastSeenEventId` arriva sempre `null` (il proxy browser non
+  lo popola e il runner in-memory lo ignora), e `connect()` e del runner, non dell'agente.
+  Il punto di aggancio corretto e quindi una sottoclasse di `InMemoryAgentRunner` passata
+  come `runner:` al runtime: thread gia visto = replay in-memory invariato; thread mai
+  visto = replay dell'ultima run dal Worker (snapshot compatto per run terminali, stream
+  live singola per run in corso, mai concatenati), con `RUN_ERROR connect_failed` su errori.
+  La pagina aggancia `threadId` esplicito pari alla stanza, senza il quale il runner non
+  puo mappare thread browser a stanza Worker. Il formato cursore `fx1.*` resta una
+  specifica Phase 2 per client diretti AG-UI, da non costruire finche nessun client lo
+  produce. Otto crash test del runner (thread sconosciuto vuoto, 404 coperto, terminale,
+  live senza doppio RUN_STARTED, thread visto senza Worker, errore di rete, replay doppio
+  senza duplicazione testo, varianti cursore indistinte) e due test Worker di idempotenza
+  replay. Resta su 1.92.1 stabile: la linea 2.0 e RC a cadenza settimanale.
+- **Bug reale trovato nella verifica live /demo:** `getRoomInfoPanel` selezionava
+  `rooms.description`, colonna mai esistita in baseline o migrazioni: il pannello info
+  stanza rispondeva 500 su ogni database fedele allo schema. Correzione su due livelli:
+  migrazione `0274_room_description.sql` e lettura opzionale in try/catch come per
+  encryption_mode, con test pre/post migrazione. La migrazione 0274 va applicata al deploy
+  insieme alle precedenti segnalate.
+- **Verifica live /demo:** con worker locale e dashboard sulla 3115, sessione demo reale
+  (room public-demo-room), composer etichettato "Message", ring brand al focus-within
+  (ombra calcolata 2px rgb(143,54,0) sul form), digitazione funzionante. Servono due gate
+  origine allineati (`ALLOWED_ORIGINS` e `DEMO_ALLOWED_ORIGINS` devono includere l'origine
+  della dashboard): senza, il browser resta nello stato errore onesto gia verificato.
+- **Pulse fresco:** nessuna categoria nuova; ricontrollo abort prima di `tool.execute`
+  segnalato dal pulse resta da verificare al prossimo tocco di `agent-loop.ts` (il loop ha
+  gia gestione abort per step, la verifica puntuale e sul segnale parent dopo le attese).
+- **Demo pubbliche:** innesti aggiunti in why (chat-core dopo l'hero), pilot (chat-core con
+  caption beta) e for-teams (cli-scaffold). La griglia features resta a 48 poster-first.
   Aggiornamento post-run (token fornito dall'utente, tetto 5 dollari): due run Xquik
   ($0.00015/post, 1.707 + 636 record, circa 0,36 dollari) hanno prodotto segnali veri con
   URL, sintetizzati in roadmap sezione giro 4. I due fatti che cambiano il testo pubblico

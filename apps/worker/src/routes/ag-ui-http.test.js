@@ -363,6 +363,33 @@ describe("ag-ui dispatch", () => {
     expect(body).not.toContain("[DONE]");
   });
 
+  it("doppio_replay_stesso_snapshot_idempotente", async () => {
+    const first = await dispatchAgUiRoutes(
+      request("/ag-ui/runs/run_1/events"),
+      new URL("https://api.example.com/ag-ui/runs/run_1/events"),
+      deps({ run: RUN_ROW }),
+    );
+    const second = await dispatchAgUiRoutes(
+      request("/ag-ui/runs/run_1/events"),
+      new URL("https://api.example.com/ag-ui/runs/run_1/events"),
+      deps({ run: RUN_ROW }),
+    );
+    expect(JSON.stringify(await second.json())).toBe(JSON.stringify(await first.json()));
+  });
+
+  it("run_terminale_stream1_replay_completo_e_chiusura", async () => {
+    const res = await dispatchAgUiRoutes(
+      request("/ag-ui/runs/run_1/events?stream=1"),
+      new URL("https://api.example.com/ag-ui/runs/run_1/events?stream=1"),
+      deps({ run: RUN_ROW }),
+    );
+    expect(res.status).toBe(200);
+    const frames = (await res.text()).split("\n\n").filter(Boolean).map((f) => JSON.parse(f.slice("data: ".length)));
+    expect(frames[0].type).toBe("RUN_STARTED");
+    expect(frames.at(-1).type).toBe("RUN_FINISHED");
+    expect(frames.filter((e) => e.type === "RUN_STARTED")).toHaveLength(1);
+  });
+
   it("attaches to the live room stream for a run that is still running", async () => {
     const sse = sseStream();
     const res = await dispatchAgUiRoutes(

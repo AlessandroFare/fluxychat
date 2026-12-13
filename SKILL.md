@@ -33,7 +33,7 @@ Install this skill in a project:
 npx skills add AlessandroFare/fluxychat --skill fluxychat
 ```
 
-Package versions in this repo (`package.json` files): `@fluxy-chat/sdk` 0.8.0, `@fluxy-chat/react` 0.1.13, `@fluxy-chat/core` 0.1.1, `@fluxy-chat/protocol` 0.1.8, `@fluxy-chat/ui` 0.1.13, `@fluxy-chat/agent` 0.2.3, `@fluxy-chat/create-fluxy-chat` 0.5.30.
+Package versions in this repo (`package.json` files): `@fluxy-chat/sdk` 0.8.0, `@fluxy-chat/react` 0.1.13, `@fluxy-chat/core` 0.1.1, `@fluxy-chat/protocol` 0.1.8, `@fluxy-chat/ui` 0.1.13, `@fluxy-chat/agent` 0.2.4, `@fluxy-chat/create-fluxy-chat` 0.5.30.
 
 ## Auth rules
 

@@ -318,6 +318,33 @@ describe("tool approval in agent loop", () => {
     expect(result.toolResults[0].approval?.status).toBe("denied");
   });
 
+  it("does not execute when the parent signal aborts during approval", async () => {
+    const controller = new AbortController();
+    let executed = false;
+    const tool: AITool = {
+      inputSchema: {},
+      execute: async () => { executed = true; return "should-not-run"; },
+    };
+    await expect(
+      runAgentLoop({
+        signal: controller.signal,
+        runStep: async () => ({
+          text: "",
+          toolCalls: [{ id: "call_1", name: "needsOk", input: {} }],
+          finishReason: "tool-calls",
+        }),
+        tools: { needsOk: tool },
+        toolApproval: { needsOk: "user-approval" },
+        onApprovalRequired: async () => {
+          controller.abort();
+          return true;
+        },
+        maxSteps: 2,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(executed).toBe(false);
+  });
+
   it("backward compat: needsApproval still works without toolApproval config", async () => {
     let approvalCalled = false;
     const tool: AITool = {

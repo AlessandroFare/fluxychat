@@ -108,8 +108,9 @@ const pinSurfaces = [
   "apps/dashboard/public/SKILL.md",
   "packages/create-fluxy-chat/templates/react/README.md",
 ];
-const pinPatterns = [/@fluxy-chat\/([a-z-]+)@(\d+\.\d+\.\d+)/g, /`@fluxy-chat\/([a-z-]+)`\s+(\d+\.\d+\.\d+)/g];
-for (const rel of pinSurfaces) {
+const pinPatterns = [/@fluxy-chat\/([a-z-]+)@(\d+\.\d+\.\d+)/g, /`@fluxy-chat\/([a-z-]+)`\s+(\d+\.\d+\.\d+)/g, /@fluxy-chat\/([a-z-]+)\s+\^(\d+\.\d+\.\d+)/g];
+const pinSurfacesExtra = ["apps/dashboard/app/for-teams/page.tsx"];
+for (const rel of [...pinSurfaces, ...pinSurfacesExtra]) {
   const text = read(rel);
   for (const pattern of pinPatterns) {
     for (const match of text.matchAll(pattern)) {

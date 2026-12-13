@@ -9,13 +9,28 @@ import { fetchAggregatedRoomLive } from "./room-shard.js";
  */
 export async function getRoomInfoPanel(env, input) {
   const row = await env.DB.prepare(
-    `SELECT id, name, type, description, created_at, e2e_enabled, shard_count
+    `SELECT id, name, type, created_at, e2e_enabled, shard_count
      FROM rooms WHERE id = ? AND project_id = ? LIMIT 1`,
   )
     .bind(input.roomId, input.projectId)
     .first();
 
   if (!row) return { ok: false, error: "room_not_found" };
+
+  // description lands with migration 0274; optional until then (same
+  // pattern as encryption_mode below). Selecting it unconditionally made
+  // this panel 500 on every schema-faithful database.
+  let description = null;
+  try {
+    const descRow = await env.DB.prepare(
+      `SELECT description FROM rooms WHERE id = ? AND project_id = ? LIMIT 1`,
+    )
+      .bind(input.roomId, input.projectId)
+      .first();
+    if (descRow && "description" in descRow) description = descRow.description;
+  } catch {
+    /* column optional pre-migration */
+  }
 
   const members = await env.DB.prepare(
     `SELECT user_id, role, joined_at FROM room_members WHERE room_id = ? ORDER BY joined_at ASC LIMIT 100`,
@@ -82,7 +97,7 @@ export async function getRoomInfoPanel(env, input) {
       id: row.id,
       name: row.name,
       type: row.type,
-      description: row.description,
+      description,
       createdAt: row.created_at,
       e2eEnabled: row.e2e_enabled === 1,
       encryptionMode,

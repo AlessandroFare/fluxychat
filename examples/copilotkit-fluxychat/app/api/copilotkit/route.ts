@@ -1,5 +1,6 @@
 import { HttpAgent } from "@ag-ui/client";
 import { CopilotRuntime, createCopilotRuntimeHandler } from "@copilotkit/runtime/v2";
+import { FluxyAgentRunner } from "./fluxy-runner";
 
 // The Worker routes every run from forwardedProps: roomId selects the Fluxy
 // room, agentId selects the room agent. One AG-UI thread per Fluxy room, so
@@ -99,6 +100,11 @@ const runtime = new CopilotRuntime({
   // there is no per-user identity to scope threads to. A real deployment
   // should pass identifyUser instead of sharing threads across callers.
   threads: { access: "open" },
+  // Phase 1 resume: unknown threads replay the room's latest run from the
+  // Worker instead of completing empty. FluxyAgent.connect() deliberately
+  // does not exist: in the local SSE path connect() is the runner's, and an
+  // agent-level override would be dead code with a false sense of coverage.
+  runner: new FluxyAgentRunner({ workerBaseUrl: workerBaseUrl(), jwtForRoom: fluxyJwtForRoom }),
   agents: async ({ request }) => {
     const url = new URL(request.url);
     const roomId =

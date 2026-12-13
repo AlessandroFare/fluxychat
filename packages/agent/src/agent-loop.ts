@@ -256,7 +256,12 @@ export async function runAgentLoop(options: AgentLoopOptions): Promise<AgentLoop
         }
 
         if (shouldExecute) {
-          try {
+          // Re-check after every await above (refine, approval, start hook):
+          // a parent abort that landed while waiting must not let the tool
+          // run with an already-aborted context signal.
+          if (toolController.signal.aborted) {
+            finalError = new FluxyAIError({ code: "aborted", message: `Tool execution aborted: ${call.name}`, retryable: false });
+          } else try {
             finalOutput = await tool.execute(refinedInput, context);
           } catch (execError) {
             finalError = execError instanceof FluxyAIError ? execError : new FluxyAIError({

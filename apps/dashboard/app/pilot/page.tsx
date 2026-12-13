@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { buildPageMetadata } from "@/lib/site-metadata";
+import { DemoVideo } from "../components/demo-video";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
 
@@ -24,6 +25,14 @@ export default function PilotPage() {
           </p>
         </div>
       </header>
+
+      <div className="mt-8">
+        <DemoVideo
+          slug="chat-core"
+          title="Hosted pilot room demo"
+          caption="What pilots run: the hosted room stack, recorded from a scripted demo room. Hosted is beta; pilot terms are agreed in writing."
+        />
+      </div>
 
       <section className={styles.pageSection}>
         <div className={styles.pageSectionHead}>

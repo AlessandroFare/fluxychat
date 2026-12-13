@@ -127,6 +127,14 @@ Production build: `npm run build && npm run start`.
   from CopilotKit needs frontend tools / human-in-the-loop registration,
   which this example deliberately leaves out. For that flow today, use the
   SDK client (`createWorkerAgUiClient`) or the generative-ui guide.
+- Resume after reload has two tiers. The page pins `threadId` to the room, so a
+  same-process reload replays the runner's full local history. After a Next
+  restart (or on a second instance), the custom runner falls back to the
+  Worker's durable replay of the room's latest run only; earlier turns are
+  not restored in that tier. A run still in flight at attach time streams
+  live from the Worker endpoint (pre-attach tool calls are not re-sent).
+  `lastSeenEventId` is ignored in this phase by design: the stock browser
+  proxy never populates it, so slicing by cursor has no producer yet.
 - Shared state events (`STATE_SNAPSHOT`, `STATE_DELTA`, activity/plan,
   A2UI custom events) reach CopilotKit, but the minimal chat does not render
   a custom shared-state view.

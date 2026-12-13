@@ -4,6 +4,7 @@ import { HOSTED_COPY, HOSTED_PATHS, docsSiteHref } from "@/lib/hosted-product";
 import { PAGE_METADATA } from "@/lib/marketing-copy";
 import { DEVTO_SOCKET_FLEET_ARTICLE } from "@/lib/marketing-links";
 import { WHY_CTA, WHY_FAQ, WHY_SECTIONS, WHY_THESIS } from "@/lib/why-copy";
+import { DemoVideo } from "../components/demo-video";
 import { FaqStructuredData } from "../components/faq-structured-data";
 import { MarketingShell } from "../components/marketing-shell";
 import styles from "../landing/landing-c.module.css";
@@ -40,6 +41,14 @@ export default function WhyPage() {
           </span>
         </div>
       </header>
+
+      <div className="mt-8">
+        <DemoVideo
+          slug="chat-core"
+          title="FluxyChat room demo"
+          caption="The room this essay is about: humans, presence, history, and an agent on one timeline."
+        />
+      </div>
 
       {WHY_SECTIONS.map((section) => (
         <section key={section.id} id={section.id} className={styles.pageSection}>

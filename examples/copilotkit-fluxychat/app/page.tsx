@@ -1,6 +1,16 @@
 import { CopilotChat } from "@copilotkit/react-core/v2";
 
-export default function Home() {
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ roomId?: string }>;
+}) {
+  const params = await searchParams;
+  // Stable threadId equal to the room: without it the browser mints a fresh
+  // thread per mount and the server runner can never map connect() to the
+  // Worker's durable replay for this room.
+  const roomId =
+    params.roomId?.trim() || process.env.FLUXY_ROOM_ID?.trim() || "dev-local-general";
   return (
     <main
       style={{
@@ -23,7 +33,7 @@ export default function Home() {
         </p>
       </header>
       <div style={{ flex: 1, minHeight: 480 }}>
-        <CopilotChat agentId="fluxy" />
+        <CopilotChat agentId="fluxy" threadId={roomId} />
       </div>
     </main>
   );
