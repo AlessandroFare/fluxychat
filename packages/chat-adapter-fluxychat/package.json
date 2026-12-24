@@ -31,7 +31,7 @@
     "chat": { "optional": true }
   },
   "devDependencies": {
-    "typescript": "^5",
+    "typescript": "^7",
     "vitest": "^4.1.11"
   }
 }
