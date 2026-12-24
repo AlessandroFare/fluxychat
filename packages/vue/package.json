@@ -31,7 +31,7 @@
     "@fluxy-chat/sdk": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^5",
+    "typescript": "^7",
     "vue": "^3.5.13",
     "jsdom": "^29.1.0",
     "vitest": "^4.1.11"
